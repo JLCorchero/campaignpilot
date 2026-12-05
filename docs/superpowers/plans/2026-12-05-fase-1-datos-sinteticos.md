@@ -75,11 +75,11 @@
   - `true_conversions` y `true_conversion_value` en las tablas de métricas: las ventas reales, antes de la pérdida de tracking y de la latencia.
   - `shop_multiplier` en `shop_orders_daily`.
 - `shop_orders_daily`: `orders = round(Σ true_conversions del canal y día × shop_multiplier)`, y `revenue` igual con `true_conversion_value`. `shop_multiplier` es el producto de dos factores:
-  - un factor **constante por canal y semilla** en [0,9, 1,1];
+  - un factor **constante por canal y semilla** en [0,95, 1,05] (se estrechó desde [0,9, 1,1] en T1.1 para que el test fuera robusto entre semillas);
   - un ruido diario lognormal con σ = 0,02.
 
   La tienda se puede recalcular siempre desde `true_conversions` (T1.2 lo usa en cascada).
-- Latencia de atribución: los dos últimos días de la semana analizada reportan en plataforma (`conversions` y `conversion_value`) entre un 10 % y un 20 % menos que los valores `true_*` (sesgo realista; la tienda no lo sufre).
+- Latencia de atribución: los dos últimos días de la semana analizada reportan en plataforma (`conversions` y `conversion_value`) entre un 14 % y un 16 % menos (se estrechó desde el 10-20 % en T1.1; el reparto es por restos mayores dentro de cada canal) que los valores `true_*` (sesgo realista; la tienda no lo sufre).
 
 - [ ] **Paso 1: tests en rojo** en `tests/generator/test_world.py`:
   - `test_same_seed_same_world`: dos llamadas con `seed=7` → los cuatro DataFrames son iguales (`pd.testing.assert_frame_equal`).
