@@ -77,7 +77,7 @@ Cada fase va en su propia rama (`fase-N-<tema>`) y se fusiona con `main` solo co
 - Contratos públicos: `src/campaignpilot/contracts.py`
 - ADR: `docs/adr/`
 - Dependencias: `pyproject.toml`, `uv.lock`
-- Escenarios, umbrales y configuración de evaluación: `eval/config/`, `eval/scenarios/`
+- Escenarios, umbrales y configuración de evaluación: `eval/config/`, `eval/scenarios/`, `src/campaignpilot/generator/anomaly_ranges.yaml`
 - API pública (desde la Fase 4): `src/campaignpilot/api/`
 
 Un ticket puede autorizar de forma expresa una ruta protegida concreta a su worker. La autorización termina con el commit del ticket.

@@ -6,13 +6,13 @@
 
 ## 1. Foto actual
 - **Última actualización:** 2026-12-05
-- **Fase activa:** Fase 0 **cerrada y fusionada en `main`**. Siguiente: Fase 1 (generador sintético, catálogo de anomalías, DuckDB y escenarios).
-  - D0, T0.1, T0.2 y T0.3 (correcciones de la auditoría) hechas; 28 tests en verde.
-  - Auditoría de Neon: APROBADO CON CONDICIONES (0 P0), todo resuelto o aplazado con motivo (`docs/phases/FASE_0_ENTREGABLE.md`).
-- **Plan:** `docs/superpowers/plans/2026-12-05-fase-0-esqueleto.md` (pre-revisado por Neon y aprobado por el usuario).
+- **Fase activa:** Fase 1 (datos sintéticos) en la rama `fase-1-datos`.
+  - T1.1 (mundo base) y T1.2 (anomalías) cerradas; 55 tests en verde.
+  - T1.3 (DuckDB) y T1.4 (verdad etiquetada y escenarios) pendientes.
+- **Plan:** `docs/superpowers/plans/2026-12-05-fase-1-datos-sinteticos.md` (dos rondas de Neon; aprobado por el usuario).
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado), con `main` y `fase-0-esqueleto` subidas.
 - **Bloqueantes (P0):** ninguno.
-- **Siguiente acción:** plan de la Fase 1 → pre-revisión de Neon → aprobación del usuario.
+- **Siguiente acción:** lanzar la Etapa 1 de T1.3 con un Haiku nuevo (skill python-testing-patterns). Después T1.4 con Luna (verificar antes su id en OpenCode) o Haiku.
 
 ## 2. Reglas acordadas con el usuario
 - Todo en español salvo los identificadores.
@@ -40,7 +40,8 @@
 | Fase | Estado |
 |---|---|
 | 0 | Cerrada y fusionada |
-| 1-6 | Pendientes |
+| 1 | En curso (T1.1-T1.2 hechas) |
+| 2-6 | Pendientes |
 
 ## 6. Hallazgos abiertos
 - GPT-6 Luna: verificar el id exacto del modelo en OpenCode antes de su primer ticket.

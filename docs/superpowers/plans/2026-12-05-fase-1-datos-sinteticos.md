@@ -115,7 +115,7 @@
   - `COMPATIBLE_CHANNELS: dict[RootCause, frozenset[Channel]]`: `email` solo es compatible con `cvr_drop`, `tracking_loss` y `creative_fatigue`.
   - `load_ranges(path: Path | None = None) -> dict` (por defecto, el YAML del paquete).
   - `sample_anomaly(root_cause: RootCause, rng: np.random.Generator, world: World, *, campaign_id: str | None = None) -> AnomalySpec`.
-  - `inject(world: World, specs: list[AnomalySpec]) -> World`: admite 0-2 specs sin causas repetidas, devuelve un `World` nuevo y no muta el de entrada. Con `[]` devuelve un `World` igual. Los recuentos que hay que reducir se adelgazan con `Binomial(n, keep)` usando `default_rng([world.seed, i])`, donde `i` es el índice del spec. Así el resultado es determinista y no se toca el ruido base.
+  - `inject(world: World, specs: list[AnomalySpec]) -> World`: admite 0-2 specs sin causas repetidas, devuelve un `World` nuevo y no muta el de entrada. Con `[]` devuelve un `World` igual. Los recuentos que hay que reducir se reparten de forma **determinista**: el total de la ventana (por campaña, o por canal en `tracking_loss`) pasa a `round(total × keep)` y se distribuye entre las filas horarias por restos mayores, con desempate por `(ts, device)`. Sustituye al `Binomial` de la versión inicial del plan, cuyo ruido rompía las tolerancias con algunas semillas (decisión del Orquestador en T1.2).
 
 **Firmas en los datos y cascada** (solo dentro de la ventana `[start_day, start_day + duration_days)`, que cae en la semana analizada). Después de cada efecto se recalculan **siempre** las columnas que dependen de él: `conversions` y `conversion_value` desde los `true_*` (respetando la latencia), y `shop_orders_daily` desde `true_conversions`.
 
