@@ -18,7 +18,7 @@
 - Todo en español salvo los identificadores.
 - Informes al usuario mínimos: solo lo que influye en una decisión.
 - Consultar antes de cualquier decisión crítica (§5 de AGENTS.md).
-- Neon pre-revisa todos los planes y ADR antes de llevarlos al usuario. Se lanza en un terminal de Orca visible («NEON · Auditor») y su informe se guarda en `docs/phases/audits/`.
+- Neon pre-revisa todos los planes y ADR antes de llevarlos al usuario. Se lanza como agente de Antigravity en Orca (`orca agent launch --agent antigravity --model gemini-4-neon-medium`), igual que en FinRAG, y escribe su informe en `docs/phases/audits/`.
 - El Orquestador hace los commits de los tickets sin preguntar; push, repo remoto y merge, sí.
 - Workflow SDD + TDD v2.1, con la plantilla de Obsidian (`Workflow/Workflow SDD + TDD multi-agente (plantilla).md`).
 - El diario técnico vive en Obsidian (`Diarios de Proyectos/CampaignPilot — Diario técnico.md`), sigue `Estructura Diarios.md` y se actualiza tras cada bloque. Sin mini-retos.

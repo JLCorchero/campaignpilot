@@ -121,7 +121,7 @@ pregunta ──► Bucle de agente (propio) ──► turno de herramientas (≤
 - `check_tracking`: compara las conversiones de plataforma con los pedidos de la tienda.
 - `detect_anomalies`: reutiliza el detector del baseline.
 
-**Libro de evidencias:** cada número que devuelve una herramienta se registra como `(evidence_id, metric, entity, period, value, unit)`. Por ejemplo: `ev_12, cpa, meta/camp_07, 2026-W48, 23.4, EUR`.
+**Libro de evidencias:** cada número que devuelve una herramienta se registra como `(evidence_id, metric, entity, period, value, unit)`. Por ejemplo: `ev_12, cpa, cmp_07, 2026-W48, 23.4, EUR` (entidad plana: `campaign_id` o canal; ver el plan de la Fase 1).
 
 **Prohibida la aritmética al LLM** (P0-2 de Neon): las herramientas devuelven ya calculados todos los derivados que puede necesitar una respuesta (deltas absolutos y porcentuales, ratios y contribuciones por factor). Así cualquier cifra válida existe tal cual en el libro de evidencias.
 
