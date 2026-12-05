@@ -6,20 +6,20 @@
 
 ## 1. Foto actual
 - **Última actualización:** 2026-12-05
-- **Fase activa:** Fase 0 (gobierno, esqueleto y contratos) en la rama `fase-0-esqueleto`.
-  - D0 (gobierno): cerrada (ADR aprobados por el usuario).
-  - T0.1 (esqueleto y `make check`): en curso, Etapa 1 (rojo) con Haiku 5.5.
-  - T0.2 (contratos): pendiente.
+- **Fase activa:** Fase 0 **cerrada en rama** (`fase-0-esqueleto`), pendiente del merge a `main` con el visto bueno del usuario.
+  - D0, T0.1, T0.2 y T0.3 (correcciones de la auditoría) hechas; 28 tests en verde.
+  - Auditoría de Neon: APROBADO CON CONDICIONES (0 P0), todo resuelto o aplazado con motivo (`docs/phases/FASE_0_ENTREGABLE.md`).
 - **Plan:** `docs/superpowers/plans/2026-12-05-fase-0-esqueleto.md` (pre-revisado por Neon y aprobado por el usuario).
 - **Remoto:** ninguno todavía. Crear el repo privado en GitHub requiere la confirmación del usuario (al cerrar la Fase 0).
 - **Bloqueantes (P0):** ninguno.
-- **Siguiente acción:** revisar la Entrega 1 de T0.1 y hacer el commit `test(T0.1)`.
+- **Siguiente acción:** merge a `main` y crear el repo privado en GitHub (ambos con confirmación del usuario); después, plan de la Fase 1 con pre-revisión de Neon.
 
 ## 2. Reglas acordadas con el usuario
 - Todo en español salvo los identificadores.
 - Informes al usuario mínimos: solo lo que influye en una decisión.
 - Consultar antes de cualquier decisión crítica (§5 de AGENTS.md).
-- Neon pre-revisa todos los planes y ADR antes de llevarlos al usuario.
+- Neon pre-revisa todos los planes y ADR antes de llevarlos al usuario. Se lanza en un terminal de Orca visible («NEON · Auditor») y su informe se guarda en `docs/phases/audits/`.
+- El Orquestador hace los commits de los tickets sin preguntar; push, repo remoto y merge, sí.
 - Workflow SDD + TDD v2.1, con la plantilla de Obsidian (`Workflow/Workflow SDD + TDD multi-agente (plantilla).md`).
 - El diario técnico vive en Obsidian (`Diarios de Proyectos/CampaignPilot — Diario técnico.md`), sigue `Estructura Diarios.md` y se actualiza tras cada bloque. Sin mini-retos.
 
@@ -39,7 +39,7 @@
 ## 5. Fases
 | Fase | Estado |
 |---|---|
-| 0 | En curso |
+| 0 | Cerrada (pendiente de merge) |
 | 1-6 | Pendientes |
 
 ## 6. Hallazgos abiertos
