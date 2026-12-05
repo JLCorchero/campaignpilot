@@ -1,11 +1,14 @@
-"""Configuración de CampaignPilot (STUB en rojo de T0.1, pendiente de implementar).
+"""Configuración de CampaignPilot.
 
-Este fichero solo define las interfaces para que los tests de T0.1 importen y fallen
-por aserción. Los valores y la protección de secretos no son los de la especificación.
+Los ajustes se leen de variables de entorno o de un fichero `.env` en el directorio de
+trabajo. Las claves de proveedor son opcionales hasta la Fase 4 y se guardan como
+`SecretStr` para que no aparezcan en `repr()` ni en `str()`.
 """
 
+from functools import lru_cache
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,14 +17,14 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    groq_api_key: str | None = None
-    google_api_key: str | None = None
-    openrouter_api_key: str | None = None
-    # Stub en rojo: la especificación exige 0.0.
-    llm_temperature: float = 1.0
+    groq_api_key: SecretStr | None = None
+    google_api_key: SecretStr | None = None
+    openrouter_api_key: SecretStr | None = None
+    llm_temperature: float = 0.0
     data_dir: Path = Path("data")
 
 
+@lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    """Devuelve la configuración (stub: sin caché, crea una instancia nueva)."""
+    """Devuelve la configuración, creándola una sola vez y reutilizándola después."""
     return Settings()
