@@ -117,3 +117,6 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 - `AGENTS.md` y `SPEC.md` prevalecen sobre cualquier skill. Una skill nunca justifica una dependencia sin ADR.
 - Se excluyen las skills que envían código o datos a servicios externos.
 - Las skills de diseño de UI se valorarán en las Fases 4 y 6.
+- **Skills instaladas y cuándo se cargan (obligatorio en el prompt de cada worker):**
+  - `python-testing-patterns`: **en todos los tickets con código**, antes de la Entrega 1. Prevalecen nuestras reglas: no se usan mocks que sustituyan la lógica bajo test, y `hypothesis`, `freezegun` o `pytest-cov` solo entran con una dependencia aprobada.
+  - `pydantic`: en todo ticket que toque modelos, configuración, contratos, esquemas JSON o la API. Se leen solo las secciones que apliquen (Validators, Settings Management, Serialization, JSON Schema Generation, Custom Errors, Testing Strategies). Se ignoran las de v1, Django y SQLAlchemy.
