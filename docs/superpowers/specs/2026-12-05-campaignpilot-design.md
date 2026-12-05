@@ -133,7 +133,7 @@ claims[]: {text_template, refs[]: {evidence_id, metric, entity, period}}
 actions[]: {lever: enum, target_entity, evidence_ids[], requires_human: true}
 ```
 `text_template` no lleva cifras literales, sino marcadores `{ev_12}`. El **renderizador determinista** sustituye cada marcador por el valor formateado (unidad y escala) desde el libro de evidencias.
-`lever` ∈ {`raise_budget`, `shift_budget`, `adjust_bid`, `fix_tracking`, `refresh_creative`, `review_landing`, `no_action`}.
+`lever` ∈ {`raise_budget`, `shift_budget`, `adjust_bid`, `fix_tracking`, `refresh_creative`, `review_landing`}. «No hacer nada» se expresa con `actions=[]`.
 
 **Verificador determinista** (respuesta al P0-2 de Neon):
 1. Cada referencia apunta a una evidencia existente cuya **métrica, entidad y periodo** coinciden con lo declarado. El valor y la unidad salen del libro, así que el LLM no puede equivocarse de cifra, escala o signo.
