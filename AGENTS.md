@@ -59,7 +59,7 @@ Cada fase va en su propia rama (`fase-N-<tema>`) y se fusiona con `main` solo co
 - **Secretos:** nunca leer ni imprimir `.env`; solo comprobar que una clave existe. Hay que revisar el diff staged antes de cada commit.
 - **Determinismo:** semillas fijas y desempates totales en cualquier ordenación.
 - **Informes al usuario:** solo lo que influye en una decisión, en 2-5 líneas.
-- El el diario técnico vive en Obsidian (`Diarios de Proyectos/CampaignPilot — Diario técnico.md`) y sigue `Estructura Diarios.md`; nunca va al repo. Tras cada bloque se actualiza y se propone un mini-reto.
+- El diario técnico vive en Obsidian (`Diarios de Proyectos/CampaignPilot — Diario técnico.md`) y sigue `Estructura Diarios.md`; nunca va al repo. Se actualiza tras cada bloque.
 
 ---
 
