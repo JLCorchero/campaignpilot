@@ -99,18 +99,18 @@ def _assert_unaffected_rows_unchanged(
 
 
 def test_cpc_increase_signature(base_world):
-    """`cpc_increase` sube el CPC un 35-65 % (m = 0,5) y deja el CVR casi igual."""
+    """`cpc_increase` multiplica por 1,5 el CPC de la ventana frente al base y deja el CVR igual."""
     injected = inject(base_world, [_window_spec(RootCause.cpc_increase, TARGET, 0.5)])
 
     cpc_ratio = _cpc(injected, [TARGET], WINDOW_START, WINDOW_END) / _cpc(
-        injected, [TARGET], PREVIOUS_START, PREVIOUS_END
+        base_world, [TARGET], WINDOW_START, WINDOW_END
     )
-    assert 1.35 <= cpc_ratio <= 1.65
+    assert np.isclose(cpc_ratio, 1.5, rtol=1e-6)
 
-    cvr_ratio = _cvr(injected, [TARGET], WINDOW_START, WINDOW_END) / _cvr(
-        injected, [TARGET], PREVIOUS_START, PREVIOUS_END
+    assert np.isclose(
+        _cvr(injected, [TARGET], WINDOW_START, WINDOW_END),
+        _cvr(base_world, [TARGET], WINDOW_START, WINDOW_END),
     )
-    assert abs(cvr_ratio - 1) < 0.10
 
     _assert_unaffected_rows_unchanged(injected, base_world, [TARGET])
 
