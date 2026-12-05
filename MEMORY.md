@@ -6,13 +6,13 @@
 
 ## 1. Foto actual
 - **Última actualización:** 2026-12-05
-- **Fase activa:** Fase 0 **cerrada en rama** (`fase-0-esqueleto`), pendiente del merge a `main` con el visto bueno del usuario.
+- **Fase activa:** Fase 0 **cerrada y fusionada en `main`**. Siguiente: Fase 1 (generador sintético, catálogo de anomalías, DuckDB y escenarios).
   - D0, T0.1, T0.2 y T0.3 (correcciones de la auditoría) hechas; 28 tests en verde.
   - Auditoría de Neon: APROBADO CON CONDICIONES (0 P0), todo resuelto o aplazado con motivo (`docs/phases/FASE_0_ENTREGABLE.md`).
 - **Plan:** `docs/superpowers/plans/2026-12-05-fase-0-esqueleto.md` (pre-revisado por Neon y aprobado por el usuario).
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado), con `main` y `fase-0-esqueleto` subidas.
 - **Bloqueantes (P0):** ninguno.
-- **Siguiente acción:** merge a `main` y crear el repo privado en GitHub (ambos con confirmación del usuario); después, plan de la Fase 1 con pre-revisión de Neon.
+- **Siguiente acción:** plan de la Fase 1 → pre-revisión de Neon → aprobación del usuario.
 
 ## 2. Reglas acordadas con el usuario
 - Todo en español salvo los identificadores.
@@ -39,7 +39,7 @@
 ## 5. Fases
 | Fase | Estado |
 |---|---|
-| 0 | Cerrada (pendiente de merge) |
+| 0 | Cerrada y fusionada |
 | 1-6 | Pendientes |
 
 ## 6. Hallazgos abiertos
