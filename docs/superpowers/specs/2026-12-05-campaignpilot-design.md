@@ -1,7 +1,7 @@
 # CampaignPilot — Diseño
 
 - **Fecha:** 2026-12-05
-- **Estado:** v2 tras la pre-revisión de Neon (APROBADO CON CONDICIONES: 2 P0, 2 P1, 2 P2, todos incorporados) y el *builder check*; pendiente de la aprobación del usuario
+- **Estado:** v2 tras la pre-revisión de Neon (APROBADO CON CONDICIONES: 2 P0, 2 P1, 2 P2, todos incorporados) y el *builder check*; **aprobado por el usuario el 2026-12-05**
 - **Proyecto 3 del portfolio** (tras DemandCast y FinRAG). Objetivo: primer empleo junior de AI Engineer en España en 2027.
 
 ---
