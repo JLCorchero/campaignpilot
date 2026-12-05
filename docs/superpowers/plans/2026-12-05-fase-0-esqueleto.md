@@ -129,6 +129,6 @@
 - [ ] Entregable `docs/phases/FASE_0_ENTREGABLE.md`.
 - [ ] Auditoría de cierre de Neon (verificación TDD ticket a ticket) → filtro YAGNI.
 - [ ] Actualizar `MEMORY.md` y `SPEC.md`.
-- [ ] Ficha de entrevista por bloque en `docs/DIARIO_TECNICO.md` (local) y mini-reto para el usuario.
+- [ ] Actualizar el diario técnico de Obsidian por bloque y mini-reto para el usuario.
 - [ ] Merge `fase-0-esqueleto` → `main` con el visto bueno del usuario.
 - [ ] **Requiere confirmación del usuario:** crear el repositorio privado en GitHub y hacer push (acción hacia fuera).

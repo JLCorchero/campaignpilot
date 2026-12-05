@@ -21,7 +21,7 @@
 - Consultar antes de cualquier decisión crítica (§5 de AGENTS.md).
 - Neon pre-revisa todos los planes y ADR antes de llevarlos al usuario.
 - Workflow SDD + TDD v2.1, con la plantilla de Obsidian (`Workflow/Workflow SDD + TDD multi-agente (plantilla).md`).
-- `docs/DIARIO_TECNICO.md` se queda en local: ficha de entrevista y mini-reto tras cada bloque.
+- El el diario técnico vive en Obsidian (`Diarios de Proyectos/CampaignPilot — Diario técnico.md`) y sigue `Estructura Diarios.md`: se actualiza tras cada bloque, y se propone un mini-reto.
 
 ## 3. Invariantes activos
 - **Coste:** 0 € en el producto. La excepción de pago es solo para la evaluación y está pendiente de aprobar (modelo, estimación y tope; ADR-001).
