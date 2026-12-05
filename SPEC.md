@@ -23,7 +23,7 @@
   - `Claim` (text_template con marcadores `{ev_N}`, refs)
   - `EvidenceRef` (evidence_id, metric, entity, period)
   - `Action` (lever, target_entity, evidence_ids ≥ 1 sin duplicados, `requires_human: Literal[True]` obligatorio, sin valor por defecto)
-  - `AgentAnswer` (status, root_causes 0-2, claims, actions)
+  - `AgentAnswer` (status, root_causes 0-2, claims, actions 0-3)
 - **Reglas:**
   - `answered` ⇒ al menos 1 claim.
   - Cualquier otro estado ⇒ sin causas ni acciones.

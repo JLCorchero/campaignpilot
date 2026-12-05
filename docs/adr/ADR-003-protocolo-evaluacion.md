@@ -1,6 +1,6 @@
 # ADR-003 — Protocolo de evaluación
 
-- **Estado:** propuesto (2026-12-05), pendiente del visto bueno del usuario. Tras ese visto bueno quedará *parcialmente aceptado*, porque las reglas de decisión numéricas siguen pendientes (ver §5).
+- **Estado:** parcialmente aceptado (2026-12-05, visto bueno del usuario). Las reglas de decisión numéricas siguen pendientes (ver §5).
 - **Decisores:** usuario y Opus 5.5 (pre-revisión de Gemini 4 Neon)
 
 ## Contexto

@@ -9,13 +9,13 @@ de la Fase 3.
 """
 
 from enum import StrEnum
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 _CONFIG = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=True)
 
-EvidenceId = Annotated[str, Field(pattern=r"^ev_\d+$")]
+EvidenceId = Annotated[str, Field(pattern=r"^ev_[0-9]+$")]
 """Identificador de evidencia con la forma `ev_<dígitos>`."""
 
 
@@ -58,19 +58,19 @@ class AnswerStatus(StrEnum):
     out_of_scope = "out_of_scope"
 
 
-_ABSTENCIONES = frozenset(
+_ABSTENTIONS = frozenset(
     {AnswerStatus.no_anomaly, AnswerStatus.insufficient_data, AnswerStatus.out_of_scope}
 )
 
 
-def _sin_duplicados(valores: list, campo: str) -> list:
-    """Comprueba que una lista no repite valores y la devuelve tal cual.
+def _ensure_unique(values: list[Any], field: str) -> list[Any]:
+    """Comprueba que una lista no repite values y la devuelve tal cual.
 
     Lanza `ValueError` con el nombre del campo para que el error quede asociado a él.
     """
-    if len(set(valores)) != len(valores):
-        raise ValueError(f"`{campo}` no admite valores repetidos")
-    return valores
+    if len(set(values)) != len(values):
+        raise ValueError(f"`{field}` no admite valores repetidos")
+    return values
 
 
 class Evidence(BaseModel):
@@ -118,9 +118,9 @@ class Action(BaseModel):
 
     @field_validator("evidence_ids")
     @classmethod
-    def _evidencias_sin_duplicados(cls, valores: list[str]) -> list[str]:
+    def _unique_evidence_ids(cls, values: list[str]) -> list[str]:
         """Rechaza identificadores de evidencia repetidos."""
-        return _sin_duplicados(valores, "evidence_ids")
+        return _ensure_unique(values, "evidence_ids")
 
 
 class AgentAnswer(BaseModel):
@@ -131,21 +131,21 @@ class AgentAnswer(BaseModel):
     status: AnswerStatus
     root_causes: Annotated[list[RootCause], Field(max_length=2)]
     claims: list[Claim]
-    actions: list[Action]
+    actions: Annotated[list[Action], Field(max_length=3)]
 
     @field_validator("root_causes")
     @classmethod
-    def _causas_sin_duplicados(cls, valores: list[RootCause]) -> list[RootCause]:
+    def _unique_root_causes(cls, values: list[RootCause]) -> list[RootCause]:
         """Rechaza causas raíz repetidas."""
-        return _sin_duplicados(valores, "root_causes")
+        return _ensure_unique(values, "root_causes")
 
     @model_validator(mode="after")
-    def _coherencia_estado(self) -> Self:
+    def _check_status_consistency(self) -> Self:
         """Exige claims si contesta y prohíbe causas y acciones si se abstiene."""
         if self.status == AnswerStatus.answered:
             if not self.claims:
                 raise ValueError("una respuesta `answered` necesita al menos un claim")
-        elif self.status in _ABSTENCIONES:
+        elif self.status in _ABSTENTIONS:
             if self.root_causes:
                 raise ValueError("una abstención no puede incluir causas raíz")
             if self.actions:

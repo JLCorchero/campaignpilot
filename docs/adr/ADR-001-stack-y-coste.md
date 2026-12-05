@@ -1,6 +1,6 @@
 # ADR-001 — Stack y coste
 
-- **Estado:** propuesto (2026-12-05), pendiente del visto bueno del usuario
+- **Estado:** aceptado (2026-12-05, visto bueno del usuario)
 - **Decisores:** usuario y Opus 5.5 (pre-revisión de Gemini 4 Neon)
 
 ## Contexto

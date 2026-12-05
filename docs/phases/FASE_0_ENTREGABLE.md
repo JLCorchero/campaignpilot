@@ -2,7 +2,7 @@
 
 - **Rama:** `fase-0-esqueleto` (8 commits sobre `main`)
 - **Plan:** `docs/superpowers/plans/2026-12-05-fase-0-esqueleto.md`
-- **Estado:** implementada, pendiente de la auditoría de cierre
+- **Estado:** cerrada tras la auditoría de Neon (APROBADO CON CONDICIONES: 0 P0, 2 P1, 2 P2; informe en `audits/FASE_0_auditoria.md`). Pendiente del merge con el visto bueno del usuario.
 
 ## Qué se entrega
 | Tarea | Resultado | Commits |
@@ -31,3 +31,13 @@
 ## Pendiente fuera de la fase
 - La compatibilidad del esquema JSON con el modo estricto de Groq y Gemini se aplaza a la Fase 4 (adaptador de esquema).
 - Crear el repo privado en GitHub y hacer push requiere la confirmación del usuario.
+
+## Auditoría y filtro YAGNI (T0.3)
+- **P1-1, identificadores en español:** se renombran a inglés en `contracts.py` y en los tests. Aplicado.
+- **P1-2, estado de los ADR:** ADR-001 y ADR-002 pasan a aceptados; ADR-003 queda parcialmente aceptado. Aplicado.
+- **P2-1, inmutabilidad:** test de contratos inmutables y `Settings` con `frozen=True`. Aplicado.
+- **P2-2:** `EvidenceId` solo admite dígitos ASCII (`[0-9]`), `list[Any]` tipado y docstrings de los tests actualizados. Aplicado.
+- **Pregunta 1, máximo de acciones:** `actions` limitado a 3 (`max_length=3`), en línea con «1-3 acciones» del diseño. Aplicado.
+- **Pregunta 2, `llm_temperature` acotada:** se descarta por YAGNI. Ningún código lee aún la temperatura; se fijará en el cliente LLM de la Fase 4.
+- **Pregunta 3, ubicación exacta del error de duplicados:** se aplaza a la Fase 4 (formato del feedback del verificador al LLM).
+- **Resultado:** `make check` con 28 tests en verde. Commits `fb44c6f` (rojo) → `feat(T0.3)`.
