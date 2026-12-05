@@ -1,8 +1,9 @@
-"""Tests de la configuración de T0.1 (Entrega 1, en rojo)."""
+"""Tests de la configuración (T0.1 y correcciones de la auditoría, T0.3)."""
 
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from campaignpilot.config import Settings, get_settings
 
@@ -58,3 +59,11 @@ def test_get_settings_is_cached(tmp_path, monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
     assert get_settings() is get_settings()
+
+
+def test_settings_are_immutable(tmp_path, monkeypatch):
+    """La instancia cacheada de `Settings` no se puede mutar."""
+    monkeypatch.chdir(tmp_path)
+    s = get_settings()
+    with pytest.raises(ValidationError):
+        s.llm_temperature = 0.7
