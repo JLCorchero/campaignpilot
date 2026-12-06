@@ -189,7 +189,7 @@ def test_tracking_flags_whole_channel():
     assert set(by_id) >= META_CAMPAIGNS
     for campaign_id in META_CAMPAIGNS:
         zscores = by_id[campaign_id].zscores
-        # Lo que usa la regla de canal de C es tracking_ratio z < −τ; con la Enmienda 1
+        # Lo que usa la regla de canal de C es tracking_ratio z < -τ; con la Enmienda 1
         # de ADR-004, el CVR puede tener una |z| mayor sin que eso sea un error.
         assert zscores["tracking_ratio"] < -load_detector_config().tau
 
