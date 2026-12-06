@@ -48,3 +48,15 @@
 
 ## Baseline y pipeline C (desde la Fase 2)
 - `detector.detect(conn, config, week) -> list[Detection]` y `pipeline.run_pipeline(conn, config, week) -> Diagnosis`; solo leen las tablas públicas de DuckDB. Reglas, τ y limitaciones en ADR-004; configuración en `eval/config/detector.yaml`.
+
+## Capa determinista del agente A (desde la Fase 3)
+- **Paquete `campaignpilot.agent`:** `catalog`, `evidence` (`EvidenceLedger`), `tools` (7 herramientas + `TOOL_REGISTRY`), `render` y `verifier`. No importa ni `generator`, ni `scenarios`, ni `store`; recibe la conexión de DuckDB ya abierta.
+- **Métricas:** `<m>` o `<m>.<derivada>`.
+  - `BASE_METRICS` es igual a `labels.METRIC_UNITS` (lo vigila un test).
+  - `AUX_METRICS`: daily_budget, avg_daily_spend, aov, tracking_ratio y budget_share.
+  - Derivadas: delta_abs, delta_pct, contrib_cpc, contrib_cvr, contrib_aov y share (solo para métricas aditivas).
+  - Los z del detector no son evidencia citable.
+- **Entidad:** `campaign_id`, canal o `all`, con un corte canónico opcional `<entidad>|<dim>=<valor>` (`weekday`, `hour`, `device`, `channel`, `campaign`). `Action.target_entity` siempre es plana.
+- **Periodo:** `YYYY-Www`, `YYYY-MM-DD`, `YYYY-MM-DD..YYYY-MM-DD` o una comparación `<actual>/<referencia>`.
+- **Formato es-ES:** `1.234,50 €`; ctr y cvr, `2,15 %`; `delta_pct`, `+12,3 %`; `delta_abs` y `contrib_*` con signo (en ctr y cvr, en pp); horas, `14:00`.
+- **Verificador:** 13 códigos de error (`VerificationErrorCode`) y una tabla palanca → causa igual a `DEFAULT_LEVERS`. `prune_unverified` cumple la propiedad de cierre y, si poda todo, devuelve `insufficient_data`.

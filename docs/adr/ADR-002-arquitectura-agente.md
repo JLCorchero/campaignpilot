@@ -60,3 +60,10 @@ El agente debe diagnosticar el rendimiento de campañas sin inventar cifras. Muc
 - **C como producto:** no hay decisión del agente, así que no sirve para un perfil de AI Engineer.
 - **SQL libre como válvula de escape dentro de A:** reintroduce los problemas de B. Queda solo en B.
 - **Verificar cifras escritas por el LLM con regex sobre texto libre:** da falsos rechazos con fechas, identificadores y escalas. Lo sustituyen los marcadores.
+
+## Limitaciones aceptadas del verificador (Fase 3, 2026-12-06)
+El verificador no entiende la prosa. Valida referencias, dígitos, numerales escritos con letra, acciones y palancas, pero **no** detecta:
+- un marcador citado con otro sentido («el CVR fue {ev_ctr}»);
+- una dirección invertida («subió» junto a un delta negativo).
+
+Lo mitigan la métrica declarada en cada ref y el renderizador, que pone signo explícito a todo `delta_pct`, `delta_abs` y `contrib_*`. La Fase 5 lo mide como «error silencioso».
