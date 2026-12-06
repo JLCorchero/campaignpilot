@@ -1,5 +1,6 @@
 """Contratos mínimos de las herramientas de lectura del agente (T3.2)."""
 
+import math
 from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Literal
@@ -14,6 +15,7 @@ from campaignpilot.agent.catalog import (
     unit_for,
 )
 from campaignpilot.agent.evidence import EvidenceLedger
+from campaignpilot.detector import detect, load_detector_config
 
 
 class ToolError(Exception):
@@ -325,22 +327,96 @@ def aggregate(conn: object, ledger: EvidenceLedger, args: AggregateArgs) -> Aggr
 def decompose_metric(
     conn: object, ledger: EvidenceLedger, args: DecomposeMetricArgs
 ) -> DecomposeMetricResult:
-    """Stub de T3.3: descomposición LMDI pendiente de implementar en la Entrega 2."""
-    evidence = EvidenceValue(value=0.0, evidence_id="ev_stub")
-    contributions = [
-        MetricResult(metric="contrib_cpc", value=evidence),
-        MetricResult(metric="contrib_cvr", value=evidence),
+    """Descompone CPA o ROAS con LMDI y registra las cifras resultantes."""
+    entity = _parse_entity(args.entity)
+    current_period = _parse_period(args.current)
+    reference_period = _parse_period(args.reference)
+    if current_period.kind != reference_period.kind:
+        raise ToolError("Los periodos comparados deben ser del mismo tipo.")
+
+    comparison_period = f"{args.current}/{args.reference}"
+    factors = ("cpc", "cvr") if args.metric == "cpa" else ("cpc", "cvr", "aov")
+    exponents = (1, -1) if args.metric == "cpa" else (-1, 1, 1)
+
+    def factor_values(start: date, end: date) -> dict[str, float]:
+        values = {
+            "cpc": _query_metric(conn, entity, start, end, "cpc"),
+            "cvr": _query_metric(conn, entity, start, end, "cvr"),
+        }
+        if args.metric == "roas":
+            conversion_value = _query_metric(conn, entity, start, end, "conversion_value")
+            conversions = _query_metric(conn, entity, start, end, "conversions")
+            values["aov"] = conversion_value / conversions
+        return values
+
+    current_factors = factor_values(current_period.start, current_period.end + timedelta(days=1))
+    reference_factors = factor_values(
+        reference_period.start, reference_period.end + timedelta(days=1)
+    )
+    for factor in factors:
+        if current_factors[factor] <= 0 or reference_factors[factor] <= 0:
+            raise ToolError(f"LMDI requiere valores positivos para el factor {factor}.")
+
+    current_value = _query_metric(
+        conn, entity, current_period.start, current_period.end + timedelta(days=1), args.metric
+    )
+    reference_value = _query_metric(
+        conn, entity, reference_period.start, reference_period.end + timedelta(days=1), args.metric
+    )
+    if current_value <= 0 or reference_value <= 0:
+        raise ToolError("LMDI requiere valores positivos de la métrica en ambos periodos.")
+
+    delta_abs = current_value - reference_value
+    log_mean = (
+        current_value
+        if current_value == reference_value
+        else delta_abs / (math.log(current_value) - math.log(reference_value))
+    )
+    contribution_values = {
+        factor: (
+            0.0
+            if current_factors[factor] == reference_factors[factor]
+            else log_mean * exponent * math.log(current_factors[factor] / reference_factors[factor])
+        )
+        for factor, exponent in zip(factors, exponents, strict=True)
+    }
+    # Compensa únicamente el residuo binario de la identidad LMDI. Se ajusta el factor
+    # cambiante de mayor contribución para dejar intactos los factores sin variación.
+    changing = [
+        factor for factor in factors if current_factors[factor] != reference_factors[factor]
     ]
-    if args.metric == "roas":
-        contributions.append(MetricResult(metric="contrib_aov", value=evidence))
+    if changing:
+        correction_factor = max(changing, key=lambda factor: abs(contribution_values[factor]))
+        contribution_values[correction_factor] += delta_abs - math.fsum(
+            contribution_values.values()
+        )
+
+    current_evidence = _record(ledger, args.metric, args.entity, args.current, current_value)
+    reference_evidence = _record(ledger, args.metric, args.entity, args.reference, reference_value)
+    delta_evidence = _record(
+        ledger, f"{args.metric}.delta_abs", args.entity, comparison_period, delta_abs
+    )
+    contributions = [
+        MetricResult(
+            metric=f"contrib_{factor}",
+            value=_record(
+                ledger,
+                f"{args.metric}.contrib_{factor}",
+                args.entity,
+                comparison_period,
+                contribution_values[factor],
+            ),
+        )
+        for factor in factors
+    ]
     return DecomposeMetricResult(
         entity=args.entity,
         current=args.current,
         reference=args.reference,
         metric=args.metric,
-        current_value=evidence,
-        reference_value=evidence,
-        delta_abs=evidence,
+        current_value=current_evidence,
+        reference_value=reference_evidence,
+        delta_abs=delta_evidence,
         contributions=contributions,
     )
 
@@ -348,34 +424,117 @@ def decompose_metric(
 def budget_pacing(
     conn: object, ledger: EvidenceLedger, args: BudgetPacingArgs
 ) -> BudgetPacingResult:
-    """Stub de T3.3: consulta del ritmo de presupuesto pendiente de implementar."""
-    evidence = EvidenceValue(value=0.0, evidence_id="ev_stub")
+    """Calcula presupuesto diario, gasto medio, cuota y hora de agotamiento opcional."""
+    campaign = _parse_entity(args.campaign_id)
+    if campaign.dim is not None or not campaign.base.startswith("cmp_"):
+        raise ToolError("budget_pacing requiere una entidad de campaña plana.")
+    start, end = _period_bounds(args.period)
+    campaign_row = conn.execute(
+        "SELECT daily_budget FROM campaigns WHERE campaign_id = ?", [campaign.base]
+    ).fetchone()
+    if campaign_row is None or campaign_row[0] is None:
+        raise ToolError(f"No hay presupuesto diario para {args.campaign_id}.")
+    daily_budget = float(campaign_row[0])
+    if daily_budget <= 0:
+        raise ToolError("El presupuesto diario debe ser positivo para calcular la cuota.")
+
+    total_spend = _query_metric(conn, campaign, start, end, "spend")
+    days = (end - start).days
+    if days <= 0:
+        raise ToolError("El periodo no contiene días para calcular el gasto medio.")
+    avg_daily_spend = total_spend / days
+    budget_share = avg_daily_spend / daily_budget
+
+    daily_budget_evidence = _record(
+        ledger, "daily_budget", campaign.base, args.period, daily_budget
+    )
+    avg_spend_evidence = _record(
+        ledger, "avg_daily_spend", campaign.base, args.period, avg_daily_spend
+    )
+    budget_share_evidence = _record(
+        ledger, "budget_share", campaign.base, args.period, budget_share
+    )
+    exhausted_evidence = None
+    if start >= _HOUR_AVAILABLE_FROM:
+        try:
+            exhausted_hour = _query_budget_exhausted_hour(conn, campaign, start, end)
+        except ToolError as error:
+            if str(error) != "No se detectó una hora de agotamiento en el periodo.":
+                raise
+        else:
+            exhausted_evidence = _record(
+                ledger,
+                "budget_exhausted_hour",
+                campaign.base,
+                args.period,
+                exhausted_hour,
+            )
     return BudgetPacingResult(
-        campaign_id=args.campaign_id,
+        campaign_id=campaign.base,
         period=args.period,
-        daily_budget=evidence,
-        avg_daily_spend=evidence,
-        budget_share=evidence,
-        budget_exhausted_hour=None,
+        daily_budget=daily_budget_evidence,
+        avg_daily_spend=avg_spend_evidence,
+        budget_share=budget_share_evidence,
+        budget_exhausted_hour=exhausted_evidence,
     )
 
 
 def check_tracking(
     conn: object, ledger: EvidenceLedger, args: CheckTrackingArgs
 ) -> CheckTrackingResult:
-    """Stub de T3.3: comparación de tracking pendiente de implementar."""
-    evidence = EvidenceValue(value=0.0, evidence_id="ev_stub")
-    comparisons = [
-        TrackingComparison(
-            metric=metric,
-            current=evidence,
-            reference=evidence,
-            delta_pct=evidence,
+    """Compara conversiones publicitarias con pedidos de tienda por canal."""
+    channel = _parse_entity(args.channel)
+    if channel.dim is not None or channel.base not in {"meta", "google_search", "tiktok", "email"}:
+        raise ToolError("check_tracking requiere una entidad de canal plana.")
+    current_period = _parse_period(args.current)
+    reference_period = _parse_period(args.reference)
+    if current_period.kind != reference_period.kind:
+        raise ToolError("Los periodos comparados deben ser del mismo tipo.")
+    comparison_period = f"{args.current}/{args.reference}"
+
+    def values_for(period: object) -> tuple[float, float, float]:
+        conversions = _query_metric(
+            conn, channel, period.start, period.end + timedelta(days=1), "conversions"
         )
-        for metric in ("conversions", "shop_orders", "tracking_ratio")
-    ]
+        orders = _query_metric(
+            conn, channel, period.start, period.end + timedelta(days=1), "shop_orders"
+        )
+        if orders == 0:
+            raise ToolError("No se puede calcular tracking_ratio: los pedidos de tienda son cero.")
+        return conversions, orders, conversions / orders
+
+    current_values = values_for(current_period)
+    reference_values = values_for(reference_period)
+    comparisons: list[TrackingComparison] = []
+    for index, metric in enumerate(("conversions", "shop_orders", "tracking_ratio")):
+        current_value = current_values[index]
+        reference_value = reference_values[index]
+        delta_pct = (
+            (current_value - reference_value) / reference_value if reference_value != 0 else None
+        )
+        current_evidence = _record(ledger, metric, channel.base, args.current, current_value)
+        reference_evidence = _record(ledger, metric, channel.base, args.reference, reference_value)
+        delta_evidence = (
+            _record(
+                ledger,
+                f"{metric}.delta_pct",
+                channel.base,
+                comparison_period,
+                delta_pct,
+            )
+            if delta_pct is not None
+            else None
+        )
+        comparisons.append(
+            TrackingComparison(
+                metric=metric,
+                current=current_evidence,
+                reference=reference_evidence,
+                delta_pct=delta_evidence,
+            )
+        )
     return CheckTrackingResult(
-        channel=args.channel,
+        channel=channel.base,
         current=args.current,
         reference=args.reference,
         metrics=comparisons,
@@ -385,8 +544,29 @@ def check_tracking(
 def detect_anomalies(
     conn: object, ledger: EvidenceLedger, args: DetectAnomaliesArgs
 ) -> DetectAnomaliesResult:
-    """Stub de T3.3: envoltura del detector pendiente de implementar."""
-    return DetectAnomaliesResult(week=args.week, campaigns=[])
+    """Envuelve el detector sin registrar ni exponer sus valores numéricos."""
+    week = _parse_period(args.week)
+    if week.kind != "week":
+        raise ToolError("detect_anomalies requiere una semana ISO.")
+    try:
+        detections = detect(conn, load_detector_config(), week=args.week)
+    except (ValueError, KeyError) as error:
+        raise ToolError(f"No se pudieron detectar anomalías para {args.week}.") from error
+    config = load_detector_config()
+    return DetectAnomaliesResult(
+        week=args.week,
+        campaigns=[
+            DetectedAnomaly(
+                campaign_id=item.campaign_id,
+                channel=item.channel,
+                budget_exhausted=item.budget_exhausted,
+                features=sorted(
+                    feature for feature, zscore in item.zscores.items() if abs(zscore) > config.tau
+                ),
+            )
+            for item in detections
+        ],
+    )
 
 
 _RAW_COLUMNS = ("spend", "impressions", "clicks", "conversions", "conversion_value")
