@@ -5,12 +5,12 @@
 ---
 
 ## 1. Foto actual
-- **Última actualización:** 2026-12-06
-- **Fase activa:** Fase 3 **cerrada en la rama `fase-3-herramientas`, pendiente del push y el merge**. Siguiente: Fase 3 (herramientas tipadas, libro de evidencias, renderizador y verificador).
+- **Última actualización:** 2026-12-07
+- **Fase activa:** Fase 3 **cerrada y fusionada en `main`**. Siguiente: Fase 3 (herramientas tipadas, libro de evidencias, renderizador y verificador).
 - **Plan:** `docs/superpowers/plans/2026-12-06-fase-3-herramientas-verificador.md`; entregable `docs/phases/FASE_3_ENTREGABLE.md`.
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado), con `main` y `fase-0-esqueleto` subidas.
 - **Bloqueantes (P0):** ninguno.
-- **Siguiente acción:** merge de la Fase 3 con el visto bueno → plan de la Fase 4 (bucle A, proveedores LLM, caché, **MVP desplegado**). Hay que consultar al usuario los modelos y proveedores.
+- **Siguiente acción:** plan de la Fase 4 (bucle A, proveedores LLM, caché, **MVP desplegado**). Hay que consultar al usuario los modelos y proveedores.
 
 ## 2. Reglas acordadas con el usuario
 - Todo en español salvo los identificadores.
@@ -41,7 +41,7 @@
 | 0 | Cerrada y fusionada |
 | 1 | Cerrada y fusionada |
 | 2 | Cerrada y fusionada |
-| 3 | Cerrada (pendiente del merge) |
+| 3 | Cerrada y fusionada |
 | 4-6 | Pendientes |
 
 ## 6. Hallazgos abiertos
