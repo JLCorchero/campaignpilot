@@ -153,7 +153,9 @@ def weekly_features(
     return frame[["campaign_id", "iso_week", *FEATURES]]
 
 
-def robust_z(history: np.ndarray, value: float, mad_floor: float) -> float:
+def robust_z(
+    history: np.ndarray, value: float, mad_floor: float, sampling_se: float = 0.0
+) -> float:
     """z robusto del valor frente a la historia finita.
 
     Denominador `max(1,4826·MAD, mad_floor·|mediana|, 1e-9)`, con 1,4826 como constante.

@@ -228,3 +228,36 @@ def test_public_tables_only(sc001_connection):
     assert "shop_multiplier" not in source
 
     assert "cmp_06" in _by_id(detect(sc001_connection, load_detector_config()))
+
+
+def _scenario_connection(scenario_id: str):
+    """Conexión DuckDB con el mundo materializado de un escenario de scenarios_v0.yaml."""
+    spec = next(s for s in load_scenarios(SCENARIOS_PATH) if s.scenario_id == scenario_id)
+    world, _ = materialize(spec)
+    return load_world(world)
+
+
+def test_robust_z_sampling_se_dominates():
+    """Con sampling_se, el error de muestreo domina el denominador (Enmienda 1 de ADR-004)."""
+    history = np.array([0.05] * 8)
+    z = robust_z(history, 0.04, MAD_FLOOR, sampling_se=0.02)
+    assert z == pytest.approx(-0.5)
+    assert robust_z(history, 0.04, MAD_FLOOR) == pytest.approx(-0.01 / (0.05 * 0.05))
+
+
+def test_volume_aware_healthy_no_cvr_flags():
+    """En sc_006 (sano), con tau 3,75 ninguna detección tiene |z| de CVR por encima de tau."""
+    config = replace(load_detector_config(), tau=3.75)
+    detections = detect(_scenario_connection("sc_006"), config)
+    for detection in detections:
+        assert abs(detection.zscores["cvr"]) <= 3.75, detection.campaign_id
+
+
+def test_volume_aware_sc001_no_spurious_cvr(sc001_connection):
+    """En sc_001, con tau 3,75 no aparece cmp_05 y cmp_06 sigue con CPC como mayor |z|."""
+    config = replace(load_detector_config(), tau=3.75)
+    by_id = _by_id(detect(sc001_connection, config))
+    assert "cmp_05" not in by_id
+    assert "cmp_06" in by_id
+    zscores = by_id["cmp_06"].zscores
+    assert max(zscores, key=lambda feature: abs(zscores[feature])) == "cpc"
