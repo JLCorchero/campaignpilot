@@ -113,6 +113,94 @@ class AggregateResult(ToolModel):
     rows: list[AggregateRow]
 
 
+class DecomposeMetricArgs(ToolModel):
+    """Argumentos para descomponer CPA o ROAS entre dos periodos."""
+
+    entity: str = Field(min_length=1)
+    current: str = Field(min_length=1)
+    reference: str = Field(min_length=1)
+    metric: Literal["cpa", "roas"]
+
+
+class DecomposeMetricResult(ToolModel):
+    """Descomposición de una métrica con evidencias para cada cifra."""
+
+    entity: str
+    current: str
+    reference: str
+    metric: Literal["cpa", "roas"]
+    current_value: EvidenceValue
+    reference_value: EvidenceValue
+    delta_abs: EvidenceValue
+    contributions: list[MetricResult]
+
+
+class BudgetPacingArgs(ToolModel):
+    """Argumentos para revisar el ritmo de gasto de una campaña."""
+
+    campaign_id: str = Field(min_length=1)
+    period: str = Field(min_length=1)
+
+
+class BudgetPacingResult(ToolModel):
+    """Presupuesto, gasto medio, cuota y hora de agotamiento con evidencias."""
+
+    campaign_id: str
+    period: str
+    daily_budget: EvidenceValue
+    avg_daily_spend: EvidenceValue
+    budget_share: EvidenceValue
+    budget_exhausted_hour: EvidenceValue | None
+
+
+class CheckTrackingArgs(ToolModel):
+    """Argumentos para comparar conversiones de plataforma y pedidos de tienda."""
+
+    channel: str = Field(min_length=1)
+    current: str = Field(min_length=1)
+    reference: str = Field(min_length=1)
+
+
+class TrackingComparison(ToolModel):
+    """Métrica de tracking en ambos periodos y su variación porcentual."""
+
+    metric: Literal["conversions", "shop_orders", "tracking_ratio"]
+    current: EvidenceValue
+    reference: EvidenceValue
+    delta_pct: EvidenceValue | None
+
+
+class CheckTrackingResult(ToolModel):
+    """Comparación de las métricas de tracking entre dos periodos."""
+
+    channel: str
+    current: str
+    reference: str
+    metrics: list[TrackingComparison]
+
+
+class DetectAnomaliesArgs(ToolModel):
+    """Argumentos para ejecutar el detector en una semana ISO."""
+
+    week: str = Field(min_length=1)
+
+
+class DetectedAnomaly(ToolModel):
+    """Campaña marcada y features destacadas, sin exponer cifras del detector."""
+
+    campaign_id: str
+    channel: str
+    budget_exhausted: bool
+    features: list[str]
+
+
+class DetectAnomaliesResult(ToolModel):
+    """Campañas anómalas de una semana, sin registrar z-scores como evidencia."""
+
+    week: str
+    campaigns: list[DetectedAnomaly]
+
+
 def get_metrics(conn: object, ledger: EvidenceLedger, args: GetMetricsArgs) -> GetMetricsResult:
     """Consulta métricas de tablas públicas y registra cada cifra en el libro."""
     entity_ref = _parse_entity(args.entity)
@@ -232,6 +320,73 @@ def aggregate(conn: object, ledger: EvidenceLedger, args: AggregateArgs) -> Aggr
         metric=args.metric,
         rows=result_rows,
     )
+
+
+def decompose_metric(
+    conn: object, ledger: EvidenceLedger, args: DecomposeMetricArgs
+) -> DecomposeMetricResult:
+    """Stub de T3.3: descomposición LMDI pendiente de implementar en la Entrega 2."""
+    evidence = EvidenceValue(value=0.0, evidence_id="ev_stub")
+    contributions = [
+        MetricResult(metric="contrib_cpc", value=evidence),
+        MetricResult(metric="contrib_cvr", value=evidence),
+    ]
+    if args.metric == "roas":
+        contributions.append(MetricResult(metric="contrib_aov", value=evidence))
+    return DecomposeMetricResult(
+        entity=args.entity,
+        current=args.current,
+        reference=args.reference,
+        metric=args.metric,
+        current_value=evidence,
+        reference_value=evidence,
+        delta_abs=evidence,
+        contributions=contributions,
+    )
+
+
+def budget_pacing(
+    conn: object, ledger: EvidenceLedger, args: BudgetPacingArgs
+) -> BudgetPacingResult:
+    """Stub de T3.3: consulta del ritmo de presupuesto pendiente de implementar."""
+    evidence = EvidenceValue(value=0.0, evidence_id="ev_stub")
+    return BudgetPacingResult(
+        campaign_id=args.campaign_id,
+        period=args.period,
+        daily_budget=evidence,
+        avg_daily_spend=evidence,
+        budget_share=evidence,
+        budget_exhausted_hour=None,
+    )
+
+
+def check_tracking(
+    conn: object, ledger: EvidenceLedger, args: CheckTrackingArgs
+) -> CheckTrackingResult:
+    """Stub de T3.3: comparación de tracking pendiente de implementar."""
+    evidence = EvidenceValue(value=0.0, evidence_id="ev_stub")
+    comparisons = [
+        TrackingComparison(
+            metric=metric,
+            current=evidence,
+            reference=evidence,
+            delta_pct=evidence,
+        )
+        for metric in ("conversions", "shop_orders", "tracking_ratio")
+    ]
+    return CheckTrackingResult(
+        channel=args.channel,
+        current=args.current,
+        reference=args.reference,
+        metrics=comparisons,
+    )
+
+
+def detect_anomalies(
+    conn: object, ledger: EvidenceLedger, args: DetectAnomaliesArgs
+) -> DetectAnomaliesResult:
+    """Stub de T3.3: envoltura del detector pendiente de implementar."""
+    return DetectAnomaliesResult(week=args.week, campaigns=[])
 
 
 _RAW_COLUMNS = ("spend", "impressions", "clicks", "conversions", "conversion_value")
