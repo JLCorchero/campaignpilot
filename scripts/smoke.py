@@ -1,4 +1,4 @@
-"""Smoke de extremo a extremo: escenarios v0 con el pipeline C y la capa determinista del agente A."""
+"""Smoke de extremo a extremo: escenarios v0 con el pipeline C y la capa determinista de A."""
 
 from pathlib import Path
 
