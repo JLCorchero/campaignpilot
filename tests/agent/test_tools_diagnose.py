@@ -10,15 +10,21 @@ from pydantic import ValidationError
 
 from campaignpilot.agent.evidence import EvidenceLedger
 from campaignpilot.agent.tools import (
+    AggregateArgs,
     BudgetPacingArgs,
     CheckTrackingArgs,
+    ComparePeriodsArgs,
     DecomposeMetricArgs,
     DetectAnomaliesArgs,
+    GetMetricsArgs,
     ToolError,
+    aggregate,
     budget_pacing,
     check_tracking,
+    compare_periods,
     decompose_metric,
     detect_anomalies,
+    get_metrics,
 )
 from campaignpilot.detector import detect, load_detector_config
 from campaignpilot.generator.labels import FactQuery, compute_fact
@@ -232,6 +238,108 @@ def test_ca_1_factor_no_positivo_lanza_tool_error(metric, values):
             )
     finally:
         conn.close()
+
+
+@pytest.mark.parametrize("zero_period", ["current", "reference"])
+def test_t36_roas_con_cero_conversiones_lanza_tool_error(zero_period):
+    """CA-2: ROAS no divide entre cero si falta una conversión en cualquier periodo."""
+    ref_day, cur_day = date(2026, 11, 23), date(2026, 11, 24)
+    positive = (0.4, 0.04, 50.0)
+    zero = (0.4, 0.0, 50.0)
+    reference, current = (positive, zero) if zero_period == "reference" else (zero, positive)
+    conn = _pair_connection()
+    try:
+        _insert_daily_pair(
+            conn,
+            reference_day=ref_day,
+            current_day=cur_day,
+            reference=reference,
+            current=current,
+        )
+        with pytest.raises(ToolError):
+            decompose_metric(
+                conn,
+                EvidenceLedger(),
+                DecomposeMetricArgs(
+                    entity="cmp_01",
+                    current=cur_day.isoformat(),
+                    reference=ref_day.isoformat(),
+                    metric="roas",
+                ),
+            )
+    finally:
+        conn.close()
+
+
+def test_t36_metric_result_coincide_con_el_libro_en_todas_las_herramientas(scenarios):
+    """CA-3: cada cifra numérica expuesta conserva el nombre de métrica del libro."""
+    _, conn = scenarios["sc_001"]
+    ledger = EvidenceLedger()
+
+    def assert_metric(value, metric):
+        assert ledger.get(value.evidence_id).metric == metric
+
+    read = get_metrics(conn, ledger, GetMetricsArgs(entity="cmp_06", period=W48, metrics=["spend"]))
+    for item in read.metrics:
+        assert_metric(item.value, item.metric)
+
+    comparison = compare_periods(
+        conn,
+        ledger,
+        ComparePeriodsArgs(entity="cmp_06", current=W48, reference=W47, metrics=["spend"]),
+    )
+    for item in comparison.metrics:
+        assert_metric(item.current, item.metric)
+        assert_metric(item.reference, item.metric)
+        assert_metric(item.delta_abs, f"{item.metric}.delta_abs")
+        if item.delta_pct is not None:
+            assert_metric(item.delta_pct, f"{item.metric}.delta_pct")
+
+    grouped = aggregate(
+        conn,
+        ledger,
+        AggregateArgs(scope_entity="all", period=W48, dim="device", metric="spend"),
+    )
+    for row in grouped.rows:
+        assert_metric(row.value, grouped.metric)
+        if row.share is not None:
+            assert_metric(row.share, f"{grouped.metric}.share")
+
+    decomposition = decompose_metric(
+        conn,
+        ledger,
+        DecomposeMetricArgs(entity="cmp_06", current=W48, reference=W47, metric="cpa"),
+    )
+    assert_metric(decomposition.current_value, decomposition.metric)
+    assert_metric(decomposition.reference_value, decomposition.metric)
+    assert_metric(decomposition.delta_abs, f"{decomposition.metric}.delta_abs")
+    for item in decomposition.contributions:
+        assert_metric(item.value, item.metric)
+
+    pacing = budget_pacing(conn, ledger, BudgetPacingArgs(campaign_id="cmp_06", period=W48))
+    for value, metric in (
+        (pacing.daily_budget, "daily_budget"),
+        (pacing.avg_daily_spend, "avg_daily_spend"),
+        (pacing.budget_share, "budget_share"),
+    ):
+        assert_metric(value, metric)
+    if pacing.budget_exhausted_hour is not None:
+        assert_metric(pacing.budget_exhausted_hour, "budget_exhausted_hour")
+
+    tracking = check_tracking(
+        conn,
+        ledger,
+        CheckTrackingArgs(channel="meta", current=W48, reference=W47),
+    )
+    for item in tracking.metrics:
+        assert_metric(item.current, item.metric)
+        assert_metric(item.reference, item.metric)
+        if item.delta_pct is not None:
+            assert_metric(item.delta_pct, f"{item.metric}.delta_pct")
+
+    entries_before_detector = len(ledger)
+    detect_anomalies(conn, ledger, DetectAnomaliesArgs(week=W48))
+    assert len(ledger) == entries_before_detector
 
 
 def test_ca_1_modelo_rechaza_metricas_fuera_de_catalogo_y_campos_extra():

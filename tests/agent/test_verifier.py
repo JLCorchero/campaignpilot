@@ -354,3 +354,192 @@ def test_ca_6_bordes_de_entidad_claim_sin_refs_y_accion_de_canal() -> None:
     assert VerificationErrorCode.action_unknown_entity in {
         issue.code for issue in cut_report.issues
     }
+
+
+def test_t36_corte_de_prosa_acepta_valor_de_campana_existente() -> None:
+    """CA-4: un corte citado es válido cuando su valor identifica una campaña conocida."""
+    ledger = EvidenceLedger()
+    ledger.record("spend", "cmp_07", "2026-W48", 12.5)
+    report = verify(
+        _answer_with_text("Corte all|campaign=cmp_07: {ev_1}.", ledger),
+        ledger,
+        {"cmp_07": "meta"},
+    )
+
+    assert report.ok is True
+
+
+def test_t36_corte_de_prosa_rechaza_valor_de_campana_inexistente() -> None:
+    """CA-4: el corte all no autoriza inventar el valor de una campaña."""
+    ledger = EvidenceLedger()
+    ledger.record("spend", "cmp_07", "2026-W48", 12.5)
+    report = verify(
+        _answer_with_text("Corte all|campaign=cmp_99: {ev_1}.", ledger),
+        ledger,
+        {"cmp_07": "meta"},
+    )
+
+    assert report.ok is False
+    assert VerificationErrorCode.literal_digit in {issue.code for issue in report.issues}
+
+
+def test_t36_action_rechaza_entidad_all() -> None:
+    """CA-4: all es un alcance de consulta, no una entidad de destino de acción."""
+    ledger = EvidenceLedger()
+    ledger.record("cpc", "cmp_06", "2026-W48", 2.5)
+    answer = _answer_with_text("Dato {ev_1}.", ledger)
+    answer = answer.model_copy(
+        update={
+            "root_causes": [RootCause.cpc_increase],
+            "actions": [
+                Action(
+                    lever=Lever.adjust_bid,
+                    target_entity="all",
+                    evidence_ids=["ev_1"],
+                    requires_human=True,
+                )
+            ],
+        }
+    )
+
+    report = verify(answer, ledger, {"cmp_06": "meta"})
+
+    assert VerificationErrorCode.action_unknown_entity in {issue.code for issue in report.issues}
+
+
+def test_t36_action_acepta_entidad_de_campana_conocida() -> None:
+    """CA-4: una acción dirigida a una campaña plana citada sigue siendo válida."""
+    ledger = EvidenceLedger()
+    ledger.record("cpc", "cmp_06", "2026-W48", 2.5)
+    answer = _answer_with_text("Dato {ev_1}.", ledger)
+    answer = answer.model_copy(
+        update={
+            "root_causes": [RootCause.cpc_increase],
+            "actions": [
+                Action(
+                    lever=Lever.adjust_bid,
+                    target_entity="cmp_06",
+                    evidence_ids=["ev_1"],
+                    requires_human=True,
+                )
+            ],
+        }
+    )
+
+    assert verify(answer, ledger, {"cmp_06": "meta"}).ok is True
+
+
+def test_t36_semana_en_prosa_es_componente_de_periodo_comparado() -> None:
+    """CA-4: una semana mencionada en prosa puede ser componente de una comparación citada."""
+    ledger = EvidenceLedger()
+    ledger.record("spend", "cmp_07", "2026-W48/2026-W47", 12.5)
+    report = verify(
+        _answer_with_text("En 2026-W47 cambió: {ev_1}.", ledger),
+        ledger,
+        {"cmp_07": "meta"},
+    )
+
+    assert report.ok is True
+
+
+def test_t36_semana_en_prosa_no_citada_es_literal_digit() -> None:
+    """CA-4: una semana parseable pero ausente del libro no puede aparecer en prosa."""
+    ledger = EvidenceLedger()
+    ledger.record("spend", "cmp_07", "2026-W48/2026-W47", 12.5)
+    report = verify(
+        _answer_with_text("En 2026-W46 cambió: {ev_1}.", ledger),
+        ledger,
+        {"cmp_07": "meta"},
+    )
+
+    assert VerificationErrorCode.literal_digit in {issue.code for issue in report.issues}
+
+
+def test_t36_fecha_en_prosa_es_componente_de_periodo_comparado() -> None:
+    """CA-4: una fecha diaria puede citarse si aparece en una comparación del libro."""
+    ledger = EvidenceLedger()
+    ledger.record("spend", "cmp_07", "2026-11-24/2026-11-23", 12.5)
+    report = verify(
+        _answer_with_text("El 2026-11-23 fue distinto: {ev_1}.", ledger),
+        ledger,
+        {"cmp_07": "meta"},
+    )
+
+    assert report.ok is True
+
+
+def test_t36_fecha_en_prosa_ausente_es_literal_digit() -> None:
+    """CA-4: una fecha ISO parseable pero ausente del libro debe rechazarse."""
+    ledger = EvidenceLedger()
+    ledger.record("spend", "cmp_07", "2026-11-24/2026-11-23", 12.5)
+    report = verify(
+        _answer_with_text("El 2026-11-22 fue distinto: {ev_1}.", ledger),
+        ledger,
+        {"cmp_07": "meta"},
+    )
+
+    assert VerificationErrorCode.literal_digit in {issue.code for issue in report.issues}
+
+
+@pytest.mark.parametrize("character", ["½", "²", "①"])
+def test_t36_caracter_numeric_unicode_es_literal_digit(character: str) -> None:
+    """CA-5: cualquier carácter Unicode numérico fuera de tokens autorizados se rechaza."""
+    ledger = EvidenceLedger()
+    ledger.record("spend", "cmp_07", "2026-W48", 12.5)
+    report = verify(
+        _answer_with_text(f"Aumentó {character}: {{ev_1}}.", ledger), ledger, {"cmp_07": "meta"}
+    )
+
+    assert VerificationErrorCode.literal_digit in {issue.code for issue in report.issues}
+
+
+@pytest.mark.parametrize(
+    "word",
+    [
+        "once",
+        "doce",
+        "trece",
+        "catorce",
+        "quince",
+        "dieciséis",
+        "diecisiete",
+        "dieciocho",
+        "diecinueve",
+        "veintiuno",
+        "veintidós",
+        "veintitrés",
+        "veinticuatro",
+        "veinticinco",
+        "veintiséis",
+        "veintisiete",
+        "veintiocho",
+        "veintinueve",
+        "treinta",
+        "cuarenta",
+        "cincuenta",
+        "sesenta",
+        "setenta",
+        "ochenta",
+        "noventa",
+        "ciento",
+        "doscientos",
+        "trescientos",
+        "cuatrocientos",
+        "quinientos",
+        "seiscientos",
+        "setecientos",
+        "ochocientos",
+        "novecientos",
+        "millón",
+        "millones",
+    ],
+)
+def test_t36_numeral_espanol_se_rechaza(word: str) -> None:
+    """CA-5: los numerales españoles ampliados disparan number_word."""
+    ledger = EvidenceLedger()
+    ledger.record("spend", "cmp_07", "2026-W48", 12.5)
+    report = verify(
+        _answer_with_text(f"Aumentó {word}: {{ev_1}}.", ledger), ledger, {"cmp_07": "meta"}
+    )
+
+    assert VerificationErrorCode.number_word in {issue.code for issue in report.issues}

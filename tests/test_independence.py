@@ -25,6 +25,7 @@ AGENT_FORBIDDEN_MODULES = (
     "campaignpilot.generator",
     "campaignpilot.scenarios",
     "campaignpilot.store",
+    "campaignpilot.evaluation",
 )
 GENERATOR_FORBIDDEN_AGENT = ("campaignpilot.agent",)
 ALLOWED_THIRD_PARTY = frozenset({"duckdb", "numpy", "pandas", "yaml"})
@@ -135,6 +136,19 @@ def test_agent_no_importa_generador_escenarios_ni_store():
         for module in _imported_modules(path)
         if _matches_any(module, AGENT_FORBIDDEN_MODULES)
     )
+    assert offending == []
+
+
+def test_t36_agent_no_menciona_datos_privados_del_generador():
+    """CA-6: el código del agente no conoce etiquetas internas ni rangos sintéticos."""
+    forbidden_source = ("true_", "shop_multiplier", "anomaly_ranges")
+    offending = sorted(
+        f"{path.name}: {term}"
+        for path in AGENT_DIR.rglob("*.py")
+        for term in forbidden_source
+        if term in path.read_text(encoding="utf-8")
+    )
+
     assert offending == []
 
 

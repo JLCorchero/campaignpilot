@@ -145,7 +145,15 @@ def test_ca_1_2_contratos_de_entrada_y_registry() -> None:
         "compare_periods": (ComparePeriodsArgs, compare_periods),
         "aggregate": (AggregateArgs, aggregate),
     }
-    assert set(TOOL_REGISTRY) == set(expected)
+    assert set(TOOL_REGISTRY) == {
+        "get_metrics",
+        "compare_periods",
+        "aggregate",
+        "decompose_metric",
+        "budget_pacing",
+        "check_tracking",
+        "detect_anomalies",
+    }
     for name, (args_model, fn) in expected.items():
         spec = TOOL_REGISTRY[name]
         assert spec.name == name
