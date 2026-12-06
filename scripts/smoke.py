@@ -14,7 +14,8 @@ def main() -> None:
         world, truth = materialize(spec)
         load_world(world).close()
         causes = [cause.value for cause in truth.root_causes]
-        print(f"{spec.scenario_id} {spec.stratum.value} {causes} hechos={len(truth.expected_facts)}")
+        facts = len(truth.expected_facts)
+        print(f"{spec.scenario_id} {spec.stratum.value} {causes} hechos={facts}")
 
 
 if __name__ == "__main__":
