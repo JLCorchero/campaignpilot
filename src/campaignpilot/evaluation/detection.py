@@ -206,3 +206,23 @@ def calibrate_tau(
             key=lambda row: (row.healthy_fp_rate, -row.scenario_f1, -row.tau),
         )
     return selected.tau, rows
+
+
+@dataclass(frozen=True)
+class CauseRecall:
+    """Recall por causa en formato TP/total, sin atribución de falsos positivos."""
+
+    tp: int = 0
+    total: int = 0
+
+    @property
+    def recall(self) -> float:
+        """Fracción de entidades afectadas por la causa que se detectaron."""
+        return self.tp / self.total if self.total else 0.0
+
+
+def recall_by_cause(
+    cases: list[tuple[set[str], dict[str, set[str]]]],
+) -> dict[str, CauseRecall]:
+    """Stub de T2.5 (fase roja): aún no calcula el recall por causa."""
+    return {}

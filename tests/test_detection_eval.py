@@ -12,6 +12,7 @@ from campaignpilot.evaluation.detection import (
     DetectionScore,
     calibrate_tau,
     evaluate_detector,
+    recall_by_cause,
     score_detection,
 )
 from campaignpilot.scenarios import ScenarioSpec, load_scenarios
@@ -57,6 +58,23 @@ def test_evaluate_detector_healthy_counts_fp():
         "campaignpilot.generator" not in path.read_text(encoding="utf-8")
         for path in evaluation_files
     ), "evaluation/ no debe importar campaignpilot.generator"
+
+
+def test_recall_by_cause_no_cross_attribution():
+    """Cada causa se puntúa solo con sus entidades afectadas, sin contaminarse con la otra."""
+    predicted = {"cmp_01", "cmp_03"}
+    truth_by_cause = {
+        "cvr_drop": {"cmp_01"},
+        "budget_cap": {"cmp_02"},
+    }
+
+    result = recall_by_cause([(predicted, truth_by_cause)])
+
+    assert set(result) == {"cvr_drop", "budget_cap"}
+    assert (result["cvr_drop"].tp, result["cvr_drop"].total) == (1, 1)
+    assert result["cvr_drop"].recall == 1.0
+    assert (result["budget_cap"].tp, result["budget_cap"].total) == (0, 1)
+    assert result["budget_cap"].recall == 0.0
 
 
 def test_calibrate_tau_tie_breaks_high():
