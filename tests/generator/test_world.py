@@ -229,7 +229,7 @@ def test_weekly_seasonality_present(base_world):
     per_day = meta.groupby("date")["impressions"].sum()
 
     assert len(per_day) == DAYS_IN_PERIOD
-    weekdays = pd.to_datetime(per_day.index).dayofweek
+    weekdays = pd.to_datetime(per_day.index).day_of_week
     saturday = per_day[weekdays == 5].mean()
     tuesday = per_day[weekdays == 1].mean()
     assert abs(saturday - tuesday) / tuesday > 0.05

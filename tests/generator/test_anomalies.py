@@ -318,3 +318,89 @@ def test_injection_is_deterministic(base_world):
     assert not first.ad_metrics_daily["conversions"].equals(
         base_world.ad_metrics_daily["conversions"]
     )
+
+
+def test_creative_fatigue_keeps_email_fixed_cost():
+    """En email el gasto es coste fijo: `creative_fatigue` baja clics pero no el gasto diario."""
+    base = generate_base_world(7)
+    email_id = "cmp_14"
+    injected = inject(base, [_window_spec(RootCause.creative_fatigue, email_id, 0.4)])
+
+    base_spend = base.ad_metrics_daily.loc[
+        base.ad_metrics_daily["campaign_id"] == email_id, ["date", "spend"]
+    ].reset_index(drop=True)
+    new_spend = injected.ad_metrics_daily.loc[
+        injected.ad_metrics_daily["campaign_id"] == email_id, ["date", "spend"]
+    ].reset_index(drop=True)
+    pd.testing.assert_frame_equal(new_spend, base_spend)
+
+    assert _daily_sum(injected, "clicks", [email_id], WINDOW_START, WINDOW_END) < _daily_sum(
+        base, "clicks", [email_id], WINDOW_START, WINDOW_END
+    )
+
+
+def test_budget_cap_rejects_cap_hour_out_of_range(base_world):
+    """`cap_hour` fuera de 1-23 (0 o 24) lanza `ValueError`."""
+    for cap_hour in (0, 24):
+        spec = _window_spec(RootCause.budget_cap, TARGET, 0.0, cap_hour=cap_hour)
+        with pytest.raises(ValueError):
+            inject(base_world, [spec])
+
+
+def test_budget_cap_only_zeroes_after_cap(base_world):
+    """Antes del tope las filas no cambian; desde el tope todo vale 0 y el presupuesto es el
+    gasto previo al tope de cada día."""
+    cap_hour = 14
+    injected = inject(
+        base_world, [_window_spec(RootCause.budget_cap, TARGET, 0.0, cap_hour=cap_hour)]
+    )
+
+    def window_rows(world: World) -> pd.DataFrame:
+        hourly = world.ad_metrics_hourly
+        mask = (
+            (hourly["campaign_id"] == TARGET)
+            & (hourly["ts"].dt.date >= WINDOW_START)
+            & (hourly["ts"].dt.date < WINDOW_END)
+        )
+        return hourly.loc[mask].sort_values(["ts", "device"]).reset_index(drop=True)
+
+    new_rows = window_rows(injected)
+    old_rows = window_rows(base_world)
+    hour = new_rows["ts"].dt.hour
+    before = hour < cap_hour
+    metric_columns = ["spend", "impressions", "clicks", "conversions", "conversion_value"]
+
+    pd.testing.assert_frame_equal(
+        new_rows.loc[before].reset_index(drop=True),
+        old_rows.loc[before].reset_index(drop=True),
+    )
+    assert (new_rows.loc[~before, metric_columns] == 0).all().all()
+
+    new_budget = float(
+        injected.campaigns.loc[injected.campaigns["campaign_id"] == TARGET, "daily_budget"].iloc[0]
+    )
+    # El gasto previo al tope de cada día (en el mundo inyectado) es el nuevo presupuesto.
+    pre_cap = new_rows.loc[before].copy()
+    pre_cap["date"] = pre_cap["ts"].dt.date
+    daily_pre_cap_spend = pre_cap.groupby("date")["spend"].sum()
+    # Un solo presupuesto diario: el máximo gasto previo al tope de la ventana (nunca se supera).
+    assert np.isclose(new_budget, daily_pre_cap_spend.max())
+    assert (daily_pre_cap_spend <= new_budget + 1e-9).all()
+
+    # El ingreso de tienda del canal sale de las ventas reales por el multiplicador.
+    shop = injected.shop_orders_daily
+    meta_shop = shop[
+        (shop["channel"] == "meta") & (shop["date"] >= WINDOW_START) & (shop["date"] < WINDOW_END)
+    ].set_index("date")
+    campaign_channel = base_world.campaigns.set_index("campaign_id")["channel"]
+    daily = injected.ad_metrics_daily.assign(
+        channel=lambda frame: frame["campaign_id"].map(campaign_channel)
+    )
+    meta_daily = daily[
+        (daily["channel"] == "meta")
+        & (daily["date"] >= WINDOW_START)
+        & (daily["date"] < WINDOW_END)
+    ]
+    true_value = meta_daily.groupby("date")["true_conversion_value"].sum()
+    expected_revenue = true_value * meta_shop["shop_multiplier"]
+    assert (meta_shop["revenue"] - expected_revenue).abs().max() <= 1.0

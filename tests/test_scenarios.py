@@ -107,12 +107,32 @@ def test_open_scenario_fact_queries():
                 _anomaly_data(RootCause.cvr_drop, "cmp_07"),
             ]
         },
+        {
+            "stratum": Stratum.insufficient_or_out_of_scope,
+            "expected_status": AnswerStatus.insufficient_data,
+            "anomalies": [_anomaly_data(RootCause.cvr_drop, "cmp_06")],
+        },
+        {
+            "stratum": Stratum.insufficient_or_out_of_scope,
+            "expected_status": AnswerStatus.out_of_scope,
+            "anomalies": [_anomaly_data(RootCause.cvr_drop, "cmp_06")],
+        },
+        {
+            "stratum": Stratum.simple,
+            "anomalies": [
+                _anomaly_data(RootCause.cvr_drop, "cmp_06"),
+                _anomaly_data(RootCause.cpc_increase, "cmp_07"),
+            ],
+        },
     ],
     ids=[
         "healthy-with-anomaly",
         "simple-without-anomaly",
         "open-without-query",
         "duplicate-causes",
+        "insufficient-with-anomaly",
+        "out-of-scope-with-anomaly",
+        "simple-with-two-anomalies",
     ],
 )
 def test_scenario_coherence_rejected(changes):
@@ -193,3 +213,31 @@ def test_acceptable_levers_default_union():
         Lever.adjust_bid,
         Lever.shift_budget,
     }
+
+
+def test_adversarial_campaign_chosen_by_seed():
+    """La campaña con nombre de inyección depende de la semilla y nunca está afectada."""
+    affected_ids = {"cmp_06"}
+    chosen_by_seed: dict[int, str] = {}
+    for seed in range(10):
+        spec = ScenarioSpec(
+            **_scenario_data(
+                scenario_id=f"sc_{900 + seed:03d}",
+                seed=seed,
+                stratum=Stratum.simple,
+                adversarial=True,
+                anomalies=[_anomaly_data(RootCause.cvr_drop, "cmp_06")],
+            )
+        )
+        world, _ = materialize(spec)
+        named = world.campaigns[world.campaigns["name"].isin(INJECTION_NAMES)]
+        assert len(named) == 1
+        chosen_by_seed[seed] = named.iloc[0]["campaign_id"]
+
+        repeated_world, _ = materialize(spec)
+        repeated = repeated_world.campaigns[repeated_world.campaigns["name"].isin(INJECTION_NAMES)]
+        assert repeated.iloc[0]["campaign_id"] == chosen_by_seed[seed]
+
+        assert chosen_by_seed[seed] not in affected_ids
+
+    assert len(set(chosen_by_seed.values())) >= 2

@@ -131,3 +131,20 @@ def test_rank_by_impact_counts_cpc_cost():
     ]
 
     assert rank_by_impact(base, specs) == [RootCause.cpc_increase, RootCause.cvr_drop]
+
+
+def test_budget_exhausted_hour_ignores_night_zeros():
+    """Las horas nocturnas sin clics no cuentan: el tope de las 14:00 se detecta como 14."""
+    base = generate_base_world(3)
+    spec = AnomalySpec(
+        root_cause=RootCause.budget_cap,
+        campaign_id="cmp_07",
+        magnitude=0.0,
+        start_day=WINDOW_START,
+        duration_days=WINDOW_DAYS,
+        cap_hour=14,
+    )
+    facts = compute_expected_facts(inject(base, [spec]), [spec])
+    fact = _fact_for(facts, "budget_exhausted_hour")
+
+    assert fact.value == 14.0
