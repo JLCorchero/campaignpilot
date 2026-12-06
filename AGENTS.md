@@ -57,6 +57,12 @@ Cada fase va en su propia rama (`fase-N-<tema>`) y se fusiona con `main` solo co
 
 - **Idioma:** español en docs, docstrings, comentarios, mensajes de error, commits, README e informes. Inglés en los identificadores.
 - **Secretos:** nunca leer ni imprimir `.env`; solo comprobar que una clave existe. Hay que revisar el diff staged antes de cada commit.
+- **Aislamiento (obligatorio para todo agente):** solo se escribe dentro de `/Users/wesk/CampaignPilot`. Está prohibido crear, editar o borrar ficheros de otros proyectos del equipo (`~/FinRAG`, `~/DemandCast`, `~/Dashboard Agentes`, `~/MenuColegio+Cena`, etc.), también con comandos de shell.
+  - Los informes de los workers van a `.worker_reports/`, que está en `.gitignore`.
+  - Las únicas lecturas permitidas fuera del proyecto son las skills (`~/.agents/skills/`).
+  - La única escritura permitida fuera es el diario de Obsidian, y solo la hace el Orquestador.
+  - Cada lanzamiento de Orca fija `--worktree path:/Users/wesk/CampaignPilot`.
+  - Barreras técnicas: `opencode.json` (`external_directory` denegado) y `.claude/settings.json` (Edit/Write denegados en los proyectos vecinos).
 - **Determinismo:** semillas fijas y desempates totales en cualquier ordenación.
 - **Informes al usuario:** solo lo que influye en una decisión, en 2-5 líneas.
 - El diario técnico vive en Obsidian (`Diarios de Proyectos/CampaignPilot — Diario técnico.md`) y sigue `Estructura Diarios.md`; nunca va al repo. Se actualiza tras cada bloque.
