@@ -5,6 +5,7 @@ Lee solo tablas públicas de DuckDB (`campaigns`, `ad_metrics_daily`,
 escenarios: la verdad del mundo nunca llega aquí.
 """
 
+import math
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
@@ -16,6 +17,14 @@ import yaml
 
 FEATURES: tuple[str, ...] = ("cpc", "cvr", "ctr", "spend", "conversions", "tracking_ratio")
 """Las seis features semanales por campaña (ADR-004 §1)."""
+
+COUNT_COLUMNS: tuple[str, ...] = (
+    "impressions",
+    "clicks",
+    "channel_conversions",
+    "shop_orders",
+)
+"""Recuentos semanales que alimentan el error de muestreo (ADR-004, Enmienda 1)."""
 
 CONFIG_PATH = Path(__file__).resolve().parents[2] / "eval" / "config" / "detector.yaml"
 """Configuración por defecto del detector."""
@@ -69,7 +78,11 @@ _WEEKLY_SQL = """
         w.conversions * 1.0 / NULLIF(w.clicks, 0) AS cvr,
         w.spend AS spend,
         w.conversions * 1.0 AS conversions,
-        cw.conversions * 1.0 / NULLIF(co.orders, 0) AS tracking_ratio
+        cw.conversions * 1.0 / NULLIF(co.orders, 0) AS tracking_ratio,
+        w.impressions * 1.0 AS impressions,
+        w.clicks * 1.0 AS clicks,
+        cw.conversions * 1.0 AS channel_conversions,
+        co.orders * 1.0 AS shop_orders
     FROM campaign_weeks AS w
     LEFT JOIN channel_weeks AS cw
         ON cw.iso_week = w.iso_week AND cw.channel = w.channel
@@ -150,17 +163,25 @@ def weekly_features(
     monday, sunday = _week_bounds(week)
     start = monday - timedelta(weeks=history_weeks)
     frame = conn.execute(_WEEKLY_SQL, [start, sunday, start, sunday]).df()
-    return frame[["campaign_id", "iso_week", *FEATURES]]
+    return frame[["campaign_id", "iso_week", *FEATURES, *COUNT_COLUMNS]]
+
+
+def _finite_median(values: np.ndarray) -> float:
+    """Mediana de los valores finitos, o NaN si no hay ninguno."""
+    finite = np.asarray(values, dtype=float)
+    finite = finite[np.isfinite(finite)]
+    return float(np.median(finite)) if finite.size else float("nan")
 
 
 def robust_z(
     history: np.ndarray, value: float, mad_floor: float, sampling_se: float = 0.0
 ) -> float:
-    """z robusto del valor frente a la historia finita.
+    """z robusto del valor frente a la historia finita (ADR-004, Enmienda 1).
 
-    Denominador `max(1,4826·MAD, mad_floor·|mediana|, 1e-9)`, con 1,4826 como constante.
-    Evita z infinita con historia constante. Si la historia es vacía o el valor no es
-    finito, vale 0.
+    Denominador `max(1,4826·MAD, mad_floor·|mediana|, sampling_se, 1e-9)`. El término
+    `sampling_se` es el error estándar de muestreo de la semana analizada; por defecto
+    vale 0. Evita z infinita con historia constante. Si la historia es vacía o el valor
+    no es finito, vale 0.
     """
     finite = np.asarray(history, dtype=float)
     finite = finite[np.isfinite(finite)]
@@ -168,8 +189,34 @@ def robust_z(
         return 0.0
     median = float(np.median(finite))
     mad = float(np.median(np.abs(finite - median)))
-    scale = max(MAD_SCALE * mad, mad_floor * abs(median), NUMERIC_FLOOR)
+    se = float(sampling_se) if np.isfinite(sampling_se) else 0.0
+    scale = max(MAD_SCALE * mad, mad_floor * abs(median), se, NUMERIC_FLOOR)
     return (float(value) - median) / scale
+
+
+def _count(value: float) -> float:
+    """Recuento para el error de muestreo: NULL, NaN o 0 cuentan como 1 (ADR-004 §1)."""
+    return float(value) if np.isfinite(value) and value > 0 else 1.0
+
+
+def sampling_se(feature: str, median: float, counts: dict[str, float]) -> float:
+    """Error estándar de muestreo de la semana analizada para una feature (ADR-004 §1).
+
+    `median` es la mediana histórica de la feature y `counts` los recuentos de la semana
+    analizada (claves de `COUNT_COLUMNS`). `cpc` y `spend` no tienen SE. Sin mediana
+    finita, vale 0.
+    """
+    if feature in ("cpc", "spend") or not np.isfinite(median):
+        return 0.0
+    if feature == "conversions":
+        return math.sqrt(max(median, 0.0))
+    if feature == "tracking_ratio":
+        conversions = _count(counts["channel_conversions"])
+        orders = _count(counts["shop_orders"])
+        return abs(median) * math.sqrt(1 / conversions + 1 / orders)
+    rate = min(max(median, 0.0), 1.0)
+    trials = counts["clicks"] if feature == "cvr" else counts["impressions"]
+    return math.sqrt(rate * (1 - rate) / _count(trials))
 
 
 def _last_spend_hours(conn: duckdb.DuckDBPyConnection, first: date, last: date) -> pd.DataFrame:
@@ -217,10 +264,14 @@ def detect(
     for row in analyzed.itertuples(index=False):
         campaign_id = row.campaign_id
         past = history[history["campaign_id"] == campaign_id]
-        zscores = {
-            feature: robust_z(past[feature].to_numpy(), getattr(row, feature), config.mad_floor)
-            for feature in FEATURES
-        }
+        counts = {name: float(getattr(row, name)) for name in COUNT_COLUMNS}
+        zscores = {}
+        for feature in FEATURES:
+            values = past[feature].to_numpy()
+            se = sampling_se(feature, _finite_median(values), counts)
+            zscores[feature] = robust_z(
+                values, getattr(row, feature), config.mad_floor, sampling_se=se
+            )
         score = max(abs(value) for value in zscores.values())
         budget = campaign_id in exhausted
         if score > config.tau or budget:
