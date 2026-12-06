@@ -15,6 +15,13 @@ El baseline sin LLM mide la **detección** (campaña × semana analizada) y alim
   - `tracking_ratio` = `conversions / shop_orders` del canal de la campaña (va invertido para evitar la división por cero; con `shop_orders = 0` vale `NULL` y no se marca).
 - **Historia:** las 8 semanas previas a la analizada (W40-W47).
 - **z robusto:** `z = (x − mediana) / max(1,4826 · MAD, MAD_FLOOR · |mediana|, 1e-9)`, con `MAD_FLOOR = 0,05`. Si la historia y el valor son 0, z = 0.
+- **Enmienda 1 (2026-12-06, aprobada por el usuario): z consciente del volumen.** El denominador incluye además el error estándar de muestreo de la semana analizada, `SE`: `max(1,4826 · MAD, MAD_FLOOR · |mediana|, SE, 1e-9)`.
+  - `cvr`: `SE = √(p(1−p)/clicks)`, con `p` = mediana histórica.
+  - `ctr`: `SE = √(p(1−p)/impressions)`.
+  - `conversions`: `SE = √mediana` (Poisson).
+  - `tracking_ratio`: `SE = r · √(1/conversions + 1/shop_orders)`, con `r` = mediana y los recuentos de la semana analizada; si algún recuento es 0, se usa 1.
+  - `cpc` y `spend`: `SE = 0`.
+  - **Motivo:** con 40-80 conversiones a la semana, el ruido del CVR es de ±11 % y el MAD de 8 semanas lo subestima. Sin esta corrección, en calibración C acertaba solo el 62 % de la causa principal en los casos simples, con falsos positivos de CVR en campañas sanas. τ se recalibra con la misma regla de §2.
 - **Desempate:** las detecciones se ordenan por `(score desc, campaign_id asc)`; en C, las causas empatadas se ordenan por el valor del enum.
 - **Marca:** una campaña queda marcada si `max |z| > τ` o si se cumple la regla horaria.
 - **Regla horaria (presupuesto agotado):** en algún día de W48, la última hora con gasto es ≤ `L_hist − cap_hour_margin` (3). `L_hist` es la mediana de la última hora con gasto de cada día de las `hourly_history_weeks` (3) semanas previas. Las horas a 0 seguidas de horas con gasto se ignoran. No se aplica a `email`, **ya en el detector**.
