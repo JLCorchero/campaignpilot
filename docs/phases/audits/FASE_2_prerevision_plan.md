@@ -1,8 +1,8 @@
-# Pre-revisión del plan de la Fase 2 (Detector baseline y Pipeline C)
+# Pre-revisión del plan · Fase 2 (Detector y Pipeline C)
 
 **Veredicto:** **APROBADO CON CONDICIONES**
 
-El aislamiento vía DuckDB (sin columnas internas) y calibrar un único parámetro ($\tau$) en 30 escenarios (480 pares campaña-semana) son defendibles. Sin embargo, hay fallos en las reglas de C y en `tracking_ratio` que debilitarían artificialmente a C y sesgarían la calibración.
+El aislamiento vía DuckDB (sin columnas internas) y calibrar un solo parámetro ($\tau$) en 30 escenarios (480 pares campaña-semana) son defendibles. Pero hay fallos en las reglas de C y en `tracking_ratio` que debilitarían a C y sesgarían la calibración.
 
 ## Hallazgos
 
@@ -25,18 +25,18 @@ El aislamiento vía DuckDB (sin columnas internas) y calibrar un único parámet
 
 4. **P1-2 · Divergencia de `calibration_v1.yaml` frente a ADR-003 §2 (T2.1):**
    - Faltan `open` e `insufficient_or_out_of_scope` (30 % en ADR-003), haciendo parecer a C artificialmente fuerte en `DETECTION.md`.
-   - *Ajuste:* documentar en ADR-004 y `DETECTION.md` que `calibration_v1.yaml` cubre solo estratos diagnosticables y cómo se ampliará en Fase 5 sin reajustar $\tau$.
+   - *Ajuste:* documentar en ADR-004 y `DETECTION.md` que cubre solo estratos diagnosticables y cómo ampliarlo en Fase 5 sin reajustar $\tau$.
 
 5. **P1-3 · `score = +inf` en `budget_cap` y latencia en W48 (T2.2, T2.4):**
    - `score = +inf` obliga a C a priorizar siempre `budget_cap` aunque su impacto en margen (`rank_by_impact`) sea menor.
-   - La latencia de los 2 últimos días (`world.py`) recorta `conversions` en W48 ~4,6 % en semanas sanas, sesgando `tracking_ratio` (~+1σ) y `cvr`. Documentarlo en ADR-004.
+   - La latencia de los 2 últimos días (`world.py`) recorta `conversions` de W48 ~4,6 % en semanas sanas, sesgando `tracking_ratio` (~+1σ) y `cvr`. Documentarlo en ADR-004.
 
 ### P2 (rigor y tests)
 
 6. **P2-1 · Huecos en tests e independencia (T2.1–T2.4):**
    - `test_independence.py`: prohibir también importar `campaignpilot.scenarios` en `detector.py` y `pipeline.py`.
    - T2.1: validar en `test_calibration_mix` los ≥ 2 sutiles y la mezcla exacta de `confounded`.
-   - T2.4: comprobar ambas causas en `sc_007`, añadir tests de `evaluate_pipeline` y `creative_fatigue` en `email`, y quitar el umbral muerto `≥ 60 %` de la regla 1 (`tracking_ratio` es constante por canal: siempre 0 % o 100 %).
+   - T2.4: comprobar ambas causas en `sc_007`, añadir tests de `evaluate_pipeline` y `creative_fatigue` en `email`, y eliminar el umbral muerto `≥ 60 %` de la regla 1 (`tracking_ratio` es constante por canal: 0 % o 100 %).
 
 ## Preguntas de desafío
 

@@ -38,7 +38,7 @@
   - **z robusto:** `(x − mediana) / max(1,4826·MAD, MAD_FLOOR · |mediana|)` con `MAD_FLOOR = 0,05`.
   - **Regla horaria:** detalle en T2.2.
   - **Rejilla de τ:** `[2,0, 2,25, …, 5,0]`.
-  - **Regla de selección,** escrita antes de ejecutar: maximizar el **F1 medio por escenario** en los escenarios con anomalía (así cada escenario pesa igual y `tracking_loss`, con 5 entidades, no domina), con la restricción de que **la media de falsos positivos por escenario sano sea ≤ 0,5**; si hay empate, el τ más alto. Si ningún τ cumple la restricción, se elige el que tenga menos falsos positivos en los sanos.
+  - **Regla de selección,** escrita antes de ejecutar: maximizar el **F1 medio por escenario** en los escenarios con anomalía (así cada escenario pesa igual y `tracking_loss`, con 5 entidades, no domina), con la restricción de que **la media de falsos positivos por escenario sano sea ≤ 0,5**; si hay empate, el τ más alto. Si ningún τ cumple la restricción, se elige el que tenga menos falsos positivos en los sanos; si empatan, el de mayor F1 medio y, después, el τ más alto.
   - **Cobertura de la calibración:** `calibration_v1` solo cubre estratos diagnosticables (`simple`, `healthy`, `confounded`). Los estratos `open` e `insufficient_or_out_of_scope` llegan en la Fase 5. **τ queda congelado al cerrar la Fase 2;** recalibrarlo exige un ADR nuevo.
   - **Semillas disjuntas.**
   - **Reglas de diagnóstico de C** (T2.4).
@@ -109,7 +109,7 @@
   1. carga `calibration_v1.yaml`;
   2. calibra;
   3. escribe `tau` en `detector.yaml`;
-  4. genera `eval/reports/DETECTION.md` y `eval/reports/detection_calibration.json`, con la tabla de τ frente a P/R/F1, el τ elegido y P/R/F1 por estrato y por causa.
+  4. genera `eval/reports/DETECTION.md` y `eval/reports/detection_calibration.json`, con la tabla de τ frente a P/R/F1, el τ elegido, P/R/F1 por estrato y por causa, el **recall de `tracking_loss` sutil aparte** y una nota de **cobertura parcial** de `calibration_v1` (solo estratos diagnosticables).
 
   Es determinista.
 
@@ -130,7 +130,7 @@
 **Interfaces (sin importar el generador):**
 - `Diagnosis` (Pydantic, `frozen`, `extra="forbid"`): `status: AnswerStatus` (`answered` o `no_anomaly`), `root_causes: list[RootCause]` (0-2), `levers: list[Lever]`, `affected_entities: list[str]`, `evidence: dict[str, float]` (las z que la justifican).
 - `PIPELINE_LEVERS: dict[RootCause, tuple[Lever, ...]]`. Es una copia **propia** de las palancas de C, no se importa de `labels`: `tracking_loss` → `fix_tracking`; `budget_cap` → `raise_budget`; `cpc_increase` → `adjust_bid`; `cvr_drop` → `review_landing`; `creative_fatigue` → `refresh_creative`.
-- `diagnose(detections: list[Detection], config: DetectorConfig, conn) -> Diagnosis`. Las reglas **no son excluyentes entre niveles**:
+- `diagnose(detections: list[Detection], config: DetectorConfig, conn, week: str = "2026-W48") -> Diagnosis`. Las reglas **no son excluyentes entre niveles**:
   1. **Nivel canal, `tracking_loss`:** el canal tiene `tracking_ratio` z < −τ, que es igual para todas sus campañas. Se emite una causa de canal y sus campañas pasan a afectadas. **No impide** evaluar otras causas en esas campañas.
   2. **Nivel campaña**, en este orden, con la primera regla que encaje:
      - `budget_cap`: `budget_exhausted` (nunca en `email`);
@@ -140,7 +140,7 @@
      - Si nada encaja, la campaña queda sin causa.
   3. **Orden entre causas** por **impacto observado en DuckDB**, sin `+inf` ni conocimiento del generador: `|Δ Σ(conversion_value − spend)|` de las entidades de cada causa, entre W48 y la mediana de las 8 semanas previas. Desempate por enum. Se quedan las 2 primeras.
   4. Sin causas → `no_anomaly`.
-- `run_pipeline(conn, config) -> Diagnosis` = `diagnose(detect(conn, config), config, conn)`. **C ignora la pregunta**: es su limitación, documentada.
+- `run_pipeline(conn, config, week: str = "2026-W48") -> Diagnosis` = `diagnose(detect(conn, config, week), config, conn, week)`. **C ignora la pregunta**: es su limitación, documentada.
 - `evaluate_pipeline(specs, config)` (en `evaluation/detection.py`): acierto de la causa principal, F1 del conjunto de causas y acierto del `status`, por estrato.
 
 **Tests en rojo:**
