@@ -6,13 +6,11 @@
 
 ## 1. Foto actual
 - **Última actualización:** 2026-12-05
-- **Fase activa:** Fase 1 (datos sintéticos) en la rama `fase-1-datos`.
-  - T1.1 (mundo base) y T1.2 (anomalías) cerradas; 55 tests en verde.
-  - T1.3 (DuckDB) y T1.4 (verdad etiquetada y escenarios) pendientes.
+- **Fase activa:** Fase 1 **cerrada en rama** (`fase-1-datos`), pendiente del merge con el visto bueno del usuario. 87 tests en verde; auditoría de Neon aplicada (T1.5).
 - **Plan:** `docs/superpowers/plans/2026-12-05-fase-1-datos-sinteticos.md` (dos rondas de Neon; aprobado por el usuario).
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado), con `main` y `fase-0-esqueleto` subidas.
 - **Bloqueantes (P0):** ninguno.
-- **Siguiente acción:** lanzar la Etapa 1 de T1.3 con un Haiku nuevo (skill python-testing-patterns). Después T1.4 con Luna (verificar antes su id en OpenCode) o Haiku.
+- **Siguiente acción:** merge de `fase-1-datos` a `main` (visto bueno del usuario) → plan de la Fase 2 (detector baseline y pipeline C; los umbrales se consultan) con pre-revisión de Neon.
 
 ## 2. Reglas acordadas con el usuario
 - Todo en español salvo los identificadores.
@@ -40,7 +38,7 @@
 | Fase | Estado |
 |---|---|
 | 0 | Cerrada y fusionada |
-| 1 | En curso (T1.1-T1.2 hechas) |
+| 1 | Cerrada (pendiente de merge) |
 | 2-6 | Pendientes |
 
 ## 6. Hallazgos abiertos

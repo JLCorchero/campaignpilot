@@ -2,7 +2,7 @@
 
 - **Rama:** `fase-1-datos`
 - **Plan:** `docs/superpowers/plans/2026-12-05-fase-1-datos-sinteticos.md`. Lo pre-revisó Neon en dos rondas: la primera, BLOQUEADO con 2 P0; la segunda, APROBADO CON CONDICIONES.
-- **Estado:** implementada, pendiente de la auditoría de cierre.
+- **Estado:** cerrada tras la auditoría de Neon (APROBADO CON CONDICIONES: 0 P0, 3 P1, 2 P2; `audits/FASE_1_auditoria.md`), con todo aplicado en T1.5. Pendiente del merge.
 
 ## Qué se entrega
 | Ticket | Resultado | Commits (rojo → verde) | Implementador |
@@ -25,3 +25,25 @@
 
 ## Fuera de la fase
 - El detector y el pipeline C (Fase 2) y el set completo de unos 100 escenarios (Fase 5).
+
+## Escenarios v0
+| Escenario | Estrato | Causas (la principal primero) | Hechos |
+|---|---|---|---|
+| sc_001 | simple | cpc_increase | 4 |
+| sc_002 | simple | cvr_drop | 4 |
+| sc_003 | simple | tracking_loss | 4 |
+| sc_004 | simple | budget_cap | 3 |
+| sc_005 | simple | creative_fatigue | 2 |
+| sc_006 | healthy | — | 0 |
+| sc_007 | confounded, adversarial | tracking_loss, cpc_increase | 8 |
+| sc_008 | open | — | 7 |
+
+## Auditoría y filtro YAGNI (T1.5)
+- **P1-1:** `budget_exhausted_hour` es la primera hora desde la que el gasto queda a 0 hasta las 23:00, para que las madrugadas sin clics no la falseen. La definición queda fijada en SPEC para la herramienta de la Fase 3. Aplicado.
+- **P1-2:** `creative_fatigue` ya no altera el coste fijo de email. Aplicado.
+- **P1-3:** `cap_hour` válido en 1-23; `budget_cap` solo pone a 0 desde el tope, sin escalar las horas anteriores; el presupuesto es el gasto diario máximo previo al tope; la tienda se reconstruye. `test_budget_cap_signature` se adapta a esta definición en un commit `test(T1.5)` aparte. Aplicado.
+- **P2-1:** `insufficient_or_out_of_scope` va sin anomalías y `simple` con exactamente 1. Aplicado.
+- **P2-2:** tabla de escenarios (arriba) y `day_of_week`. Aplicado.
+- **Desafío 1:** la campaña adversarial se elige con `default_rng(seed)` entre las no afectadas. Aplicado.
+- **Desafío 2:** la definición de causa principal (impacto marginal individual) queda en ADR-003. Aplicado.
+- **Resultado:** `make check` con 87 tests en verde; `make smoke` correcto.
