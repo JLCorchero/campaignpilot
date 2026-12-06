@@ -16,7 +16,7 @@
 
 ## Restricciones globales
 - Las de la Fase 1, más estas:
-  - **Independencia:** `detector.py`, `pipeline.py` y `evaluation/` **no importan** `campaignpilot.generator` ni leen `anomaly_ranges.yaml`. El detector y C trabajan solo sobre una conexión DuckDB, que no contiene columnas internas. `evaluation/` sí puede importar `scenarios` y `store` para materializar mundos y leer la verdad. Se amplía `tests/test_independence.py`.
+  - **Independencia:** `detector.py`, `pipeline.py` y `evaluation/` **no importan** `campaignpilot.generator` ni leen `anomaly_ranges.yaml`. Además, `detector.py` y `pipeline.py` tampoco importan `campaignpilot.scenarios`. El detector y C trabajan solo sobre una conexión DuckDB, que no contiene columnas internas. `evaluation/` sí puede importar `scenarios` y `store` para materializar mundos y leer la verdad. Se amplía `tests/test_independence.py`.
   - **Semillas disjuntas:** la calibración usa semillas 1000-1999 y `scenario_id` `sc_101` a `sc_199`. El test de la Fase 5 usará semillas 2000-2999, y ningún código de esta fase las genera. Se fija en ADR-004.
   - **La configuración del detector vive en `eval/config/detector.yaml`**, que es ruta protegida. T2.3 escribe solo `tau` mediante el script de calibración, y el resto lo fija ADR-004.
   - Desempates totales en cualquier ordenación: `(score desc, campaign_id asc)`.
@@ -32,12 +32,14 @@
 
 ### Tarea D2: ADR-004 (Orquestador; pre-revisión de Neon antes de T2.3)
 - `docs/adr/ADR-004-detector-y-calibracion.md`:
-  - **Features semanales por campaña:** `cpc`, `cvr`, `ctr`, `spend`, `conversions`, más `tracking_ratio`, que es `shop_orders / conversions` del canal de la campaña.
+  - **Features semanales por campaña:** `cpc`, `cvr`, `ctr`, `spend`, `conversions`, más `tracking_ratio`, que es **`conversions / shop_orders`** del canal de la campaña. Va invertido para que una pérdida total de tracking dé 0 y no una división por cero; si `shop_orders = 0`, vale `NULL` y no se marca. Un z negativo señala pérdida de tracking.
+  - **Sesgo conocido:** la latencia de atribución de los dos últimos días baja las `conversions` de W48 en torno a un 4-5 % en semanas sanas, lo que sesga `tracking_ratio` y `cvr` hacia abajo (aproximadamente −1σ). Se documenta, y `DETECTION.md` reporta el recall de `tracking_loss` sutil por separado.
   - **Historia:** las 8 semanas previas a W48.
   - **z robusto:** `(x − mediana) / max(1,4826·MAD, MAD_FLOOR · |mediana|)` con `MAD_FLOOR = 0,05`.
   - **Regla horaria:** detalle en T2.2.
   - **Rejilla de τ:** `[2,0, 2,25, …, 5,0]`.
-  - **Regla de selección,** escrita antes de ejecutar: maximizar el F1 micro de detección (campaña × W48) en calibración; si hay empate, el τ más alto.
+  - **Regla de selección,** escrita antes de ejecutar: maximizar el **F1 medio por escenario** en los escenarios con anomalía (así cada escenario pesa igual y `tracking_loss`, con 5 entidades, no domina), con la restricción de que **la media de falsos positivos por escenario sano sea ≤ 0,5**; si hay empate, el τ más alto. Si ningún τ cumple la restricción, se elige el que tenga menos falsos positivos en los sanos.
+  - **Cobertura de la calibración:** `calibration_v1` solo cubre estratos diagnosticables (`simple`, `healthy`, `confounded`). Los estratos `open` e `insufficient_or_out_of_scope` llegan en la Fase 5. **τ queda congelado al cerrar la Fase 2;** recalibrarlo exige un ADR nuevo.
   - **Semillas disjuntas.**
   - **Reglas de diagnóstico de C** (T2.4).
 - `eval/config/detector.yaml` con `history_weeks: 8`, `mad_floor: 0.05`, `tau: 3.0` (provisional hasta T2.3), `tau_grid` y los parámetros de la regla horaria.
@@ -59,7 +61,7 @@
 - `scripts/build_calibration.py` escribe el YAML de forma determinista: dos ejecuciones dan un fichero idéntico byte a byte.
 
 **Tests en rojo:**
-- `test_calibration_mix`: hay 30 escenarios; los recuentos por estrato y de `adversarial` son los indicados; cada causa aparece al menos 2 veces en `simple`.
+- `test_calibration_mix`: hay 30 escenarios; los recuentos por estrato y de `adversarial` son los indicados; cada causa aparece al menos 2 veces en `simple`; hay al menos 2 escenarios `simple` con magnitud sutil; hay al menos 3 `confounded` de `tracking_loss` + `cpc_increase`.
 - `test_calibration_seeds_and_ids`: semillas en [1000, 1999], ids `sc_101` a `sc_130` únicos y todos con `split == calibration`.
 - `test_calibration_deterministic`: dos llamadas devuelven listas iguales.
 - `test_calibration_yaml_roundtrip`: `load_scenarios(calibration_v1.yaml)` es igual a `build_calibration_set()`.
@@ -75,7 +77,7 @@
 - `@dataclass(frozen=True) DetectorConfig`: `history_weeks`, `mad_floor`, `tau`, `cap_hour_margin`; `load_detector_config(path: Path | None = None) -> DetectorConfig`, que por defecto lee `eval/config/detector.yaml`.
 - `weekly_features(conn, week: str = "2026-W48", history_weeks: int = 8) -> pd.DataFrame`: una fila por `(campaign_id, iso_week)` con las 6 features como razón de sumas. Lee solo las tablas públicas.
 - `robust_z(history: np.ndarray, value: float, mad_floor: float) -> float`.
-- `@dataclass(frozen=True) Detection`: `campaign_id`, `zscores: dict[str, float]` (las 6 features), `budget_exhausted: bool` y `score: float`. `score` es el máximo de `|z|`; si `budget_exhausted` es verdadero, vale `+inf`.
+- `@dataclass(frozen=True) Detection`: `campaign_id`, `channel`, `zscores: dict[str, float]` (las 6 features), `budget_exhausted: bool` y `score: float`. `score` es el máximo de `|z|`, siempre finito: `budget_exhausted` va como marca aparte, sin `+inf`.
 - `detect(conn, config: DetectorConfig, week: str = "2026-W48") -> list[Detection]`: devuelve solo las campañas marcadas (`score > tau` o `budget_exhausted`), ordenadas por `(score desc, campaign_id)`.
 - **Regla horaria:** en W48, una campaña tiene `budget_exhausted` si en algún día la última hora con gasto es ≤ `L_hist − cap_hour_margin`. `L_hist` es la mediana de la última hora con gasto de cada día de las 3 semanas previas (datos horarios); `cap_hour_margin` vale 3 por defecto. Se ignoran las horas a 0 seguidas de horas con gasto.
 
@@ -86,9 +88,10 @@
 - `test_detects_strong_cpc_increase`: el mundo de `sc_001` (materializado en el test) con `tau = 3` → `cmp_06` aparece marcada con el mayor `|z|` en `cpc`.
 - `test_detects_budget_cap_hourly`: un mundo con `budget_cap` (`cap_hour = 12`) → `budget_exhausted` verdadero en la campaña afectada y falso en las demás.
 - `test_night_zero_hours_not_budget`: en el mundo base (semilla 3), ninguna campaña tiene `budget_exhausted`.
-- `test_tracking_flags_whole_channel`: `tracking_loss` m = 0,6 en `meta` → las 5 campañas `meta` quedan marcadas y la feature dominante es `tracking_ratio`.
+- `test_tracking_flags_whole_channel`: `tracking_loss` m = 0,6 en `meta` → las 5 campañas `meta` quedan marcadas y la feature dominante es `tracking_ratio`, con z negativo.
+- `test_total_tracking_loss_no_division_error`: `tracking_loss` m = 1,0 durante 7 días en `meta` → `tracking_ratio` de W48 vale 0 (finito) y las 5 campañas `meta` quedan marcadas.
 - `test_public_tables_only`: el detector funciona sobre una conexión creada con `load_world`, y el código no menciona `true_` ni `shop_multiplier` (inspección del fuente).
-- `test_independence.py::test_detector_side_does_not_import_generator`: ni `detector.py`, ni `pipeline.py` (si existe), ni `evaluation/` importan `campaignpilot.generator`.
+- `test_independence.py::test_detector_side_does_not_import_generator`: ni `detector.py`, ni `pipeline.py` (si existe), ni `evaluation/` importan `campaignpilot.generator`; `detector.py` y `pipeline.py` tampoco importan `campaignpilot.scenarios`.
 
 ---
 
@@ -100,7 +103,8 @@
 - `@dataclass(frozen=True) DetectionScore`: `tp`, `fp`, `fn`, `precision`, `recall`, `f1` (definidos como 0 cuando el denominador es 0).
 - `score_detection(predicted: set[str], truth: set[str]) -> DetectionScore`.
 - `evaluate_detector(specs: list[ScenarioSpec], config: DetectorConfig) -> DetectionScore`: micro sobre todos los escenarios. La verdad es `GroundTruth.affected_entities`; la predicción, los `campaign_id` de `detect`.
-- `calibrate_tau(specs, base_config, grid: list[float]) -> tuple[float, list[tuple[float, DetectionScore]]]`: aplica la regla de ADR-004 (máximo F1 y, si hay empate, el τ más alto).
+- `scenario_f1(spec_scores) -> float`: F1 medio por escenario en los escenarios con anomalía. `healthy_fp_rate(...) -> float`: media de falsos positivos por escenario sano.
+- `calibrate_tau(specs, base_config, grid: list[float]) -> tuple[float, list[CalibrationRow]]`: aplica la regla de ADR-004 (F1 medio por escenario con la restricción de falsos positivos en sanos ≤ 0,5 y, si hay empate, el τ más alto). `CalibrationRow` lleva `tau`, el `DetectionScore` micro, `scenario_f1` y `healthy_fp_rate`.
 - `scripts/calibrate_detector.py` (`make calibrate`):
   1. carga `calibration_v1.yaml`;
   2. calibra;
@@ -113,6 +117,7 @@
 - `test_score_detection_cases`: `({a,b},{b,c})` → tp=1, fp=1, fn=1, f1=0,5. `(∅,∅)` → f1 = 0 sin error.
 - `test_evaluate_detector_healthy_counts_fp`: escenarios sanos con un τ muy bajo (0,5) → fp > 0 y tp = 0.
 - `test_calibrate_tau_tie_breaks_high`: con un evaluador inyectado que devuelve el mismo F1 para 3,0 y 3,5 → elige 3,5.
+- `test_calibrate_tau_respects_healthy_fp`: con un evaluador inyectado, el τ de mayor F1 tiene 0,8 falsos positivos por escenario sano y otro τ tiene F1 algo menor y 0,3 → se elige el segundo.
 - `test_calibrate_tau_on_v0_subset`: con `sc_001` a `sc_006` y la rejilla de ADR-004 → τ en la rejilla y F1 > 0.
 - `test_calibration_script_deterministic`: dos ejecuciones sobre una copia temporal de la configuración dan el mismo JSON.
 
@@ -125,22 +130,25 @@
 **Interfaces (sin importar el generador):**
 - `Diagnosis` (Pydantic, `frozen`, `extra="forbid"`): `status: AnswerStatus` (`answered` o `no_anomaly`), `root_causes: list[RootCause]` (0-2), `levers: list[Lever]`, `affected_entities: list[str]`, `evidence: dict[str, float]` (las z que la justifican).
 - `PIPELINE_LEVERS: dict[RootCause, tuple[Lever, ...]]`. Es una copia **propia** de las palancas de C, no se importa de `labels`: `tracking_loss` → `fix_tracking`; `budget_cap` → `raise_budget`; `cpc_increase` → `adjust_bid`; `cvr_drop` → `review_landing`; `creative_fatigue` → `refresh_creative`.
-- `diagnose(detections: list[Detection], config: DetectorConfig) -> Diagnosis`. Reglas, en orden y por campaña (o por canal en tracking):
-  1. **`tracking_loss`:** ≥ 60 % de las campañas de un canal marcadas con `tracking_ratio` z > τ. Se agrupa en una causa de canal.
-  2. **`budget_cap`:** `budget_exhausted`.
-  3. **`cpc_increase`:** `cpc` z > τ y `|cvr z| ≤ τ`.
-  4. **`cvr_drop`:** `cvr` z < −τ y `|ctr z| ≤ τ`.
-  5. **`creative_fatigue`:** `ctr` z < −τ.
-  6. Si nada encaja → la campaña queda sin causa.
-
-  Las causas se ordenan por el `score` máximo de sus campañas, desempate por enum, y se quedan las 2 primeras. Sin causas → `no_anomaly`.
-- `run_pipeline(conn, config) -> Diagnosis` = `diagnose(detect(conn, config), config)`. **C ignora la pregunta**: es su limitación, documentada.
+- `diagnose(detections: list[Detection], config: DetectorConfig, conn) -> Diagnosis`. Las reglas **no son excluyentes entre niveles**:
+  1. **Nivel canal, `tracking_loss`:** el canal tiene `tracking_ratio` z < −τ, que es igual para todas sus campañas. Se emite una causa de canal y sus campañas pasan a afectadas. **No impide** evaluar otras causas en esas campañas.
+  2. **Nivel campaña**, en este orden, con la primera regla que encaje:
+     - `budget_cap`: `budget_exhausted` (nunca en `email`);
+     - `creative_fatigue`: `ctr` z < −τ;
+     - `cpc_increase`: `cpc` z > τ y `|ctr z| ≤ τ`, y además `|cvr z| ≤ τ` **salvo que el canal tenga `tracking_loss`**, porque la pérdida de tracking hunde el CVR (nunca en `email`, que no tiene subasta);
+     - `cvr_drop`: `cvr` z < −τ, `|ctr z| ≤ τ` y el canal **sin** `tracking_loss`.
+     - Si nada encaja, la campaña queda sin causa.
+  3. **Orden entre causas** por **impacto observado en DuckDB**, sin `+inf` ni conocimiento del generador: `|Δ Σ(conversion_value − spend)|` de las entidades de cada causa, entre W48 y la mediana de las 8 semanas previas. Desempate por enum. Se quedan las 2 primeras.
+  4. Sin causas → `no_anomaly`.
+- `run_pipeline(conn, config) -> Diagnosis` = `diagnose(detect(conn, config), config, conn)`. **C ignora la pregunta**: es su limitación, documentada.
 - `evaluate_pipeline(specs, config)` (en `evaluation/detection.py`): acierto de la causa principal, F1 del conjunto de causas y acierto del `status`, por estrato.
 
 **Tests en rojo:**
 - `test_pipeline_simple_causes` (parametrizado con `sc_001` a `sc_005`) → la causa principal es la del escenario.
 - `test_pipeline_healthy_no_anomaly`: `sc_006` → `status == no_anomaly`, sin causas ni palancas.
-- `test_pipeline_confounded_tracking_first`: `sc_007` → `root_causes[0] == tracking_loss` y `affected_entities` incluye las 5 campañas `meta`.
+- `test_pipeline_confounded_both_causes`: `sc_007` → `set(root_causes) == {tracking_loss, cpc_increase}` y `affected_entities` incluye las 5 campañas `meta`.
+- `test_pipeline_email_fatigue_not_cpc`: `creative_fatigue` m = 0,4 en `cmp_14` (email) → la causa es `creative_fatigue`, nunca `cpc_increase`.
+- `test_evaluate_pipeline_metrics`: sobre `sc_001` a `sc_006`, `evaluate_pipeline` devuelve el acierto de la causa principal y el del `status` en [0, 1], y el acierto de `status` del estrato `healthy` es 1,0 si `sc_006` da `no_anomaly`.
 - `test_pipeline_ignores_question`: el mismo mundo con dos preguntas distintas da el mismo `Diagnosis`.
 - `test_pipeline_levers_own_mapping`: `PIPELINE_LEVERS` cubre las 5 causas, y `pipeline.py` no importa `campaignpilot.generator` (también lo cubre `test_independence`).
 
