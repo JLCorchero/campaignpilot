@@ -23,6 +23,8 @@ Cada escenario está formado por:
   - las entidades afectadas (la unidad de detección es campaña × semana analizada);
   - los **hechos esperados** `(metric, entity, period, value)`, calculados sobre los datos generados, con ruido incluido.
 
+- **Causa principal** (añadido en la Fase 1): `rank_by_impact` ordena las causas por su impacto **marginal individual**. Cada anomalía se aplica sola sobre el mundo base y se mide `|Δ Σ(conversion_value − spend)|` (margen reportado) en la semana analizada frente a ese mismo base. Las interacciones entre dos anomalías en la misma campaña no se modelan; es una simplificación aceptada y documentada.
+
 ### 2. Tamaño, mezcla y split
 - **~100 escenarios.** Unos 30 van a `calibration` y unos 70 a `test`, con un split estratificado.
 - **Mezcla aproximada:**
