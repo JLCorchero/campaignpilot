@@ -6,11 +6,11 @@
 
 ## 1. Foto actual
 - **Última actualización:** 2026-12-06
-- **Fase activa:** Fase 2 **cerrada y fusionada en `main`**. Siguiente: Fase 3 (herramientas tipadas, libro de evidencias, renderizador y verificador).
-- **Plan:** `docs/superpowers/plans/2026-12-06-fase-2-detector-pipeline.md`; entregable `docs/phases/FASE_2_ENTREGABLE.md`.
+- **Fase activa:** Fase 3 **cerrada en la rama `fase-3-herramientas`, pendiente del push y el merge**. Siguiente: Fase 3 (herramientas tipadas, libro de evidencias, renderizador y verificador).
+- **Plan:** `docs/superpowers/plans/2026-12-06-fase-3-herramientas-verificador.md`; entregable `docs/phases/FASE_3_ENTREGABLE.md`.
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado), con `main` y `fase-0-esqueleto` subidas.
 - **Bloqueantes (P0):** ninguno.
-- **Siguiente acción:** plan de la Fase 3 → pre-revisión de Neon → aprobación del usuario.
+- **Siguiente acción:** merge de la Fase 3 con el visto bueno → plan de la Fase 4 (bucle A, proveedores LLM, caché, **MVP desplegado**). Hay que consultar al usuario los modelos y proveedores.
 
 ## 2. Reglas acordadas con el usuario
 - Todo en español salvo los identificadores.
@@ -41,12 +41,15 @@
 | 0 | Cerrada y fusionada |
 | 1 | Cerrada y fusionada |
 | 2 | Cerrada y fusionada |
-| 3-6 | Pendientes |
+| 3 | Cerrada (pendiente del merge) |
+| 4-6 | Pendientes |
 
 ## 6. Hallazgos abiertos
 - GPT-6 Luna: `github-copilot/gpt-6-luna` en OpenCode (elegido por el usuario el 2026-12-06).
 - **Detector (ADR-004):** τ = 3,5 aprobado y congelado. El baseline está ciego ante caídas de CVR (0/5) y solo ve la mitad de las fatigas (3/6); `sc_005` queda como `xfail` estricto.
 - **Diferidos a la Fase 5** (P2 de Neon): ≥ 2 `tracking_loss` sutiles en el set de test; alinear los tests de la Enmienda 1 con el τ calibrado; que `test_independence` inspeccione `scripts/`.
+- **Capa del agente A (Fase 3):** paquete `agent/` (catálogo, libro, 7 herramientas, renderizador y verificador); convenciones en SPEC. Limitación aceptada: el verificador no entiende la prosa (ADR-002).
+- **Diferido a la Fase 5 (Fase 3):** diversificar los generadores de las propiedades del verificador y probar la poda parcial.
 - **Pregunta de Neon pendiente:** C prioriza `tracking_loss` porque su margen reportado cae por la propia pérdida de medición. Revisarlo al definir las métricas del benchmark.
 
 ## 7. Comandos

@@ -10,6 +10,7 @@ from pathlib import Path
 
 SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 GENERATOR_DIR = SRC_DIR / "campaignpilot" / "generator"
+AGENT_DIR = SRC_DIR / "campaignpilot" / "agent"
 DETECTOR_PATH = SRC_DIR / "campaignpilot" / "detector.py"
 PIPELINE_PATH = SRC_DIR / "campaignpilot" / "pipeline.py"
 EVALUATION_DIR = SRC_DIR / "campaignpilot" / "evaluation"
@@ -20,6 +21,13 @@ FORBIDDEN_MODULES = (
 )
 DETECTOR_FORBIDDEN_GENERATOR = ("campaignpilot.generator",)
 CORE_FORBIDDEN_SCENARIOS = ("campaignpilot.scenarios",)
+AGENT_FORBIDDEN_MODULES = (
+    "campaignpilot.generator",
+    "campaignpilot.scenarios",
+    "campaignpilot.store",
+    "campaignpilot.evaluation",
+)
+GENERATOR_FORBIDDEN_AGENT = ("campaignpilot.agent",)
 ALLOWED_THIRD_PARTY = frozenset({"duckdb", "numpy", "pandas", "yaml"})
 ALLOWED_PROJECT_EXACT = frozenset({"campaignpilot"})
 ALLOWED_PROJECT = ("campaignpilot.contracts",)
@@ -115,4 +123,43 @@ def test_detector_imports_only_allowed_packages():
         if module in ALLOWED_PROJECT_EXACT or _matches_any(module, ALLOWED_PROJECT):
             continue
         offending.append(module)
+    assert offending == []
+
+
+def test_agent_no_importa_generador_escenarios_ni_store():
+    """La capa de agente solo consume tablas públicas mediante la conexión recibida."""
+    files = sorted(AGENT_DIR.rglob("*.py"))
+    assert files, "No se encontraron módulos en agent/"
+    offending = sorted(
+        f"{path.name}: {module}"
+        for path in files
+        for module in _imported_modules(path)
+        if _matches_any(module, AGENT_FORBIDDEN_MODULES)
+    )
+    assert offending == []
+
+
+def test_t36_agent_no_menciona_datos_privados_del_generador():
+    """CA-6: el código del agente no conoce etiquetas internas ni rangos sintéticos."""
+    forbidden_source = ("true_", "shop_multiplier", "anomaly_ranges")
+    offending = sorted(
+        f"{path.name}: {term}"
+        for path in AGENT_DIR.rglob("*.py")
+        for term in forbidden_source
+        if term in path.read_text(encoding="utf-8")
+    )
+
+    assert offending == []
+
+
+def test_generador_no_importa_agent():
+    """El generador independiente no puede depender de la capa de agente."""
+    files = sorted(GENERATOR_DIR.rglob("*.py"))
+    assert files, "No se encontraron módulos en el generador"
+    offending = sorted(
+        f"{path.name}: {module}"
+        for path in files
+        for module in _imported_modules(path)
+        if _matches_any(module, GENERATOR_FORBIDDEN_AGENT)
+    )
     assert offending == []
