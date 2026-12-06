@@ -13,4 +13,4 @@ test:
 check: lint test
 
 smoke:
-	uv run python -c "import campaignpilot"
+	uv run python scripts/smoke.py
