@@ -2,7 +2,7 @@
 # `tau` lo reescribe `make calibrate` (T2.3) con la regla de ADR-004; el resto es fijo.
 history_weeks: 8
 mad_floor: 0.05
-tau: 3.0
+tau: 3.5
 tau_grid: [2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5, 3.75, 4.0, 4.25, 4.5, 4.75, 5.0]
 hourly_history_weeks: 3
 cap_hour_margin: 3
