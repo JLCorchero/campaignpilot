@@ -1,20 +1,33 @@
-"""Test de independencia: el generador no importa módulos del detector ni del pipeline.
+"""Test de independencia: el generador y el lado detector no se importan entre sí.
 
-La Fase 2 puede ampliar `FORBIDDEN_MODULES` si aparecen más módulos que el generador no debe usar.
+La Fase 2 amplía `FORBIDDEN_MODULES` y añade las comprobaciones del lado detector
+(detector, pipeline y evaluation), que no pueden ver el generador ni los escenarios.
 """
 
 import ast
+import sys
 from pathlib import Path
 
-GENERATOR_DIR = Path(__file__).resolve().parents[1] / "src" / "campaignpilot" / "generator"
-GENERATOR_PACKAGE_PARTS = ("campaignpilot", "generator")
-FORBIDDEN_MODULES = ("campaignpilot.detector", "campaignpilot.pipeline")
+SRC_DIR = Path(__file__).resolve().parents[1] / "src"
+GENERATOR_DIR = SRC_DIR / "campaignpilot" / "generator"
+DETECTOR_PATH = SRC_DIR / "campaignpilot" / "detector.py"
+PIPELINE_PATH = SRC_DIR / "campaignpilot" / "pipeline.py"
+EVALUATION_DIR = SRC_DIR / "campaignpilot" / "evaluation"
+FORBIDDEN_MODULES = (
+    "campaignpilot.detector",
+    "campaignpilot.pipeline",
+    "campaignpilot.evaluation",
+)
+DETECTOR_FORBIDDEN_GENERATOR = ("campaignpilot.generator",)
+CORE_FORBIDDEN_SCENARIOS = ("campaignpilot.scenarios",)
+ALLOWED_THIRD_PARTY = frozenset({"duckdb", "numpy", "pandas", "yaml"})
+ALLOWED_PROJECT_EXACT = frozenset({"campaignpilot"})
+ALLOWED_PROJECT = ("campaignpilot.contracts",)
 
 
 def _imported_modules(path: Path) -> set[str]:
     """Devuelve los módulos absolutos que importa un fichero, resolviendo los imports relativos."""
-    relative_parts = path.relative_to(GENERATOR_DIR).with_suffix("").parts
-    package_parts = [*GENERATOR_PACKAGE_PARTS, *relative_parts[:-1]]
+    package_parts = list(path.relative_to(SRC_DIR).with_suffix("").parts[:-1])
     modules: set[str] = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
@@ -31,6 +44,21 @@ def _imported_modules(path: Path) -> set[str]:
     return modules
 
 
+def _matches_any(module: str, names: tuple[str, ...]) -> bool:
+    """Indica si un módulo es uno de los nombres dados o un submódulo suyo."""
+    return any(module == name or module.startswith(name + ".") for name in names)
+
+
+def _detector_side_files() -> list[Path]:
+    """Ficheros del lado detector que existan: detector, pipeline y evaluation."""
+    assert DETECTOR_PATH.exists(), "Falta src/campaignpilot/detector.py"
+    files = [DETECTOR_PATH]
+    if PIPELINE_PATH.exists():
+        files.append(PIPELINE_PATH)
+    files.extend(sorted(EVALUATION_DIR.rglob("*.py")))
+    return files
+
+
 def test_generator_does_not_import_detector():
     """Ningún módulo de `src/campaignpilot/generator/` importa el detector ni el pipeline."""
     files = sorted(GENERATOR_DIR.rglob("*.py"))
@@ -39,9 +67,52 @@ def test_generator_does_not_import_detector():
         f"{path.name}: {module}"
         for path in files
         for module in _imported_modules(path)
-        if any(
-            module == forbidden or module.startswith(forbidden + ".")
-            for forbidden in FORBIDDEN_MODULES
-        )
+        if _matches_any(module, FORBIDDEN_MODULES)
     )
+    assert offending == []
+
+
+def test_detector_side_does_not_import_generator():
+    """Detector, pipeline y evaluation no importan el generador."""
+    offending = sorted(
+        f"{path.name}: {module}"
+        for path in _detector_side_files()
+        for module in _imported_modules(path)
+        if _matches_any(module, DETECTOR_FORBIDDEN_GENERATOR)
+    )
+    assert offending == []
+
+
+def test_detector_side_does_not_import_scenarios():
+    """Detector y pipeline no importan `scenarios`; evaluation sí puede."""
+    core = [DETECTOR_PATH] + ([PIPELINE_PATH] if PIPELINE_PATH.exists() else [])
+    offending = sorted(
+        f"{path.name}: {module}"
+        for path in core
+        for module in _imported_modules(path)
+        if _matches_any(module, CORE_FORBIDDEN_SCENARIOS)
+    )
+    assert offending == []
+
+
+def test_detector_side_does_not_read_anomaly_ranges():
+    """Ningún fichero del lado detector menciona el YAML de rangos del generador."""
+    offending = [
+        path.name
+        for path in _detector_side_files()
+        if "anomaly_ranges" in path.read_text(encoding="utf-8")
+    ]
+    assert offending == []
+
+
+def test_detector_imports_only_allowed_packages():
+    """detector.py solo importa la librería estándar, duckdb, numpy, pandas, pyyaml y contracts."""
+    offending = []
+    for module in sorted(_imported_modules(DETECTOR_PATH)):
+        top = module.split(".")[0]
+        if top in sys.stdlib_module_names or top in ALLOWED_THIRD_PARTY:
+            continue
+        if module in ALLOWED_PROJECT_EXACT or _matches_any(module, ALLOWED_PROJECT):
+            continue
+        offending.append(module)
     assert offending == []
