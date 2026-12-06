@@ -1,0 +1,50 @@
+# ADR-004 — Detector baseline, calibración de τ y reglas del pipeline C
+
+- **Estado:** aceptado (2026-12-06). El usuario eligió el detector y la política de calibración; el plan de la Fase 2 lo pre-revisó Neon en dos rondas.
+- **Decisores:** usuario y Opus 5.5.
+
+## Contexto
+El baseline sin LLM mide la **detección** (campaña × semana analizada) y alimenta el pipeline C. ADR-003 exige que generador y detector sean independientes, que los umbrales se ajusten solo en `calibration` y que las reglas se fijen antes de ver los números.
+
+## Decisión
+
+### 1. Detector: z-score robusto semanal más regla horaria
+- **Features semanales por campaña**, calculadas como razón de sumas sobre las tablas públicas de DuckDB:
+  - `cpc`, `cvr`, `ctr`, `spend` y `conversions`;
+  - `tracking_ratio` = `conversions / shop_orders` del canal de la campaña (va invertido para evitar la división por cero; con `shop_orders = 0` vale `NULL` y no se marca).
+- **Historia:** las 8 semanas previas a la analizada (W40-W47).
+- **z robusto:** `z = (x − mediana) / max(1,4826 · MAD, MAD_FLOOR · |mediana|)`, con `MAD_FLOOR = 0,05`.
+- **Marca:** una campaña queda marcada si `max |z| > τ` o si se cumple la regla horaria.
+- **Regla horaria (presupuesto agotado):** en algún día de W48, la última hora con gasto es ≤ `L_hist − 3`. `L_hist` es la mediana de la última hora con gasto de cada día de las 3 semanas previas. Las horas a 0 seguidas de horas con gasto se ignoran. No se aplica a `email`.
+- **Sesgo conocido:** la latencia de atribución de los dos últimos días baja las `conversions` de W48 en torno a un 4-5 %, lo que sesga `tracking_ratio` y `cvr` hacia abajo (aproximadamente −1σ). `DETECTION.md` reporta aparte el recall de `tracking_loss` sutil.
+
+### 2. Calibración de τ (regla fijada antes de ejecutar)
+- **Set:** `eval/scenarios/calibration_v1.yaml`, con 30 escenarios (12 simples, 6 sanos, 8 confundidos y 4 simples adversariales). Usa semillas 1000-1999 e ids `sc_101` a `sc_130`.
+- **Rejilla:** τ ∈ {2,0, 2,25, …, 5,0}.
+- **Objetivo:** maximizar el **F1 medio por escenario** en los escenarios con anomalía, con la restricción de que **la media de falsos positivos por escenario sano sea ≤ 0,5**.
+- **Desempates:**
+  - si hay empate de F1, el τ más alto;
+  - si ningún τ cumple la restricción, el de menos falsos positivos en sanos; si siguen empatados, el de mayor F1 y, después, el τ más alto.
+- **τ queda congelado al cerrar la Fase 2.** Recalibrarlo exige un ADR nuevo.
+- **Cobertura:** solo estratos diagnosticables. Los estratos `open` e `insufficient_or_out_of_scope` llegan en la Fase 5.
+- **Semillas de test** (Fase 5): 2000-2999. Ningún código de la Fase 2 las genera.
+
+### 3. Pipeline C (determinista; el LLM redactor llega en la Fase 4)
+- **Nivel canal:** `tracking_loss` si el `tracking_ratio` del canal tiene z < −τ. No impide evaluar otras causas en sus campañas.
+- **Nivel campaña,** se aplica la primera regla que encaje:
+  1. `budget_cap` (no en `email`);
+  2. `creative_fatigue`: `ctr` z < −τ;
+  3. `cpc_increase`: `cpc` z > τ, `|ctr z| ≤ τ` y `|cvr z| ≤ τ` (esta última se relaja si el canal tiene `tracking_loss`); no en `email`;
+  4. `cvr_drop`: `cvr` z < −τ, `|ctr z| ≤ τ` y el canal sin `tracking_loss`.
+- **Orden entre causas:** por impacto observado en DuckDB, `|Δ Σ(conversion_value − spend)|` de W48 frente a la mediana de las 8 semanas previas. Se quedan como mucho 2 causas. Sin causas, el resultado es `no_anomaly`.
+- **Palancas propias** (`PIPELINE_LEVERS`), sin importar las etiquetas del generador.
+- **Limitación aceptada:** C ignora la pregunta.
+
+## Consecuencias
+- El baseline es explicable y barato, y su debilidad esperada (las preguntas abiertas y lo que queda fuera de sus reglas) es justo lo que mide el benchmark.
+- La independencia la garantiza `tests/test_independence.py`: el detector y C no importan ni el generador ni los escenarios.
+
+## Alternativas descartadas
+- **STL sobre la serie diaria:** aporta poco con 26 semanas, porque la agregación semanal ya elimina la estacionalidad del día de la semana.
+- **Isolation Forest:** menos explicable y con hiperparámetros propios.
+- **τ fijo de 3,0 sin calibrar:** menos defendible.
