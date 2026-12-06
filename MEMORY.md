@@ -6,11 +6,11 @@
 
 ## 1. Foto actual
 - **Última actualización:** 2026-12-06
-- **Fase activa:** Fase 2 **cerrada en rama `fase-2-detector`, pendiente del merge**. Siguiente: Fase 3 (herramientas tipadas, libro de evidencias, renderizador y verificador).
+- **Fase activa:** Fase 2 **cerrada y fusionada en `main`**. Siguiente: Fase 3 (herramientas tipadas, libro de evidencias, renderizador y verificador).
 - **Plan:** `docs/superpowers/plans/2026-12-06-fase-2-detector-pipeline.md`; entregable `docs/phases/FASE_2_ENTREGABLE.md`.
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado), con `main` y `fase-0-esqueleto` subidas.
 - **Bloqueantes (P0):** ninguno.
-- **Siguiente acción:** merge de la Fase 2 con el visto bueno del usuario → plan de la Fase 3 → pre-revisión de Neon.
+- **Siguiente acción:** plan de la Fase 3 → pre-revisión de Neon → aprobación del usuario.
 
 ## 2. Reglas acordadas con el usuario
 - Todo en español salvo los identificadores.
@@ -40,7 +40,7 @@
 |---|---|
 | 0 | Cerrada y fusionada |
 | 1 | Cerrada y fusionada |
-| 2 | Cerrada (pendiente del merge) |
+| 2 | Cerrada y fusionada |
 | 3-6 | Pendientes |
 
 ## 6. Hallazgos abiertos
