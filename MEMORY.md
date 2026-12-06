@@ -44,7 +44,7 @@
 | 2-6 | Pendientes |
 
 ## 6. Hallazgos abiertos
-- GPT-6 Luna: verificar el id exacto del modelo en OpenCode antes de su primer ticket.
+- GPT-6 Luna: `github-copilot/gpt-6-luna` en OpenCode (elegido por el usuario el 2026-12-06).
 
 ## 7. Comandos
 - `make install` · `make check` · `make smoke` (disponibles desde T0.1)

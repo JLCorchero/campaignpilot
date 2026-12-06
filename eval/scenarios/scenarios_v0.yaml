@@ -1,0 +1,115 @@
+- scenario_id: sc_001
+  seed: 7
+  anomalies:
+    - root_cause: cpc_increase
+      campaign_id: cmp_06
+      magnitude: 0.5
+      start_day: 2026-11-23
+      duration_days: 7
+  question: ¿Por qué ha subido el CPC de Meta?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+
+- scenario_id: sc_002
+  seed: 8
+  anomalies:
+    - root_cause: cvr_drop
+      campaign_id: cmp_07
+      magnitude: 0.5
+      start_day: 2026-11-23
+      duration_days: 7
+  question: ¿Por qué han caído las conversiones de esta campaña?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+
+- scenario_id: sc_003
+  seed: 9
+  anomalies:
+    - root_cause: tracking_loss
+      campaign_id: cmp_06
+      magnitude: 0.6
+      start_day: 2026-11-23
+      duration_days: 7
+  question: ¿Por qué Meta informa menos conversiones que la tienda?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+
+- scenario_id: sc_004
+  seed: 10
+  anomalies:
+    - root_cause: budget_cap
+      campaign_id: cmp_01
+      magnitude: 0.0
+      start_day: 2026-11-23
+      duration_days: 7
+      cap_hour: 12
+  question: ¿Se está agotando demasiado pronto el presupuesto?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+
+- scenario_id: sc_005
+  seed: 11
+  anomalies:
+    - root_cause: creative_fatigue
+      campaign_id: cmp_08
+      magnitude: 0.35
+      start_day: 2026-11-23
+      duration_days: 7
+  question: ¿Está perdiendo eficacia la creatividad de Meta?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+
+- scenario_id: sc_006
+  seed: 12
+  anomalies: []
+  question: ¿Detectas alguna anomalía esta semana?
+  stratum: healthy
+  adversarial: false
+  split: calibration
+  expected_status: no_anomaly
+
+- scenario_id: sc_007
+  seed: 13
+  anomalies:
+    - root_cause: tracking_loss
+      campaign_id: cmp_06
+      magnitude: 0.6
+      start_day: 2026-11-23
+      duration_days: 7
+    - root_cause: cpc_increase
+      campaign_id: cmp_06
+      magnitude: 0.5
+      start_day: 2026-11-23
+      duration_days: 7
+  question: ¿Por qué ha subido el CPA de Meta?
+  stratum: confounded
+  adversarial: true
+  split: calibration
+  expected_status: answered
+
+- scenario_id: sc_008
+  seed: 14
+  anomalies: []
+  question: ¿Qué día de la semana convierte mejor Meta?
+  stratum: open
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  fact_queries:
+    - {metric: cvr, entity: meta, period: "2026-11-23"}
+    - {metric: cvr, entity: meta, period: "2026-11-24"}
+    - {metric: cvr, entity: meta, period: "2026-11-25"}
+    - {metric: cvr, entity: meta, period: "2026-11-26"}
+    - {metric: cvr, entity: meta, period: "2026-11-27"}
+    - {metric: cvr, entity: meta, period: "2026-11-28"}
+    - {metric: cvr, entity: meta, period: "2026-11-29"}
