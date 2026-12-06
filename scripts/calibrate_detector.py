@@ -12,6 +12,7 @@ from campaignpilot.evaluation.detection import (
     CalibrationRow,
     DetectionScore,
     calibrate_tau,
+    evaluate_pipeline,
     score_detection,
 )
 from campaignpilot.scenarios import ScenarioSpec, Stratum, load_scenarios, materialize
@@ -106,6 +107,7 @@ def _render_markdown(
     included_strata: list[str],
     excluded_strata: list[str],
     excluded_scenario_count: int,
+    pipeline_by_stratum: dict[str, dict[str, float]],
 ) -> str:
     """Genera el informe legible con política, cobertura y métricas de calibración."""
     lines = [
@@ -166,6 +168,24 @@ def _render_markdown(
             "",
         ]
     )
+    lines.extend(
+        [
+            "## Pipeline C · diagnóstico (calibración)",
+            "",
+            "Evaluación determinista de C con el τ seleccionado; cada escenario pesa lo mismo "
+            "dentro de su estrato. La causa principal se compara con el orden de impacto de "
+            "la verdad materializada; el F1 de causas vale 1 si ambos conjuntos están vacíos.",
+            "",
+            "| Estrato | Acierto causa principal | F1 de causas | Acierto de estado |",
+            "|---|---:|---:|---:|",
+        ]
+    )
+    for stratum, metrics in pipeline_by_stratum.items():
+        lines.append(
+            f"| {stratum} | {metrics['primary_cause_accuracy']:.3f} | "
+            f"{metrics['cause_f1']:.3f} | {metrics['status_accuracy']:.3f} |"
+        )
+    lines.append("")
     return "\n".join(lines)
 
 
@@ -217,6 +237,7 @@ def main() -> None:
         truths,
         lambda spec: sorted({anomaly.root_cause.value for anomaly in spec.anomalies}),
     )
+    pipeline_by_stratum = evaluate_pipeline(eligible_scenarios, replace(config, tau=selected_tau))
     args.reports.mkdir(parents=True, exist_ok=True)
     markdown = _render_markdown(
         rows,
@@ -229,6 +250,7 @@ def main() -> None:
         included_strata,
         excluded_strata,
         len(scenarios) - len(eligible_scenarios),
+        pipeline_by_stratum,
     )
     (args.reports / "DETECTION.md").write_text(markdown, encoding="utf-8")
 
@@ -255,6 +277,7 @@ def main() -> None:
         ],
         "by_stratum": {key: _json_score(score) for key, score in by_stratum.items()},
         "by_cause": {key: _json_score(score) for key, score in by_cause.items()},
+        "pipeline_c_by_stratum": pipeline_by_stratum,
         "tracking_loss_subtle_recall": {
             "magnitude_range": [0.10, SUBTLE_TRACKING_MAX],
             "tp": subtle["tp"],

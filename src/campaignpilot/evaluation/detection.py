@@ -91,14 +91,46 @@ def healthy_fp_rate(spec_scores: list[DetectionScore]) -> float:
 def evaluate_pipeline(
     specs: list[ScenarioSpec], config: DetectorConfig
 ) -> dict[str, dict[str, float]]:
-    """Stub rojo de métricas del pipeline C por estrato."""
+    """Evalúa causa principal, F1 de causas y estado, con macro-promedio por estrato.
+
+    Una predicción y una verdad ambas sin causas obtienen F1 de 1: la abstención de C
+    coincide en ese caso con la ausencia de anomalía esperada.
+    """
+    from campaignpilot.pipeline import run_pipeline
+
+    scores: dict[str, list[tuple[float, float, float]]] = {}
+    for spec in specs:
+        world, truth = materialize(spec)
+        conn = load_world(world)
+        try:
+            diagnosis = run_pipeline(conn, config)
+        finally:
+            conn.close()
+
+        predicted_causes = set(diagnosis.root_causes)
+        expected_causes = set(truth.root_causes)
+        true_positive = len(predicted_causes & expected_causes)
+        false_positive = len(predicted_causes - expected_causes)
+        false_negative = len(expected_causes - predicted_causes)
+        denominator = 2 * true_positive + false_positive + false_negative
+        cause_f1 = 2 * true_positive / denominator if denominator else 1.0
+        primary_correct = (
+            diagnosis.root_causes[0] == truth.root_causes[0]
+            if diagnosis.root_causes and truth.root_causes
+            else not diagnosis.root_causes and not truth.root_causes
+        )
+        status_correct = diagnosis.status == truth.expected_status
+        scores.setdefault(spec.stratum.value, []).append(
+            (float(primary_correct), cause_f1, float(status_correct))
+        )
+
+    names = ("primary_cause_accuracy", "cause_f1", "status_accuracy")
     return {
-        stratum.value: {
-            "primary_cause_accuracy": 0.0,
-            "cause_f1": 0.0,
-            "status_accuracy": 0.0,
+        stratum: {
+            name: sum(values[index] for values in rows) / len(rows)
+            for index, name in enumerate(names)
         }
-        for stratum in {spec.stratum for spec in specs}
+        for stratum, rows in sorted(scores.items())
     }
 
 
