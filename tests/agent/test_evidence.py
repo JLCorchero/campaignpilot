@@ -94,7 +94,7 @@ def test_ca_3_6_entidades_mal_formadas_se_rechazan(entity: str) -> None:
     assert len(ledger) == 1, "una entidad válida debe registrarse antes de probar la inválida"
     with pytest.raises(ValueError):
         ledger.record("spend", entity, "2026-W48", 1.0)
-    assert len(ledger) == 0
+    assert len(ledger) == 1, "la inválida no se añade; la válida sigue"
 
 
 @pytest.mark.parametrize("period", ["2026-W48x", "48", "W48", "2026-02-30"])
