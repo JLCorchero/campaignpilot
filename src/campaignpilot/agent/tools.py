@@ -346,6 +346,8 @@ def decompose_metric(
         if args.metric == "roas":
             conversion_value = _query_metric(conn, entity, start, end, "conversion_value")
             conversions = _query_metric(conn, entity, start, end, "conversions")
+            if conversions == 0:
+                raise ToolError("LMDI requiere conversiones positivas para calcular el AOV.")
             values["aov"] = conversion_value / conversions
         return values
 
@@ -398,7 +400,7 @@ def decompose_metric(
     )
     contributions = [
         MetricResult(
-            metric=f"contrib_{factor}",
+            metric=f"{args.metric}.contrib_{factor}",
             value=_record(
                 ledger,
                 f"{args.metric}.contrib_{factor}",
@@ -901,5 +903,33 @@ TOOL_REGISTRY: dict[str, ToolSpec] = {
         result_model=AggregateResult,
         fn=aggregate,
         description_es="Desglosa una métrica por una dimensión.",
+    ),
+    "decompose_metric": ToolSpec(
+        name="decompose_metric",
+        args_model=DecomposeMetricArgs,
+        result_model=DecomposeMetricResult,
+        fn=decompose_metric,
+        description_es="Descompone CPA o ROAS entre dos periodos.",
+    ),
+    "budget_pacing": ToolSpec(
+        name="budget_pacing",
+        args_model=BudgetPacingArgs,
+        result_model=BudgetPacingResult,
+        fn=budget_pacing,
+        description_es="Revisa el presupuesto y el ritmo de gasto de una campaña.",
+    ),
+    "check_tracking": ToolSpec(
+        name="check_tracking",
+        args_model=CheckTrackingArgs,
+        result_model=CheckTrackingResult,
+        fn=check_tracking,
+        description_es="Compara conversiones publicitarias y pedidos de tienda.",
+    ),
+    "detect_anomalies": ToolSpec(
+        name="detect_anomalies",
+        args_model=DetectAnomaliesArgs,
+        result_model=DetectAnomaliesResult,
+        fn=detect_anomalies,
+        description_es="Detecta campañas anómalas en una semana ISO.",
     ),
 }

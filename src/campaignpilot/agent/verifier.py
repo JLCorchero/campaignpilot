@@ -11,9 +11,14 @@ from campaignpilot.agent.evidence import EvidenceLedger
 from campaignpilot.contracts import AgentAnswer, AnswerStatus, Channel, Evidence, Lever, RootCause
 
 _MARKER = re.compile(r"\{(ev_[0-9]+)\}")
-_DIGIT_TOKEN = re.compile(r"(?<!\w)(?=[\w|=.-]*\d)[\w]+(?:[|=.-][\w]+)*", re.UNICODE)
+_NUMERIC_TOKEN = re.compile(r"(?<!\w)[\w]+(?:[|=./-][\w]+)*", re.UNICODE)
 _NUMBER_WORD = re.compile(
-    r"\b(?:cero|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|veinte|cien|mil|"
+    r"\b(?:cero|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|"
+    r"catorce|quince|dieciséis|diecisiete|dieciocho|diecinueve|veinte|veintiuno|"
+    r"veintidós|veintitrés|veinticuatro|veinticinco|veintiséis|veintisiete|"
+    r"veintiocho|veintinueve|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|"
+    r"noventa|cien|ciento|doscientos|trescientos|cuatrocientos|quinientos|"
+    r"seiscientos|setecientos|ochocientos|novecientos|mil|millón|millones|"
     r"doble|triple|mitad)\b|\bpor\s+ciento\b",
     re.IGNORECASE,
 )
@@ -76,6 +81,7 @@ def verify(
     known_bases = {"all", *(channel.value for channel in Channel), *campaign_channels}
     known_bases.update(parse_entity(evidence.entity).base for evidence in ledger.entries())
     known_entities = set(known_bases)
+    known_periods = _known_period_tokens(ledger)
 
     def add_issue(
         code: VerificationErrorCode,
@@ -147,9 +153,11 @@ def verify(
             )
 
         text_without_markers = _MARKER.sub(" ", claim.text_template)
-        for match in _DIGIT_TOKEN.finditer(text_without_markers):
+        for match in _NUMERIC_TOKEN.finditer(text_without_markers):
             token = match.group()
-            if _is_known_entity_token(token, known_entities) or _is_period_token(token):
+            if not any(character.isnumeric() for character in token):
+                continue
+            if _is_known_entity_token(token, known_entities) or token in known_periods:
                 continue
             add_issue(
                 VerificationErrorCode.literal_digit,
@@ -238,21 +246,28 @@ def prune_unverified(answer: AgentAnswer, report: VerificationReport) -> AgentAn
 
 
 def _is_known_entity_token(token: str, known_entities: set[str]) -> bool:
-    """Acepta entidades canónicas cuyo identificador base sea conocido."""
+    """Acepta entidades canónicas cuyos valores identificativos sean conocidos."""
     try:
         entity = parse_entity(token)
     except ValueError:
         return False
-    return entity.base in known_entities
-
-
-def _is_period_token(token: str) -> bool:
-    """Acepta solo etiquetas de periodo que valida el catálogo del agente."""
-    try:
-        parse_period(token)
-    except ValueError:
+    if entity.base not in known_entities:
         return False
-    return True
+    return entity.dim != "campaign" or entity.value in known_entities
+
+
+def _known_period_tokens(ledger: EvidenceLedger) -> set[str]:
+    """Devuelve periodos citados en evidencias y sus componentes comparados válidos."""
+    periods: set[str] = set()
+    for evidence in ledger.entries():
+        parts = evidence.period.split("/")
+        for part in parts:
+            try:
+                parse_period(part)
+            except ValueError:
+                continue
+            periods.add(part)
+    return periods
 
 
 def _flat_known_entity(entity: str, known_entities: set[str]) -> bool:
@@ -261,7 +276,7 @@ def _flat_known_entity(entity: str, known_entities: set[str]) -> bool:
         parsed = parse_entity(entity)
     except ValueError:
         return False
-    return parsed.dim is None and parsed.base in known_entities
+    return parsed.dim is None and parsed.base != "all" and parsed.base in known_entities
 
 
 def _action_matches_evidence(
