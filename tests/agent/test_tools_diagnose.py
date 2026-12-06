@@ -159,7 +159,7 @@ def test_ca_1_propiedad_lmdi_con_200_pares_deterministas():
         ("cpa", "cvr", (0.4, 0.04, 50.0), (0.8, 0.04, 70.0)),
         ("roas", "cpc", (0.4, 0.04, 50.0), (0.4, 0.08, 70.0)),
         ("roas", "cvr", (0.4, 0.04, 50.0), (0.8, 0.04, 70.0)),
-        ("roas", "aov", (0.4, 0.04, 50.0), (0.8, 0.08, 50.0)),
+        ("roas", "aov", (0.4, 0.04, 50.0), (0.8, 0.12, 50.0)),
     ],
 )
 def test_ca_1_factor_sin_cambio_aporta_cero(metric, factor, reference, current):
