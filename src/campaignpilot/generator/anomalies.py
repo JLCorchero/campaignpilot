@@ -136,7 +136,8 @@ def inject(world: World, specs: list[AnomalySpec]) -> World:
             elif spec.root_cause == RootCause.tracking_loss:
                 _tracking_loss(hourly, mask, spec.magnitude)
             else:
-                _creative_fatigue(hourly, mask, spec)
+                fixed_cost = _channel_of(campaigns, spec.campaign_id) == Channel.email.value
+                _creative_fatigue(hourly, mask, spec, fixed_cost=fixed_cost)
         touched_days.update(_window_days(spec))
 
     daily = _rebuild_daily(world.ad_metrics_daily, hourly, touched_days)
@@ -170,9 +171,14 @@ def _validate(world: World, specs: list[AnomalySpec]) -> None:
         if days[0] < HOURLY_START or days[-1] > END_DATE:
             raise ValueError("La ventana debe caer en los datos horarios publicados")
         if spec.root_cause == RootCause.budget_cap and (
-            spec.cap_hour is None or not 0 <= spec.cap_hour <= 23
+            spec.cap_hour is None or not 1 <= spec.cap_hour <= 23
         ):
-            raise ValueError("`budget_cap` necesita una hora de tope entre 0 y 23")
+            raise ValueError("`budget_cap` necesita una hora de tope entre 1 y 23")
+
+
+def _channel_of(campaigns: pd.DataFrame, campaign_id: str) -> str:
+    """Canal de una campaña existente, como texto."""
+    return str(campaigns.loc[campaigns["campaign_id"] == campaign_id, "channel"].iloc[0])
 
 
 def _window_days(spec: AnomalySpec) -> list[date]:
@@ -273,8 +279,13 @@ def _tracking_loss(hourly: pd.DataFrame, mask: np.ndarray, magnitude: float) -> 
     hourly.loc[mask, "conversion_value"] = _ratio(value, conversions) * kept
 
 
-def _creative_fatigue(hourly: pd.DataFrame, mask: np.ndarray, spec: AnomalySpec) -> None:
-    """Hace caer el CTR linealmente hasta (1 - m) al final de la ventana y arrastra la cascada."""
+def _creative_fatigue(
+    hourly: pd.DataFrame, mask: np.ndarray, spec: AnomalySpec, *, fixed_cost: bool
+) -> None:
+    """Hace caer el CTR linealmente hasta (1 - m) al final de la ventana y arrastra la cascada.
+
+    En `email` el gasto es coste fijo (ESP), así que no se escala; solo bajan clics y ventas.
+    """
     day_offset = (
         hourly.loc[mask, "ts"].dt.normalize() - pd.Timestamp(spec.start_day)
     ).dt.days.to_numpy()
@@ -283,7 +294,8 @@ def _creative_fatigue(hourly: pd.DataFrame, mask: np.ndarray, spec: AnomalySpec)
     clicks = hourly.loc[mask, "clicks"].to_numpy()
     new_clicks = _thin(hourly, mask, clicks, factor)
     keep = _ratio(new_clicks, clicks)
-    hourly.loc[mask, "spend"] = hourly.loc[mask, "spend"].to_numpy() * keep
+    if not fixed_cost:
+        hourly.loc[mask, "spend"] = hourly.loc[mask, "spend"].to_numpy() * keep
     hourly.loc[mask, "clicks"] = new_clicks
     true = hourly.loc[mask, "true_conversions"].to_numpy()
     _propagate_true(hourly, mask, _thin(hourly, mask, true, keep))
@@ -292,26 +304,20 @@ def _creative_fatigue(hourly: pd.DataFrame, mask: np.ndarray, spec: AnomalySpec)
 def _budget_cap(hourly: pd.DataFrame, campaigns: pd.DataFrame, spec: AnomalySpec) -> None:
     """Agota el presupuesto a la hora `cap_hour` de cada día de la ventana.
 
-    El presupuesto nuevo es la media del gasto previo al tope. Cada día se escala para que su
-    gasto previo al tope sea exactamente ese presupuesto, y desde la hora de tope todas las
-    métricas valen 0.
+    Las horas anteriores al tope no cambian. Desde la hora de tope todas las métricas, también
+    las ventas reales, valen 0. El presupuesto nuevo es el máximo gasto diario previo al tope
+    dentro de la ventana, de modo que ningún día lo supera.
     """
     window = _window_mask(hourly, [spec.campaign_id], spec)
     hour = hourly["ts"].dt.hour.to_numpy()
     day = hourly["ts"].dt.normalize()
     before = window & (hour < spec.cap_hour)
-    pre_cap_spend = hourly.loc[before, "spend"].groupby(day[before]).sum()
-    budget = float(pre_cap_spend.mean())
-    factor = budget / pre_cap_spend.reindex(day[before].to_numpy()).to_numpy()
-    for column in METRIC_COLUMNS:
-        scaled = hourly.loc[before, column].to_numpy() * factor
-        if column in COUNT_COLUMNS:
-            scaled = np.rint(scaled).astype(np.int64)
-        hourly.loc[before, column] = scaled
     after = window & ~before
+    pre_cap_spend = hourly.loc[before, "spend"].groupby(day[before]).sum()
+    budget = float(pre_cap_spend.max())
     for column in METRIC_COLUMNS:
         hourly.loc[after, column] = 0
-    campaigns.loc[campaigns["campaign_id"] == spec.campaign_id, "daily_budget"] = round(budget, 2)
+    campaigns.loc[campaigns["campaign_id"] == spec.campaign_id, "daily_budget"] = budget
 
 
 def _rebuild_daily(daily: pd.DataFrame, hourly: pd.DataFrame, days: set[date]) -> pd.DataFrame:

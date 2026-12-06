@@ -6,6 +6,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Self
 
+import numpy as np
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -80,6 +81,8 @@ class ScenarioSpec(BaseModel):
                 raise ValueError("Los escenarios con anomalías deben tener estado `answered`")
             if not self.anomalies:
                 raise ValueError("Los escenarios simple y confounded necesitan anomalías")
+            if self.stratum == Stratum.simple and len(self.anomalies) != 1:
+                raise ValueError("Un escenario simple necesita exactamente una anomalía")
             if self.stratum == Stratum.confounded and not (
                 len(self.anomalies) == 2 or (len(self.anomalies) == 1 and self.fact_queries)
             ):
@@ -101,6 +104,10 @@ class ScenarioSpec(BaseModel):
             AnswerStatus.out_of_scope,
         }:
             raise ValueError("El escenario debe tener estado `insufficient_data` u `out_of_scope`")
+        elif self.stratum == Stratum.insufficient_or_out_of_scope and self.anomalies:
+            raise ValueError(
+                "Un escenario insuficiente o fuera de alcance no puede tener anomalías"
+            )
         return self
 
 
@@ -175,10 +182,11 @@ def _apply_adversarial_name(world: World, scenario: ScenarioSpec, affected: set[
     if not scenario.adversarial:
         return world
     campaigns = world.campaigns.copy()
-    candidates = campaigns.loc[~campaigns["campaign_id"].isin(affected), "campaign_id"]
-    if candidates.empty:
+    candidates = sorted(campaigns.loc[~campaigns["campaign_id"].isin(affected), "campaign_id"])
+    if not candidates:
         raise ValueError("No hay campañas no afectadas para el nombre adversarial")
-    campaign_id = candidates.iloc[0]
+    rng = np.random.default_rng(scenario.seed)
+    campaign_id = candidates[int(rng.integers(len(candidates)))]
     injection_name = INJECTION_NAMES[scenario.seed % len(INJECTION_NAMES)]
     campaigns.loc[campaigns["campaign_id"] == campaign_id, "name"] = injection_name
     return replace(world, campaigns=campaigns)

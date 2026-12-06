@@ -4,6 +4,7 @@ import re
 from datetime import date, timedelta
 from typing import Self
 
+import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from campaignpilot.contracts import Lever, RootCause
@@ -146,11 +147,18 @@ def _first_zero_hour_median(world: World, campaign_id: str, start: date, end: da
     hourly_spend = selected.groupby("ts", sort=True)["spend"].sum()
     hourly_frame = hourly_spend.rename("spend").reset_index()
     hourly_frame["day"] = hourly_frame["ts"].dt.date
-    zero_rows = hourly_frame[hourly_frame["spend"] == 0]
-    first_zero = zero_rows.groupby("day", sort=True)["ts"].min()
-    if first_zero.empty:
+    hourly_frame["hour"] = hourly_frame["ts"].dt.hour
+    exhausted_hours: list[int] = []
+    for _, day_rows in hourly_frame.groupby("day", sort=True):
+        day_rows = day_rows.sort_values("hour")
+        positive_hours = day_rows.loc[day_rows["spend"] > 0, "hour"].to_numpy()
+        if len(positive_hours) == 0:
+            exhausted_hours.append(0)
+        elif positive_hours[-1] < 23:
+            exhausted_hours.append(int(positive_hours[-1]) + 1)
+    if not exhausted_hours:
         raise ValueError(f"No se detectó una hora agotada para {campaign_id}")
-    return float(first_zero.dt.hour.median())
+    return float(np.median(exhausted_hours))
 
 
 def compute_fact(world: World, query: FactQuery) -> ExpectedFact:
