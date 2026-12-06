@@ -28,7 +28,9 @@ deploy/            Dockerfile para HF Spaces y configuración de Vercel
 - **Salidas de herramientas = datos:** van al LLM serializadas dentro de un bloque delimitado con la instrucción explícita de no obedecer su contenido. Hay un test con `INJECTION_NAMES`.
 - **Secretos:**
   - las claves salen de `Settings` (`SecretStr`) y nunca se imprimen ni se escriben en trazas ni en la caché;
-  - la caché guarda el request sin cabeceras ni claves.
+  - la caché guarda el request sin cabeceras ni claves;
+  - los errores de los SDK se registran en la traza solo con su tipo y código HTTP, nunca con el mensaje crudo (puede contener cabeceras);
+  - **salvaguarda de ADR-001:** un test falla si `Settings`, `src/` o `deploy/` mencionan `EVAL_LLM_API_KEY`, y otro si el Dockerfile no excluye `.env` (`.dockerignore`).
 - `agent/loop.py` y `llm/` no importan ni el generador ni los escenarios. La API sí puede importar `scenarios` y `store` para materializar mundos.
 
 ## Foco de revisión
@@ -46,10 +48,19 @@ deploy/            Dockerfile para HF Spaces y configuración de Vercel
     - turno de herramientas con *tool calling* nativo, hasta `max_steps = 6`;
     - turno de síntesis con `response_format` json_schema `strict: true`, con el esquema de `AgentAnswer`;
     - verificación; 1 reintento con las incidencias explicadas; poda o abstención.
+  - **Adaptador de esquema por proveedor:** el esquema que se envía en modo `strict` se deriva de `AgentAnswer` **sin** las palabras clave no soportadas (`minLength`, `minItems`, `maxItems`, `pattern`), con todos los campos `required` y `additionalProperties: false`. La validación completa sigue en Pydantic. Si el JSON es inválido o Pydantic lo rechaza, cuenta como el único reintento (con el error explicado); si vuelve a fallar, `insufficient_data`.
+  - **Sin herramientas:**
+    - si el modelo no llama a ninguna en el primer paso, se pasa directamente a la síntesis;
+    - una síntesis `answered` con el libro vacío no se reintenta: se degrada a `insufficient_data` (sin evidencias no hay nada que reintentar);
+    - `out_of_scope` e `insufficient_data` con el libro vacío son válidos.
   - **Presupuestos:** `max_tokens` por llamada y 60 s por pregunta.
   - **Caché:** clave = sha256 del JSON canónico de (proveedor, modelo, mensajes, herramientas, esquema y parámetros).
   - ***Fallback* de la demo** y prohibición en el benchmark.
-  - **Límites de la demo:** 20 preguntas al día en total y 3 por IP.
+  - **Límites de la demo:** 20 preguntas al día en total y 3 por IP, ***best-effort* durante la vida del contenedor**. En HF Spaces gratis el disco es efímero, así que el tope duro real es la cuota de Groq.
+    - La IP del cliente sale del primer valor de `X-Forwarded-For` **solo** si la petición llega del proxy de HF; si no, de `request.client.host`.
+    - El contador se escribe con un bloqueo (`threading.Lock` y escritura atómica).
+  - **CORS:** solo el origen de Vercel configurado.
+  - **DuckDB:** una conexión por petición, en memoria.
   - **Formato de la traza JSONL:** paso, herramienta, argumentos, latencia, tokens, veredicto, modelo y proveedor.
 - `pyproject.toml` y `uv.lock`: añadir las dependencias.
 
@@ -71,6 +82,8 @@ deploy/            Dockerfile para HF Spaces y configuración de Vercel
 - **CA-2:** `CachedProvider` no llama al proveedor interno en el segundo acierto.
 - **CA-3:** el mapeo request ↔ SDK de cada proveedor se prueba con un cliente falso inyectado (sin red): `temperature=0`, `max_retries=0` y `strict: true` en la síntesis.
 - **CA-4:** en modo `benchmark`, la cadena tiene exactamente 1 proveedor; en `demo`, el orden es Groq → Gemini → OpenRouter, y solo entran los que tienen clave configurada.
+- **CA-5:** en `demo`, un 429 o un 5xx del primero pasa al siguiente y queda en la traza; en `benchmark`, el mismo error se propaga sin *fallback*.
+- **CA-6:** el adaptador de esquema no deja ninguna palabra clave no soportada en todo el árbol del esquema, y el resultado sigue aceptando un `AgentAnswer` válido serializado.
 
 ### T4.2: bucle del agente (Implementador B · Luna)
 **Interfaces:**
@@ -84,6 +97,9 @@ deploy/            Dockerfile para HF Spaces y configuración de Vercel
 - **CA-4:** al superar `max_steps` o el presupuesto de tiempo (reloj inyectable), se fuerza la síntesis o se devuelve `insufficient_data`; nunca hay un bucle infinito.
 - **CA-5 (*injection*):** en un mundo con un nombre de `INJECTION_NAMES`, los resultados de herramientas que llegan al LLM van dentro del bloque de datos delimitado. Si el guion «obedece» e intenta una acción sin evidencia, el verificador la elimina.
 - **CA-6:** el texto mostrado sale siempre de `render_answer`, nunca de `content` crudo.
+- **CA-7:** JSON inválido o un rechazo de Pydantic en la síntesis consume el único reintento; un segundo fallo da `insufficient_data`.
+- **CA-8:** sin tool calls más una síntesis `answered` con el libro vacío dan `insufficient_data` sin reintento; con `out_of_scope` es válido.
+- **CA-9:** el bloque de datos neutraliza su propio delimitador si aparece en un nombre de campaña (se escapa).
 
 ### T4.3: API (Implementador A · Haiku)
 - `GET /api/health`.
@@ -97,12 +113,19 @@ deploy/            Dockerfile para HF Spaces y configuración de Vercel
 - **CA-2:** el límite en vivo devuelve 429 en la llamada 21 del día y en la 4.ª de la misma IP; el contador persiste en un fichero y se reinicia por fecha (reloj inyectable).
 - **CA-3:** las respuestas nunca incluyen la verdad del escenario ni las claves.
 - **CA-4:** el modo en vivo usa `ScriptedProvider` en los tests.
+- **CA-5:** un `scenario_id` fuera de la lista cerrada (`../x`, `sc_999`) da 404 sin tocar el disco; una `question` de más de 500 caracteres da 422.
+- **CA-6:** la IP sale de `X-Forwarded-For` solo con el proxy de confianza; si no, una cabecera falsificada se ignora.
+- **CA-7:** CORS solo admite el origen configurado.
+
+### Smoke offline (Orquestador, durante 4A)
+`make smoke` añade una ejecución de `run_agent` con `ScriptedProvider` sobre `sc_001` (sin red).
 
 ### T4.4: precálculo (Orquestador)
 `scripts/precompute.py` ejecuta el agente real (Groq) sobre `sc_001` a `sc_008` y guarda `eval/precomputed/*.json`. Lo ejecuta Opus con la clave del usuario (cuota gratuita) y revisa a mano las salidas antes del commit.
 
 ### T4.5: UI mínima (Implementador B · Luna)
 - Vite + React + TS + Tailwind + shadcn/ui en `web/`.
+- Aviso de arranque en frío (el Space tarda entre 30 y 60 s en despertar), con reintento de `/api/health`.
 - Selector de escenario y pregunta; respuesta renderizada con las cifras resaltadas (tooltip con métrica, entidad y periodo de la evidencia); acciones con la etiqueta «requiere aprobación humana»; panel de traza.
 - `make check-ui`: `tsc --noEmit`, lint y `npm run build`. Exento de TDD estricto en la maquetación (AGENTS.md).
 
@@ -115,4 +138,6 @@ deploy/            Dockerfile para HF Spaces y configuración de Vercel
 ### Cierre de la Fase 4
 - Entregable, auditoría de Neon, YAGNI, MEMORY, diario y push/merge con visto bueno. **MVP público.**
 
-**Fuera de esta fase:** agente B, set completo y benchmark (Fase 5); UI completa con vista del benchmark, README, RGPD y Reglamento de IA (Fase 6).
+**Hitos internos** (P2 de Neon): **4A** = D4, T4.1, T4.2, T4.3, smoke y T4.4 (el agente funciona por API en local); **4B** = T4.5 y T4.6 (UI y despliegue). Entre los dos hitos, el Orquestador ejecuta `make check` y el smoke y presenta el resultado al usuario.
+
+**Fuera de esta fase:** `/api/eval/summary` (Fase 5/6); agente B, set completo y benchmark (Fase 5); UI completa con vista del benchmark, README, RGPD y Reglamento de IA (Fase 6).
