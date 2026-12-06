@@ -45,3 +45,6 @@
 
 ## Estado por fase
 - Fuente única del estado vivo: `MEMORY.md`.
+
+## Baseline y pipeline C (desde la Fase 2)
+- `detector.detect(conn, config, week) -> list[Detection]` y `pipeline.run_pipeline(conn, config, week) -> Diagnosis`; solo leen las tablas públicas de DuckDB. Reglas, τ y limitaciones en ADR-004; configuración en `eval/config/detector.yaml`.
