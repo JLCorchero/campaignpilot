@@ -159,7 +159,7 @@ agent/verifier.py    verificador: errores tipados, informe y poda de claims
 - **Reglas añadidas:**
   - en una respuesta `answered`, todo claim tiene al menos un ref (`claim_without_refs`);
   - `action.target_entity` es plana y coincide con la entidad base de al menos una evidencia citada, o es el canal de una campaña citada (`action_entity_mismatch`);
-  - numerales escritos con letra de una lista cerrada (cero…diez, veinte, cien, mil, doble, triple, mitad, «por ciento») → `number_word`.
+  - numerales escritos con letra de una lista cerrada (cero, dos…diez, veinte, cien, mil, doble, triple, mitad, «por ciento»; **sin `uno`/`una`**, que son artículos) → `number_word`.
 - `prune_unverified(answer, report) -> AgentAnswer`:
   - quita los claims y las acciones con incidencias;
   - si el estado era `answered` y no queda ningún claim, devuelve una abstención `insufficient_data` sin causas ni acciones, respetando los validadores de `AgentAnswer`.
@@ -170,7 +170,7 @@ agent/verifier.py    verificador: errores tipados, informe y poda de claims
 **Criterios:**
 - **CA-1 (propiedad, aceptación):** 200 respuestas válidas generadas al azar con semilla sobre un libro aleatorio → `ok=True` y sin incidencias.
 - **CA-2 (propiedad, rechazo):** para cada código, se aplica a cada respuesta válida la mutación correspondiente (cambiar la métrica, la entidad o el periodo de un ref; meter un dígito; usar un id inexistente; poner una palanca de otra causa…) → `ok=False`, y el código esperado aparece en las incidencias.
-- **CA-3:** la tabla de excepciones se prueba en los dos sentidos (aceptados: `cmp_07`, `2026-W48` y `meta|hour=14`; rechazados: `cmp_99`, `W48` suelto, `48`, `2026-W48x`, `meta|hour=25`, `٣` y «doble»).
+- **CA-3:** la tabla de excepciones se prueba en los dos sentidos (aceptados: `cmp_07`, `2026-W48` y `meta|hour=14`; rechazados: `cmp_99`, `W48` suelto, `48`, `2026-W48x`, `meta|hour=25`, `٣` y «doble»). «una caída de {ev_1} en uno de los canales» se acepta.
 - **CA-4:** `prune_unverified` siempre devuelve un `AgentAnswer` válido, y se cumple la **propiedad de cierre** `verify(prune_unverified(a, verify(a))).ok is True` sobre respuestas mutadas. La poda total da `insufficient_data`.
 - **CA-6 (bordes fijos):** `action_entity_mismatch` (acción sobre `cmp_01` que cita evidencias de `cmp_06`), acción de canal que cita una campaña de ese canal (válida), `claim_without_refs` y una acción con un corte como `target_entity`.
 - **CA-5:** la tabla de palancas es igual a `DEFAULT_LEVERS` (test en `tests/`).
