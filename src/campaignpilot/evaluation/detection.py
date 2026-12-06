@@ -1,10 +1,11 @@
 """Métricas de detección y calibración del umbral τ (T2.3)."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from campaignpilot.detector import DetectorConfig
-from campaignpilot.scenarios import ScenarioSpec
+from campaignpilot.detector import DetectorConfig, detect
+from campaignpilot.scenarios import ScenarioSpec, Stratum, materialize
+from campaignpilot.store import load_world
 
 
 @dataclass(frozen=True)
@@ -31,22 +32,60 @@ class CalibrationRow:
 
 def score_detection(predicted: set[str], truth: set[str]) -> DetectionScore:
     """Calcula precisión, recall y F1 de dos conjuntos de campañas."""
-    return DetectionScore()
+    tp = len(predicted & truth)
+    fp = len(predicted - truth)
+    fn = len(truth - predicted)
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    return DetectionScore(tp, fp, fn, precision, recall, f1)
+
+
+def _from_counts(tp: int, fp: int, fn: int) -> DetectionScore:
+    """Construye las métricas micro a partir de contadores acumulados."""
+    return DetectionScore(
+        tp=tp,
+        fp=fp,
+        fn=fn,
+        precision=tp / (tp + fp) if tp + fp else 0.0,
+        recall=tp / (tp + fn) if tp + fn else 0.0,
+        f1=(2 * tp / (2 * tp + fp + fn)) if 2 * tp + fp + fn else 0.0,
+    )
+
+
+def _score_one(spec: ScenarioSpec, config: DetectorConfig) -> DetectionScore:
+    """Materializa, detecta y puntúa un escenario cerrando la conexión al terminar."""
+    world, truth = materialize(spec)
+    conn = load_world(world)
+    try:
+        predicted = {detection.campaign_id for detection in detect(conn, config)}
+        return score_detection(predicted, set(truth.affected_entities))
+    finally:
+        conn.close()
+
+
+def _micro_score(scores: list[DetectionScore]) -> DetectionScore:
+    """Agrega contadores de varios escenarios antes de calcular las métricas micro."""
+    return _from_counts(
+        sum(score.tp for score in scores),
+        sum(score.fp for score in scores),
+        sum(score.fn for score in scores),
+    )
 
 
 def evaluate_detector(specs: list[ScenarioSpec], config: DetectorConfig) -> DetectionScore:
     """Evalúa las predicciones sobre todos los escenarios recibidos."""
-    return DetectionScore()
+    return _micro_score([_score_one(spec, config) for spec in specs])
 
 
 def scenario_f1(spec_scores: list[DetectionScore]) -> float:
     """Calcula el F1 medio por escenario con anomalía."""
-    return 0.0
+    return sum(score.f1 for score in spec_scores) / len(spec_scores) if spec_scores else 0.0
 
 
 def healthy_fp_rate(spec_scores: list[DetectionScore]) -> float:
     """Calcula la media de falsos positivos por escenario sano."""
-    return 0.0
+    return sum(score.fp for score in spec_scores) / len(spec_scores) if spec_scores else 0.0
 
 
 CalibrationEvaluator = Callable[
@@ -62,4 +101,62 @@ def calibrate_tau(
     evaluator: CalibrationEvaluator | None = None,
 ) -> tuple[float, list[CalibrationRow]]:
     """Elige τ maximizando F1 y respetando el límite de FP sanos de ADR-004."""
-    return base_config.tau, []
+    if not grid:
+        raise ValueError("La rejilla de calibración no puede estar vacía")
+
+    if evaluator is None:
+        scores_by_tau = [[] for _ in grid]
+        for spec in specs:
+            world, truth = materialize(spec)
+            conn = load_world(world)
+            try:
+                expected = set(truth.affected_entities)
+                for index, tau in enumerate(grid):
+                    config = replace(base_config, tau=float(tau))
+                    predicted = {detection.campaign_id for detection in detect(conn, config)}
+                    scores_by_tau[index].append(score_detection(predicted, expected))
+            finally:
+                conn.close()
+
+        rows = []
+        for tau, scores in zip(grid, scores_by_tau, strict=True):
+            anomalous = [
+                score
+                for spec, score in zip(specs, scores, strict=True)
+                if spec.stratum in {Stratum.simple, Stratum.confounded}
+            ]
+            healthy = [
+                score
+                for spec, score in zip(specs, scores, strict=True)
+                if spec.stratum == Stratum.healthy
+            ]
+            rows.append(
+                CalibrationRow(
+                    tau=float(tau),
+                    micro_score=_micro_score(scores),
+                    scenario_f1=scenario_f1(anomalous),
+                    healthy_fp_rate=healthy_fp_rate(healthy),
+                )
+            )
+    else:
+        rows = []
+        for tau in grid:
+            micro, mean_f1, mean_healthy_fp = evaluator(specs, replace(base_config, tau=float(tau)))
+            rows.append(
+                CalibrationRow(
+                    tau=float(tau),
+                    micro_score=micro,
+                    scenario_f1=mean_f1,
+                    healthy_fp_rate=mean_healthy_fp,
+                )
+            )
+
+    feasible = [row for row in rows if row.healthy_fp_rate <= base_config.healthy_fp_max]
+    if feasible:
+        selected = max(feasible, key=lambda row: (row.scenario_f1, row.tau))
+    else:
+        selected = min(
+            rows,
+            key=lambda row: (row.healthy_fp_rate, -row.scenario_f1, -row.tau),
+        )
+    return selected.tau, rows
