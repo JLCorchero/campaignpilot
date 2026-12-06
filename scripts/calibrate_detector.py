@@ -10,12 +10,20 @@ from pathlib import Path
 from campaignpilot.detector import detect, load_detector_config
 from campaignpilot.evaluation.detection import (
     CalibrationRow,
+    CauseRecall,
     DetectionScore,
     calibrate_tau,
     evaluate_pipeline,
+    recall_by_cause,
     score_detection,
 )
-from campaignpilot.scenarios import ScenarioSpec, Stratum, load_scenarios, materialize
+from campaignpilot.scenarios import (
+    ScenarioSpec,
+    Stratum,
+    affected_entities_by_cause,
+    load_scenarios,
+    materialize,
+)
 from campaignpilot.store import load_world
 
 SUBTLE_TRACKING_MAX = 0.20
@@ -52,11 +60,18 @@ def _metrics_by_group(
 
 def _selected_results(
     scenarios: list[ScenarioSpec], config, tau: float
-) -> tuple[dict[str, set[str]], dict[str, set[str]], dict[str, int], dict[str, int]]:
+) -> tuple[
+    dict[str, set[str]],
+    dict[str, set[str]],
+    dict[str, dict[str, set[str]]],
+    dict[str, int],
+    dict[str, int],
+]:
     """Materializa escenarios para medir desglose y recall sutil al τ elegido."""
     selected_config = replace(config, tau=tau)
     predictions: dict[str, set[str]] = {}
     truths: dict[str, set[str]] = {}
+    truths_by_cause: dict[str, dict[str, set[str]]] = {}
     subtle_tp = subtle_fn = subtle_scenarios = 0
     for spec in scenarios:
         world, ground_truth = materialize(spec)
@@ -68,6 +83,7 @@ def _selected_results(
             conn.close()
         predictions[spec.scenario_id] = predicted
         truths[spec.scenario_id] = truth
+        truths_by_cause[spec.scenario_id] = affected_entities_by_cause(spec, world)
 
         subtle_refs = [
             anomaly
@@ -88,7 +104,13 @@ def _selected_results(
             subtle_tp += len(predicted & channel_campaigns)
             subtle_fn += len(channel_campaigns - predicted)
 
-    return predictions, truths, {"tp": subtle_tp, "fn": subtle_fn}, {"scenarios": subtle_scenarios}
+    return (
+        predictions,
+        truths,
+        truths_by_cause,
+        {"tp": subtle_tp, "fn": subtle_fn},
+        {"scenarios": subtle_scenarios},
+    )
 
 
 def _format_score(score: DetectionScore) -> str:
@@ -100,7 +122,7 @@ def _render_markdown(
     rows: list[CalibrationRow],
     selected_tau: float,
     by_stratum: dict[str, DetectionScore],
-    by_cause: dict[str, DetectionScore],
+    cause_recall: dict[str, CauseRecall],
     subtle: dict[str, int],
     subtle_meta: dict[str, int],
     scenario_count: int,
@@ -141,9 +163,21 @@ def _render_markdown(
     )
     lines.extend(f"| {key} | {_format_score(score)} |" for key, score in by_stratum.items())
     lines.extend(
-        ["", "## Métricas por causa raíz", "", "| Causa | P / R / F1 micro |", "|---|---:|"]
+        [
+            "",
+            "## Recall por causa (entidades propias)",
+            "",
+            "Cada causa se puntúa solo con las campañas afectadas por sus propias anomalías. "
+            "No se reporta precisión por causa porque los falsos positivos no se atribuyen.",
+            "",
+            "| Causa | TP/total | Recall |",
+            "|---|---:|---:|",
+        ]
     )
-    lines.extend(f"| {key} | {_format_score(score)} |" for key, score in by_cause.items())
+    lines.extend(
+        f"| {key} | {value.tp}/{value.total} | {value.recall:.3f} |"
+        for key, value in cause_recall.items()
+    )
 
     subtle_denominator = subtle["tp"] + subtle["fn"]
     subtle_recall = subtle["tp"] / subtle_denominator if subtle_denominator else 0.0
@@ -222,7 +256,7 @@ def main() -> None:
     selected_tau, rows = calibrate_tau(eligible_scenarios, config, list(config.tau_grid))
     _write_tau(args.config, selected_tau)
 
-    predictions, truths, subtle, subtle_meta = _selected_results(
+    predictions, truths, truths_by_cause, subtle, subtle_meta = _selected_results(
         eligible_scenarios, config, selected_tau
     )
     by_stratum = _metrics_by_group(
@@ -231,11 +265,11 @@ def main() -> None:
         truths,
         lambda spec: [spec.stratum.value],
     )
-    by_cause = _metrics_by_group(
-        eligible_scenarios,
-        predictions,
-        truths,
-        lambda spec: sorted({anomaly.root_cause.value for anomaly in spec.anomalies}),
+    cause_recall = recall_by_cause(
+        [
+            (predictions[spec.scenario_id], truths_by_cause[spec.scenario_id])
+            for spec in eligible_scenarios
+        ]
     )
     pipeline_by_stratum = evaluate_pipeline(eligible_scenarios, replace(config, tau=selected_tau))
     args.reports.mkdir(parents=True, exist_ok=True)
@@ -243,7 +277,7 @@ def main() -> None:
         rows,
         selected_tau,
         by_stratum,
-        by_cause,
+        cause_recall,
         subtle,
         subtle_meta,
         len(eligible_scenarios),
@@ -276,7 +310,10 @@ def main() -> None:
             for row in rows
         ],
         "by_stratum": {key: _json_score(score) for key, score in by_stratum.items()},
-        "by_cause": {key: _json_score(score) for key, score in by_cause.items()},
+        "recall_by_cause": {
+            key: {"tp": value.tp, "total": value.total, "recall": value.recall}
+            for key, value in cause_recall.items()
+        },
         "pipeline_c_by_stratum": pipeline_by_stratum,
         "tracking_loss_subtle_recall": {
             "magnitude_range": [0.10, SUBTLE_TRACKING_MAX],

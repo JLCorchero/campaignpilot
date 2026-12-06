@@ -224,5 +224,19 @@ class CauseRecall:
 def recall_by_cause(
     cases: list[tuple[set[str], dict[str, set[str]]]],
 ) -> dict[str, CauseRecall]:
-    """Stub de T2.5 (fase roja): aún no calcula el recall por causa."""
-    return {}
+    """Calcula el recall por causa usando solo las entidades afectadas por esa causa.
+
+    Cada caso recibe las campañas predichas y la verdad desglosada por causa. Para una
+    causa C, TP = predichas ∩ verdad_C y total = |verdad_C|. Los falsos positivos no se
+    atribuyen a ninguna causa, así que este desglose no reporta precisión.
+    """
+    tp_by_cause: dict[str, int] = {}
+    total_by_cause: dict[str, int] = {}
+    for predicted, truth_by_cause in cases:
+        for cause, entities in truth_by_cause.items():
+            tp_by_cause[cause] = tp_by_cause.get(cause, 0) + len(predicted & entities)
+            total_by_cause[cause] = total_by_cause.get(cause, 0) + len(entities)
+    return {
+        cause: CauseRecall(tp=tp_by_cause[cause], total=total_by_cause[cause])
+        for cause in sorted(total_by_cause)
+    }
