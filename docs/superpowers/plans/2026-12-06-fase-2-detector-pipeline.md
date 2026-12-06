@@ -74,12 +74,12 @@
 **Ficheros:** crear `src/campaignpilot/detector.py`. Tests: `tests/test_detector.py` y ampliar `tests/test_independence.py`.
 
 **Interfaces (solo `duckdb` y `contracts`):**
-- `@dataclass(frozen=True) DetectorConfig`: `history_weeks`, `mad_floor`, `tau`, `cap_hour_margin`; `load_detector_config(path: Path | None = None) -> DetectorConfig`, que por defecto lee `eval/config/detector.yaml`.
+- `@dataclass(frozen=True) DetectorConfig`: `history_weeks`, `mad_floor`, `tau`, `hourly_history_weeks`, `cap_hour_margin`, `tau_grid: tuple[float, ...]`, `healthy_fp_max`. Todos se cargan de `detector.yaml`, ninguno va fijado en el código; `load_detector_config(path: Path | None = None) -> DetectorConfig`, que por defecto lee `eval/config/detector.yaml`.
 - `weekly_features(conn, week: str = "2026-W48", history_weeks: int = 8) -> pd.DataFrame`: una fila por `(campaign_id, iso_week)` con las 6 features como razón de sumas. Lee solo las tablas públicas.
 - `robust_z(history: np.ndarray, value: float, mad_floor: float) -> float`.
 - `@dataclass(frozen=True) Detection`: `campaign_id`, `channel`, `zscores: dict[str, float]` (las 6 features), `budget_exhausted: bool` y `score: float`. `score` es el máximo de `|z|`, siempre finito: `budget_exhausted` va como marca aparte, sin `+inf`.
 - `detect(conn, config: DetectorConfig, week: str = "2026-W48") -> list[Detection]`: devuelve solo las campañas marcadas (`score > tau` o `budget_exhausted`), ordenadas por `(score desc, campaign_id)`.
-- **Regla horaria:** en W48, una campaña tiene `budget_exhausted` si en algún día la última hora con gasto es ≤ `L_hist − cap_hour_margin`. `L_hist` es la mediana de la última hora con gasto de cada día de las 3 semanas previas (datos horarios); `cap_hour_margin` vale 3 por defecto. Se ignoran las horas a 0 seguidas de horas con gasto.
+- **Regla horaria** (no se aplica a `email`): en W48, una campaña tiene `budget_exhausted` si en algún día la última hora con gasto es ≤ `L_hist − cap_hour_margin`. `L_hist` es la mediana de la última hora con gasto de cada día de las 3 semanas previas (datos horarios); `cap_hour_margin` vale 3 por defecto. Se ignoran las horas a 0 seguidas de horas con gasto.
 
 **Tests en rojo:**
 - `test_robust_z_basic`: historia `[10]*8` y valor 10 → 0. Historia `[10, 11, 9, 10, 10, 11, 9, 10]` y valor 20 → z > 5.
@@ -88,6 +88,9 @@
 - `test_detects_strong_cpc_increase`: el mundo de `sc_001` (materializado en el test) con `tau = 3` → `cmp_06` aparece marcada con el mayor `|z|` en `cpc`.
 - `test_detects_budget_cap_hourly`: un mundo con `budget_cap` (`cap_hour = 12`) → `budget_exhausted` verdadero en la campaña afectada y falso en las demás.
 - `test_night_zero_hours_not_budget`: en el mundo base (semilla 3), ninguna campaña tiene `budget_exhausted`.
+- `test_email_never_budget_exhausted`: un mundo en el que se ponen a mano a 0 las horas ≥ 12 de `cmp_14` (email) en W48 → `budget_exhausted` es falso en `cmp_14`.
+- `test_robust_z_all_zero`: historia `[0]*8` y valor 0 → z = 0 (finito); historia `[0]*8` y valor 1 → z finito y > 0.
+- `test_detector_config_from_yaml`: `load_detector_config()` devuelve `hourly_history_weeks == 3`, `healthy_fp_max == 0.5` y un `tau_grid` de 13 valores.
 - `test_tracking_flags_whole_channel`: `tracking_loss` m = 0,6 en `meta` → las 5 campañas `meta` quedan marcadas y la feature dominante es `tracking_ratio`, con z negativo.
 - `test_total_tracking_loss_no_division_error`: `tracking_loss` m = 1,0 durante 7 días en `meta` → `tracking_ratio` de W48 vale 0 (finito) y las 5 campañas `meta` quedan marcadas.
 - `test_public_tables_only`: el detector funciona sobre una conexión creada con `load_world`, y el código no menciona `true_` ni `shop_multiplier` (inspección del fuente).

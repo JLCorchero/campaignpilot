@@ -1,6 +1,7 @@
 # ADR-004 — Detector baseline, calibración de τ y reglas del pipeline C
 
-- **Estado:** aceptado (2026-12-06). El usuario eligió el detector y la política de calibración; el plan de la Fase 2 lo pre-revisó Neon en dos rondas.
+- **Estado:** aceptado (2026-12-06). El usuario eligió el detector y la política de calibración; Neon pre-revisó el plan en dos rondas y este ADR en una. **El valor final de τ** (ahora 3,0 provisional) lo fija `make calibrate` con la regla de §2 y **requiere el visto bueno del usuario** al cerrar la Fase 2.
+- **Configuración:** `eval/config/detector.yaml` (ruta protegida).
 - **Decisores:** usuario y Opus 5.5.
 
 ## Contexto
@@ -13,9 +14,10 @@ El baseline sin LLM mide la **detección** (campaña × semana analizada) y alim
   - `cpc`, `cvr`, `ctr`, `spend` y `conversions`;
   - `tracking_ratio` = `conversions / shop_orders` del canal de la campaña (va invertido para evitar la división por cero; con `shop_orders = 0` vale `NULL` y no se marca).
 - **Historia:** las 8 semanas previas a la analizada (W40-W47).
-- **z robusto:** `z = (x − mediana) / max(1,4826 · MAD, MAD_FLOOR · |mediana|)`, con `MAD_FLOOR = 0,05`.
+- **z robusto:** `z = (x − mediana) / max(1,4826 · MAD, MAD_FLOOR · |mediana|, 1e-9)`, con `MAD_FLOOR = 0,05`. Si la historia y el valor son 0, z = 0.
+- **Desempate:** las detecciones se ordenan por `(score desc, campaign_id asc)`; en C, las causas empatadas se ordenan por el valor del enum.
 - **Marca:** una campaña queda marcada si `max |z| > τ` o si se cumple la regla horaria.
-- **Regla horaria (presupuesto agotado):** en algún día de W48, la última hora con gasto es ≤ `L_hist − 3`. `L_hist` es la mediana de la última hora con gasto de cada día de las 3 semanas previas. Las horas a 0 seguidas de horas con gasto se ignoran. No se aplica a `email`.
+- **Regla horaria (presupuesto agotado):** en algún día de W48, la última hora con gasto es ≤ `L_hist − cap_hour_margin` (3). `L_hist` es la mediana de la última hora con gasto de cada día de las `hourly_history_weeks` (3) semanas previas. Las horas a 0 seguidas de horas con gasto se ignoran. No se aplica a `email`, **ya en el detector**.
 - **Sesgo conocido:** la latencia de atribución de los dos últimos días baja las `conversions` de W48 en torno a un 4-5 %, lo que sesga `tracking_ratio` y `cvr` hacia abajo (aproximadamente −1σ). `DETECTION.md` reporta aparte el recall de `tracking_loss` sutil.
 
 ### 2. Calibración de τ (regla fijada antes de ejecutar)
