@@ -2,6 +2,8 @@
 
 Todo agente que trabaje en este repositorio **debe leer `AGENTS.md`, `MEMORY.md` y `SPEC.md` antes de actuar**.
 
+> **Precedencia:** ADR más reciente > `AGENTS.md` (invariantes) > `SPEC.md` > plan de fase > skills. Límite de este fichero: 180 líneas.
+
 ---
 
 ## 1. Visión
@@ -59,10 +61,11 @@ Cada fase va en su propia rama (`fase-N-<tema>`) y se fusiona con `main` solo co
 - **Secretos:** nunca leer ni imprimir `.env`; solo comprobar que una clave existe. Hay que revisar el diff staged antes de cada commit.
 - **Aislamiento (obligatorio para todo agente):** solo se escribe dentro de `/Users/wesk/CampaignPilot`. Está prohibido crear, editar o borrar ficheros de otros proyectos del equipo (`~/FinRAG`, `~/DemandCast`, `~/Dashboard Agentes`, `~/MenuColegio+Cena`, etc.), también con comandos de shell.
   - Los informes de los workers van a `.worker_reports/`, que está en `.gitignore`.
-  - Las únicas lecturas permitidas fuera del proyecto son las skills (`~/.agents/skills/`).
+  - Las únicas lecturas permitidas fuera del proyecto son las skills globales (`~/.agents/skills/`, además de `.agents/skills/` en el repo) y, solo para el Orquestador, las notas de Obsidian del proyecto.
   - La única escritura permitida fuera es el diario de Obsidian, y solo la hace el Orquestador.
   - Cada lanzamiento de Orca fija `--worktree path:/Users/wesk/CampaignPilot`.
   - Barreras técnicas: `opencode.json` (`external_directory` denegado) y `.claude/settings.json` (Edit/Write denegados en los proyectos vecinos).
+- **Git:** el Orquestador hace los commits de tickets sin preguntar (`test`, `feat`, `fix`, `refactor`, `docs`, `chore`); `push`, operaciones en el remoto y `merge` requieren siempre visto bueno del usuario. Prohibidos `--force`, `--no-verify` y `reset --hard` sin permiso expreso.
 - **Determinismo:** semillas fijas y desempates totales en cualquier ordenación.
 - **Informes al usuario:** solo lo que influye en una decisión, en 2-5 líneas.
 - El diario técnico vive en Obsidian (`Diarios de Proyectos/CampaignPilot — Diario técnico.md`) y sigue `Estructura Diarios.md`; nunca va al repo. Se actualiza tras cada bloque.
@@ -73,10 +76,9 @@ Cada fase va en su propia rama (`fase-N-<tema>`) y se fusiona con `main` solo co
 
 ### Parámetros
 - **Esfuerzo:** todos los agentes en `medium`; `high` solo por orden explícita del usuario.
-- **Idioma:** español en docs, comentarios, commits e informes; inglés en los identificadores.
-- **Comando de tests:** `make check` (ruff check + ruff format --check + pytest).
-- **Smoke real:** `make smoke`. Es rápido y determinista, lo ejecuta el Orquestador y se amplía en cada fase.
-- **Invariantes:** los de §2.
+- **Comando de tests:** `make check` (`ruff check` + `ruff format --check` + `pytest`). Desde la Fase 4 se amplía (o añade `make check-ui`) con `tsc --noEmit`, lint y tests de UI.
+- **Smoke real:** `make smoke`. Rápido y determinista; lo ejecuta el Orquestador y se amplía en cada fase.
+- **Ejecución offline:** `make check` y `make smoke` corren **100 % offline**, sin red ni llamadas reales a proveedores LLM (solo fixtures o dobles deterministas).
 
 ### Rutas protegidas (solo el Orquestador y el usuario)
 - `SPEC.md`, `AGENTS.md`, `MEMORY.md`
@@ -98,6 +100,12 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 | Auditor | Gemini 4 Neon (`gemini-4-neon-medium`; nunca high) | Antigravity CLI (`agy`), terminal interactiva fija o worker de Orca | Pre-revisión de planes y ADR, y auditoría de cierre de fase. Formato: veredicto (APROBADO / APROBADO CON CONDICIONES / BLOQUEADO), hallazgos P0/P1/P2 y 2-3 preguntas de desafío. Nunca un «todo bien» sin mejoras |
 
 - Los workers no hacen commit ni merge y no tocan rutas protegidas. Informan con `worker_done` (incluida la salida de los tests) o con `ask`.
+- **Sin *scope creep*:** si un worker detecta un bug o deuda fuera de su ticket, no lo arregla de paso; lo reporta en `worker_done` para que el Orquestador decida.
+- **Prompts sin ambigüedad numérica:** las fórmulas y constantes del prompt de un worker van en notación de código, con punto decimal (`1.4826`, no «1,4826»). Así no se confunden con listas.
+- **Ciclo de vida de los workers:**
+  - el informe va a `.worker_reports/T<N>_<etapa>.md`;
+  - el Orquestador cierra el terminal del worker de Orca en cuanto entrega o tras 2 minutos sin actividad.
+- **Commits por ruta explícita:** el Orquestador hace `git add <rutas del ticket>`. Nunca usa `git commit -a` ni `git add .` mientras haya trabajo sin commitear de otro worker.
 - No se envían mensajes adicionales a un worker ocupado.
 - **Cortafuegos:** tras 2 rondas fallidas se cambia de A a B (o al revés) y se trocea la tarea. Si vuelve a fallar, se consulta al usuario.
 
@@ -108,19 +116,26 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 - Siempre: modelos, datasets, métricas, umbrales, coste recurrente y servicios de pago o cloud.
 
 ### Flujo
-1. **Rojo.** Tests (al menos 1 por criterio, con casos negativos y de borde) más stubs mínimos. Deben fallar por aserción, nunca por import, y se presentan como Entrega 1.
+0. **Plan y ticket.**
+   - **0A. Plan de fase (1 vez/fase):** el Orquestador redacta plan/ADR → pre-revisión de Neon en `docs/phases/audits/` (máx. 2 rondas) → aprobación del usuario.
+   - **0B. Inicio de ticket:** criterios numerados (`CA-1`, `CA-2`…), rutas permitidas y skills.
+1. **Rojo.** Tests (al menos 1 por criterio `CA-N`, con casos negativos y de borde) más stubs mínimos. Deben fallar por aserción, nunca por import, y se presentan como Entrega 1.
 2. **Revisión del Orquestador.** Rechaza tautologías, mocks que sustituyen la lógica y aserciones débiles. Si los aprueba, commit `test(T<N>): tests en rojo (Entrega 1)`.
-3. **Verde.** Implementación mínima. Cambiar un test exige un `ask`. Los cambios que solo son de formato del linter se declaran.
-4. **Salida.** `make check` en verde, `make smoke` y un `git diff --stat` limpio. Luego commit `feat(T<N>): …`.
+3. **Verde (y refactor).** Implementación mínima. Si un test se cae por una regla de la spec (no por la implementación), el worker para y hace un `ask`; el Orquestador decide si cambia la spec (con el usuario) o el test. Se permite refactorizar en verde sin alterar contratos ni tests; cambiar un test exige un `ask`. Los cambios que solo son de formato del linter se declaran.
+4. **Salida.** `make check` en verde, `make smoke` y un `git diff --stat` sin rutas protegidas no autorizadas. Luego commit `feat(T<N>): …`. *(En tickets sin código —docs, YAML o config— se valida el resultado directamente, sin paso Rojo artificial.)*
 5. **Cierre de fase.**
-   - Se redacta el entregable `docs/phases/FASE_N_ENTREGABLE.md`.
-   - Neon audita: verificación del TDD ticket a ticket y hallazgos con severidad × enrutamiento, en 1 ronda (2 si hubo algún P0).
-   - Se pasa el filtro YAGNI y se actualiza `MEMORY.md`.
-   - Se hace el merge con el visto bueno del usuario.
+   - **5A.** Se redacta el entregable `docs/phases/FASE_N_ENTREGABLE.md`.
+   - **Umbrales y calibración:**
+     - los scripts que reescriben configuración protegida se ejecutan primero sobre una copia;
+     - el valor resultante se presenta al usuario antes del merge;
+     - una limitación conocida del baseline se documenta en su ADR y se marca con `pytest.mark.xfail(strict=True)` en vez de reajustar umbrales a mano tras ver los resultados.
+   - **5B.** Neon audita (informe en `docs/phases/audits/`): verificación del TDD ticket a ticket y hallazgos por severidad × tipo, en máx. 2 rondas (ronda 2 = *Scope Lock*, solo verifica hallazgos de ronda 1). Los **P0 / TIPO 1** (corrección obligatoria) abren ticket de corrección en `0B`; los **TIPO 2** (mejoras diferibles) pasan a `5C`.
+   - **5C.** Filtro YAGNI (TIPO 2), docs y actualización de `MEMORY.md` (única fuente del estado vivo; `SPEC.md` solo si cambian contratos).
+   - **5D.** Merge a `main` / `push` con visto bueno del usuario y actualización del diario en Obsidian.
 
 ### Skills
 - Cada ticket nombra las skills que el worker lee antes de la Entrega 1 (`.agents/skills/<x>/SKILL.md`).
-- `AGENTS.md` y `SPEC.md` prevalecen sobre cualquier skill. Una skill nunca justifica una dependencia sin ADR.
+- Una skill nunca justifica una dependencia nueva: las de producción requieren ADR; las de desarrollo/test, aprobación del usuario y registro en `MEMORY.md`.
 - Se excluyen las skills que envían código o datos a servicios externos.
 - Las skills de diseño de UI se valorarán en las Fases 4 y 6.
 - **Skills instaladas y cuándo se cargan (obligatorio en el prompt de cada worker):**

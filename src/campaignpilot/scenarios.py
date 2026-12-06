@@ -158,7 +158,7 @@ def _anomaly_specs(scenario: ScenarioSpec) -> list[AnomalySpec]:
     ]
 
 
-def _affected_campaign_ids(world: World, specs: list[AnomalySpec]) -> set[str]:
+def affected_campaign_ids(world: World, specs: list[AnomalySpec]) -> set[str]:
     """Devuelve las campañas afectadas, ampliando `tracking_loss` al canal entero."""
     affected: set[str] = set()
     for spec in specs:
@@ -175,6 +175,14 @@ def _affected_campaign_ids(world: World, specs: list[AnomalySpec]) -> set[str]:
         else:
             affected.add(spec.campaign_id)
     return affected
+
+
+def affected_entities_by_cause(spec: ScenarioSpec, world: World) -> dict[str, set[str]]:
+    """Devuelve, por causa raíz, las campañas afectadas por sus propias anomalías."""
+    return {
+        ref.root_cause.value: affected_campaign_ids(world, [anomaly])
+        for ref, anomaly in zip(spec.anomalies, _anomaly_specs(spec), strict=True)
+    }
 
 
 def _apply_adversarial_name(world: World, scenario: ScenarioSpec, affected: set[str]) -> World:
@@ -197,7 +205,7 @@ def materialize(spec: ScenarioSpec) -> tuple[World, GroundTruth]:
     base = generate_base_world(spec.seed)
     anomalies = _anomaly_specs(spec)
     world = inject(base, anomalies) if anomalies else base
-    affected = _affected_campaign_ids(base, anomalies)
+    affected = affected_campaign_ids(base, anomalies)
     world = _apply_adversarial_name(world, spec, affected)
 
     root_causes = rank_by_impact(base, anomalies)
