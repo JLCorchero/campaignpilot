@@ -1,46 +1,4 @@
 {
-  "by_cause": {
-    "budget_cap": {
-      "f1": 0.8333333333333334,
-      "fn": 2,
-      "fp": 0,
-      "precision": 1.0,
-      "recall": 0.7142857142857143,
-      "tp": 5
-    },
-    "cpc_increase": {
-      "f1": 1.0,
-      "fn": 0,
-      "fp": 0,
-      "precision": 1.0,
-      "recall": 1.0,
-      "tp": 26
-    },
-    "creative_fatigue": {
-      "f1": 0.7142857142857143,
-      "fn": 4,
-      "fp": 0,
-      "precision": 1.0,
-      "recall": 0.5555555555555556,
-      "tp": 5
-    },
-    "cvr_drop": {
-      "f1": 0.4444444444444444,
-      "fn": 5,
-      "fp": 0,
-      "precision": 1.0,
-      "recall": 0.2857142857142857,
-      "tp": 2
-    },
-    "tracking_loss": {
-      "f1": 1.0,
-      "fn": 0,
-      "fp": 0,
-      "precision": 1.0,
-      "recall": 1.0,
-      "tp": 33
-    }
-  },
   "by_stratum": {
     "confounded": {
       "f1": 0.9433962264150944,
@@ -92,6 +50,33 @@
       "cause_f1": 0.625,
       "primary_cause_accuracy": 0.625,
       "status_accuracy": 0.625
+    }
+  },
+  "recall_by_cause": {
+    "budget_cap": {
+      "recall": 1.0,
+      "total": 5,
+      "tp": 5
+    },
+    "cpc_increase": {
+      "recall": 1.0,
+      "total": 9,
+      "tp": 9
+    },
+    "creative_fatigue": {
+      "recall": 0.5,
+      "total": 6,
+      "tp": 3
+    },
+    "cvr_drop": {
+      "recall": 0.0,
+      "total": 5,
+      "tp": 0
+    },
+    "tracking_loss": {
+      "recall": 1.0,
+      "total": 29,
+      "tp": 29
     }
   },
   "scenario_count": 30,

@@ -34,15 +34,17 @@ Se maximiza el F1 medio por escenario anómalo, sujeto a una media de falsos pos
 | healthy | 0.000 / 0.000 / 0.000 |
 | simple | 1.000 / 0.808 / 0.894 |
 
-## Métricas por causa raíz
+## Recall por causa (entidades propias)
 
-| Causa | P / R / F1 micro |
-|---|---:|
-| budget_cap | 1.000 / 0.714 / 0.833 |
-| cpc_increase | 1.000 / 1.000 / 1.000 |
-| creative_fatigue | 1.000 / 0.556 / 0.714 |
-| cvr_drop | 1.000 / 0.286 / 0.444 |
-| tracking_loss | 1.000 / 1.000 / 1.000 |
+Cada causa se puntúa solo con las campañas afectadas por sus propias anomalías. No se reporta precisión por causa porque los falsos positivos no se atribuyen.
+
+| Causa | TP/total | Recall |
+|---|---:|---:|
+| budget_cap | 5/5 | 1.000 |
+| cpc_increase | 9/9 | 1.000 |
+| creative_fatigue | 3/6 | 0.500 |
+| cvr_drop | 0/5 | 0.000 |
+| tracking_loss | 29/29 | 1.000 |
 
 ## `tracking_loss` sutil
 
