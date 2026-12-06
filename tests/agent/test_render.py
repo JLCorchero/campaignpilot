@@ -56,10 +56,10 @@ FORMAT_TABLE = [
     ("spend", 1234.5, "1.234,50 €"),
     ("cpa", 12.5, "12,50 €"),
     ("aov", 80.0, "80,00 €"),
-    # ctr y cvr (y su delta_abs): se multiplica por 100, 2 decimales
+    # ctr y cvr: por 100 y con 2 decimales; su delta_abs, en puntos porcentuales con signo
     ("ctr", 0.0215, "2,15 %"),
     ("cvr", 0.0215, "2,15 %"),
-    ("ctr.delta_abs", 0.0215, "2,15 %"),
+    ("ctr.delta_abs", 0.0215, "+2,15 pp"),
     # roas: ratio sin porcentaje, 2 decimales
     ("roas", 3.2, "3,20"),
     # delta_pct: con signo, 1 decimal
@@ -77,7 +77,7 @@ FORMAT_TABLE = [
     # negativos
     ("cpa.delta_abs", -12.5, f"{MINUS}12,50 €"),
     ("conversions.delta_abs", -1234, f"{MINUS}1.234"),
-    ("cvr.delta_abs", -0.0215, f"{MINUS}2,15 %"),
+    ("cvr.delta_abs", -0.0215, f"{MINUS}2,15 pp"),
     # cero
     ("ctr", 0.0, "0,00 %"),
     ("conversions", 0, "0"),
@@ -272,4 +272,75 @@ def test_render_answer_renderiza_claims_y_marca_acciones_para_aprobacion() -> No
     )
     assert len(rendered.actions) == 1
     assert "meta" in rendered.actions[0]
+    assert "requiere aprobación humana" in rendered.actions[0]
+
+
+# ---------------------------------------------------------------------------
+# Decisión de coordinación: delta_abs y contrib_* llevan signo explícito
+# ---------------------------------------------------------------------------
+
+SIGNED_TABLE = [
+    # delta_abs en EUR: signo + o U+2212, 2 decimales
+    ("cpa.delta_abs", 1.2, "+1,20 €"),
+    ("cpa.delta_abs", -0.8, f"{MINUS}0,80 €"),
+    # delta_abs en ratio sin porcentaje: signo + o U+2212
+    ("roas.delta_abs", 0.2, "+0,20"),
+    # delta_abs de ctr y cvr: puntos porcentuales (pp)
+    ("ctr.delta_abs", 0.0035, "+0,35 pp"),
+    ("cvr.delta_abs", -0.0035, f"{MINUS}0,35 pp"),
+    # delta_abs de count: signo explícito
+    ("conversions.delta_abs", 1234, "+1.234"),
+    # contrib_* usa la unidad de la métrica descompuesta, con signo
+    ("cpc.contrib_cpc", 1.2, "+1,20 €"),
+    ("aov.contrib_aov", -0.8, f"{MINUS}0,80 €"),
+    ("cvr.contrib_cvr", -0.0035, f"{MINUS}0,35 pp"),
+    # cero y redondeo a cero: sin signo
+    ("cpa.delta_abs", 0.0, "0,00 €"),
+    ("cpa.delta_abs", -0.001, "0,00 €"),
+]
+
+
+@pytest.mark.parametrize(("metric", "value", "expected"), SIGNED_TABLE)
+def test_ca_1_delta_abs_y_contrib_llevan_signo_explicito(
+    metric: str, value: float, expected: str
+) -> None:
+    """CA-1.5: delta_abs y contrib_* muestran signo explícito en la unidad de su métrica."""
+    assert format_value(_ev(metric, value)) == expected
+
+
+# ---------------------------------------------------------------------------
+# Decisión de coordinación: palancas en español en las acciones
+# ---------------------------------------------------------------------------
+
+LEVER_LABELS = [
+    (Lever.raise_budget, "Subir presupuesto"),
+    (Lever.shift_budget, "Redistribuir presupuesto"),
+    (Lever.adjust_bid, "Ajustar puja"),
+    (Lever.fix_tracking, "Revisar el tracking"),
+    (Lever.refresh_creative, "Renovar creatividades"),
+    (Lever.review_landing, "Revisar la landing"),
+]
+
+
+@pytest.mark.parametrize(("lever", "label"), LEVER_LABELS)
+def test_render_answer_presenta_cada_palanca_en_espanol(lever: Lever, label: str) -> None:
+    """Cada palanca se presenta con su nombre en español y la marca de aprobación humana."""
+    ledger = EvidenceLedger()
+    ledger.record("cpa", "meta", "2026-W48", 12.5)
+    answer = AgentAnswer(
+        status=AnswerStatus.answered,
+        root_causes=[],
+        claims=[Claim(text_template="CPA {ev_1}", refs=[_ref(ledger, "ev_1")])],
+        actions=[
+            Action(
+                lever=lever,
+                target_entity="meta",
+                evidence_ids=["ev_1"],
+                requires_human=True,
+            )
+        ],
+    )
+    rendered = render_answer(answer, ledger)
+    assert len(rendered.actions) == 1
+    assert label in rendered.actions[0]
     assert "requiere aprobación humana" in rendered.actions[0]

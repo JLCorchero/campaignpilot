@@ -53,7 +53,9 @@ agent/verifier.py    verificador: errores tipados, informe y poda de claims
   | Tipo | Ejemplo |
   |---|---|
   | EUR | `1.234,50 €` |
-  | ctr y cvr (y su `delta_abs`) | `2,15 %` (×100, 2 decimales) |
+  | ctr y cvr | `2,15 %` (×100, 2 decimales) |
+  | `delta_abs` y `contrib_*` | unidad de su métrica con signo explícito: `+1,20 €`, `+0,20` (ROAS), `−1.234`; en ctr y cvr, puntos porcentuales: `+0,35 pp` |
+  | Palancas | Subir presupuesto · Redistribuir presupuesto · Ajustar puja · Revisar el tracking · Renovar creatividades · Revisar la landing |
   | roas | `3,20` |
   | `delta_pct` | con signo, `+12,3 %` / `−4,0 %` |
   | count | `1.234` |
