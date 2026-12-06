@@ -89,7 +89,8 @@ def _pair_connection() -> duckdb.DuckDBPyConnection:
 
 
 def _contribution_map(result) -> dict[str, float]:
-    return {item.metric: item.value.value for item in result.contributions}
+    # T3.6: el nombre completo es `<métrica>.contrib_<factor>`; la clave es el sufijo.
+    return {item.metric.rsplit(".", 1)[-1]: item.value.value for item in result.contributions}
 
 
 def test_ca_1_propiedad_lmdi_con_200_pares_deterministas():
