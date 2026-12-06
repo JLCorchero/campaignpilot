@@ -6,11 +6,11 @@
 
 ## 1. Foto actual
 - **Última actualización:** 2026-12-05
-- **Fase activa:** Fase 1 **cerrada en rama** (`fase-1-datos`), pendiente del merge con el visto bueno del usuario. 87 tests en verde; auditoría de Neon aplicada (T1.5).
+- **Fase activa:** Fase 1 **cerrada y fusionada en `main`**. Siguiente: Fase 2 (detector baseline y pipeline C).
 - **Plan:** `docs/superpowers/plans/2026-12-05-fase-1-datos-sinteticos.md` (dos rondas de Neon; aprobado por el usuario).
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado), con `main` y `fase-0-esqueleto` subidas.
 - **Bloqueantes (P0):** ninguno.
-- **Siguiente acción:** merge de `fase-1-datos` a `main` (visto bueno del usuario) → plan de la Fase 2 (detector baseline y pipeline C; los umbrales se consultan) con pre-revisión de Neon.
+- **Siguiente acción:** plan de la Fase 2 → pre-revisión de Neon → aprobación del usuario (los umbrales del detector se consultan).
 
 ## 2. Reglas acordadas con el usuario
 - Todo en español salvo los identificadores.
@@ -38,7 +38,7 @@
 | Fase | Estado |
 |---|---|
 | 0 | Cerrada y fusionada |
-| 1 | Cerrada (pendiente de merge) |
+| 1 | Cerrada y fusionada |
 | 2-6 | Pendientes |
 
 ## 6. Hallazgos abiertos
