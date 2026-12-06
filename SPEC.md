@@ -44,7 +44,4 @@
 - `Settings` (pydantic-settings, `.env`): `groq_api_key`, `google_api_key`, `openrouter_api_key` (todas opcionales), `llm_temperature = 0.0` y `data_dir = data`.
 
 ## Estado por fase
-| Fase | Estado | Plan / entregable |
-|---|---|---|
-| 0 | En curso | `docs/superpowers/plans/2026-12-05-fase-0-esqueleto.md` |
-| 1-6 | Pendiente | — |
+- Fuente única del estado vivo: `MEMORY.md`.
