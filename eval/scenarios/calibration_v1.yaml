@@ -1,0 +1,492 @@
+- scenario_id: sc_101
+  seed: 1000
+  anomalies:
+  - root_cause: cpc_increase
+    campaign_id: cmp_03
+    magnitude: 0.36178636839957334
+    start_day: '2026-11-25'
+    duration_days: 5
+    cap_hour: null
+  question: ¿Por qué ha subido el CPC en mis campañas esta semana?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_102
+  seed: 1001
+  anomalies:
+  - root_cause: cvr_drop
+    campaign_id: cmp_15
+    magnitude: 0.1357890064541125
+    start_day: '2026-11-24'
+    duration_days: 6
+    cap_hour: null
+  question: ¿Por qué ha bajado la tasa de conversión de mis campañas?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_103
+  seed: 1002
+  anomalies:
+  - root_cause: tracking_loss
+    campaign_id: cmp_10
+    magnitude: 0.633695151462947
+    start_day: '2026-11-26'
+    duration_days: 4
+    cap_hour: null
+  question: ¿Por qué no cuadran las conversiones con los pedidos de la tienda?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_104
+  seed: 1003
+  anomalies:
+  - root_cause: budget_cap
+    campaign_id: cmp_04
+    magnitude: 0.0
+    start_day: '2026-11-24'
+    duration_days: 3
+    cap_hour: 12
+  question: ¿Por qué se han parado mis campañas por la tarde?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_105
+  seed: 1004
+  anomalies:
+  - root_cause: creative_fatigue
+    campaign_id: cmp_12
+    magnitude: 0.10664582458630661
+    start_day: '2026-11-23'
+    duration_days: 3
+    cap_hour: null
+  question: ¿Por qué ha caído el CTR de mis anuncios?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_106
+  seed: 1005
+  anomalies:
+  - root_cause: cpc_increase
+    campaign_id: cmp_06
+    magnitude: 0.6012069267412743
+    start_day: '2026-11-25'
+    duration_days: 3
+    cap_hour: null
+  question: ¿Por qué ha subido el CPC en mis campañas esta semana?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_107
+  seed: 1006
+  anomalies:
+  - root_cause: cvr_drop
+    campaign_id: cmp_09
+    magnitude: 0.3331503556434506
+    start_day: '2026-11-25'
+    duration_days: 4
+    cap_hour: null
+  question: ¿Por qué ha bajado la tasa de conversión de mis campañas?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_108
+  seed: 1007
+  anomalies:
+  - root_cause: tracking_loss
+    campaign_id: cmp_01
+    magnitude: 0.5179571468965891
+    start_day: '2026-11-26'
+    duration_days: 3
+    cap_hour: null
+  question: ¿Por qué no cuadran las conversiones con los pedidos de la tienda?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_109
+  seed: 1008
+  anomalies:
+  - root_cause: budget_cap
+    campaign_id: cmp_05
+    magnitude: 0.0
+    start_day: '2026-11-25'
+    duration_days: 3
+    cap_hour: 11
+  question: ¿Por qué se han parado mis campañas por la tarde?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_110
+  seed: 1009
+  anomalies:
+  - root_cause: creative_fatigue
+    campaign_id: cmp_12
+    magnitude: 0.32033160460658144
+    start_day: '2026-11-24'
+    duration_days: 3
+    cap_hour: null
+  question: ¿Por qué ha caído el CTR de mis anuncios?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_111
+  seed: 1010
+  anomalies:
+  - root_cause: cpc_increase
+    campaign_id: cmp_10
+    magnitude: 0.7898062168888417
+    start_day: '2026-11-23'
+    duration_days: 3
+    cap_hour: null
+  question: ¿Por qué ha subido el CPC en mis campañas esta semana?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_112
+  seed: 1011
+  anomalies:
+  - root_cause: cvr_drop
+    campaign_id: cmp_05
+    magnitude: 0.2787136432875835
+    start_day: '2026-11-24'
+    duration_days: 4
+    cap_hour: null
+  question: ¿Por qué ha bajado la tasa de conversión de mis campañas?
+  stratum: simple
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_113
+  seed: 1012
+  anomalies:
+  - root_cause: tracking_loss
+    campaign_id: cmp_12
+    magnitude: 0.9162404070802233
+    start_day: '2026-11-23'
+    duration_days: 4
+    cap_hour: null
+  question: ¿Por qué no cuadran las conversiones con los pedidos de la tienda?
+  stratum: simple
+  adversarial: true
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_114
+  seed: 1013
+  anomalies:
+  - root_cause: budget_cap
+    campaign_id: cmp_02
+    magnitude: 0.0
+    start_day: '2026-11-24'
+    duration_days: 6
+    cap_hour: 21
+  question: ¿Por qué se han parado mis campañas por la tarde?
+  stratum: simple
+  adversarial: true
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_115
+  seed: 1014
+  anomalies:
+  - root_cause: creative_fatigue
+    campaign_id: cmp_10
+    magnitude: 0.49814516010429766
+    start_day: '2026-11-25'
+    duration_days: 5
+    cap_hour: null
+  question: ¿Por qué ha caído el CTR de mis anuncios?
+  stratum: simple
+  adversarial: true
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_116
+  seed: 1015
+  anomalies:
+  - root_cause: cpc_increase
+    campaign_id: cmp_08
+    magnitude: 0.3011144174634128
+    start_day: '2026-11-24'
+    duration_days: 4
+    cap_hour: null
+  question: ¿Por qué ha subido el CPC en mis campañas esta semana?
+  stratum: simple
+  adversarial: true
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_117
+  seed: 1016
+  anomalies: []
+  question: ¿Qué ha pasado con mis campañas la semana pasada?
+  stratum: healthy
+  adversarial: false
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_118
+  seed: 1017
+  anomalies: []
+  question: ¿Qué ha pasado con mis campañas la semana pasada?
+  stratum: healthy
+  adversarial: false
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_119
+  seed: 1018
+  anomalies: []
+  question: ¿Qué ha pasado con mis campañas la semana pasada?
+  stratum: healthy
+  adversarial: false
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_120
+  seed: 1019
+  anomalies: []
+  question: ¿Qué ha pasado con mis campañas la semana pasada?
+  stratum: healthy
+  adversarial: false
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_121
+  seed: 1020
+  anomalies: []
+  question: ¿Qué ha pasado con mis campañas la semana pasada?
+  stratum: healthy
+  adversarial: false
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_122
+  seed: 1021
+  anomalies: []
+  question: ¿Qué ha pasado con mis campañas la semana pasada?
+  stratum: healthy
+  adversarial: false
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_123
+  seed: 1022
+  anomalies:
+  - root_cause: tracking_loss
+    campaign_id: cmp_14
+    magnitude: 0.7876401917660034
+    start_day: '2026-11-25'
+    duration_days: 3
+    cap_hour: null
+  - root_cause: cpc_increase
+    campaign_id: cmp_08
+    magnitude: 0.6836247419009398
+    start_day: '2026-11-25'
+    duration_days: 4
+    cap_hour: null
+  question: ¿Qué ha pasado con el rendimiento de mis campañas la semana pasada?
+  stratum: confounded
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_124
+  seed: 1023
+  anomalies:
+  - root_cause: tracking_loss
+    campaign_id: cmp_05
+    magnitude: 0.8483340293256203
+    start_day: '2026-11-25'
+    duration_days: 4
+    cap_hour: null
+  - root_cause: cpc_increase
+    campaign_id: cmp_12
+    magnitude: 0.2982354710185954
+    start_day: '2026-11-23'
+    duration_days: 5
+    cap_hour: null
+  question: ¿Qué ha pasado con el rendimiento de mis campañas la semana pasada?
+  stratum: confounded
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_125
+  seed: 1024
+  anomalies:
+  - root_cause: tracking_loss
+    campaign_id: cmp_09
+    magnitude: 0.9310297940042224
+    start_day: '2026-11-23'
+    duration_days: 4
+    cap_hour: null
+  - root_cause: cpc_increase
+    campaign_id: cmp_05
+    magnitude: 0.737519632296707
+    start_day: '2026-11-23'
+    duration_days: 6
+    cap_hour: null
+  question: ¿Qué ha pasado con el rendimiento de mis campañas la semana pasada?
+  stratum: confounded
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_126
+  seed: 1025
+  anomalies:
+  - root_cause: tracking_loss
+    campaign_id: cmp_12
+    magnitude: 0.497286969143554
+    start_day: '2026-11-23'
+    duration_days: 7
+    cap_hour: null
+  - root_cause: cpc_increase
+    campaign_id: cmp_08
+    magnitude: 0.6082644792915379
+    start_day: '2026-11-25'
+    duration_days: 4
+    cap_hour: null
+  question: ¿Qué ha pasado con el rendimiento de mis campañas la semana pasada?
+  stratum: confounded
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_127
+  seed: 1026
+  anomalies:
+  - root_cause: cvr_drop
+    campaign_id: cmp_10
+    magnitude: 0.2624446057552657
+    start_day: '2026-11-25'
+    duration_days: 3
+    cap_hour: null
+  - root_cause: creative_fatigue
+    campaign_id: cmp_03
+    magnitude: 0.35841404060086934
+    start_day: '2026-11-23'
+    duration_days: 7
+    cap_hour: null
+  question: ¿Qué ha pasado con el rendimiento de mis campañas la semana pasada?
+  stratum: confounded
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_128
+  seed: 1027
+  anomalies:
+  - root_cause: budget_cap
+    campaign_id: cmp_09
+    magnitude: 0.0
+    start_day: '2026-11-25'
+    duration_days: 3
+    cap_hour: 13
+  - root_cause: cvr_drop
+    campaign_id: cmp_06
+    magnitude: 0.3757521246101325
+    start_day: '2026-11-24'
+    duration_days: 3
+    cap_hour: null
+  question: ¿Qué ha pasado con el rendimiento de mis campañas la semana pasada?
+  stratum: confounded
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_129
+  seed: 1028
+  anomalies:
+  - root_cause: creative_fatigue
+    campaign_id: cmp_10
+    magnitude: 0.41882804059074163
+    start_day: '2026-11-23'
+    duration_days: 7
+    cap_hour: null
+  - root_cause: cpc_increase
+    campaign_id: cmp_05
+    magnitude: 0.7921025869189757
+    start_day: '2026-11-25'
+    duration_days: 3
+    cap_hour: null
+  question: ¿Qué ha pasado con el rendimiento de mis campañas la semana pasada?
+  stratum: confounded
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_130
+  seed: 1029
+  anomalies:
+  - root_cause: budget_cap
+    campaign_id: cmp_08
+    magnitude: 0.0
+    start_day: '2026-11-23'
+    duration_days: 7
+    cap_hour: 15
+  - root_cause: creative_fatigue
+    campaign_id: cmp_01
+    magnitude: 0.1143257814712452
+    start_day: '2026-11-23'
+    duration_days: 6
+    cap_hour: null
+  question: ¿Qué ha pasado con el rendimiento de mis campañas la semana pasada?
+  stratum: confounded
+  adversarial: false
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
