@@ -1,0 +1,7 @@
+subtle_share: 0.2          # fracción de muestras del rango sutil
+cpc_increase:     {normal: [0.25, 0.80], subtle: [0.05, 0.15]}
+cvr_drop:         {normal: [0.25, 0.60], subtle: [0.05, 0.15]}
+tracking_loss:    {normal: [0.40, 1.00], subtle: [0.10, 0.20]}
+creative_fatigue: {normal: [0.25, 0.50], subtle: [0.08, 0.15]}
+budget_cap:       {cap_hour: {normal: [10, 15], subtle: [19, 22]}}
+duration_days: [3, 7]

@@ -30,6 +30,13 @@
   - «No hacer nada» se expresa como `actions=[]`.
 - **API HTTP** (Fase 4): `/api/ask`, `/api/scenarios`, `/api/eval/summary`, `/api/health`. Su esquema se fijará en la Fase 4.
 
+## Contrato de datos y evidencias (desde la Fase 1)
+- **Periodo:** semana ISO `YYYY-Www` o día `YYYY-MM-DD`. La semana analizada es `2026-W48`.
+- **Entidad:** un identificador plano, el `campaign_id` (`cmp_06`) o el canal (`meta`).
+- **Unidades** (`METRIC_UNITS` en `generator/labels.py`): los ratios como fracción (`ratio`), los importes en `EUR`, los recuentos en `count` y `budget_exhausted_hour` en `hour`. Las derivadas de periodo se calculan como razón de sumas.
+- **`budget_exhausted_hour`:** la primera hora desde la que el gasto queda a 0 hasta las 23:00; si hay varios días, la mediana. La herramienta de la Fase 3 debe usar exactamente esta definición.
+- **Escenarios:** `ScenarioSpec` y `GroundTruth` en `src/campaignpilot/scenarios.py`; los ejemplos están en `eval/scenarios/scenarios_v0.yaml`.
+
 ## SLO de la demo
 - Se fija en la Fase 4, tras medir en HF Spaces.
 

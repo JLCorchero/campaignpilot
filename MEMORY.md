@@ -6,19 +6,17 @@
 
 ## 1. Foto actual
 - **Última actualización:** 2026-12-05
-- **Fase activa:** Fase 0 **cerrada y fusionada en `main`**. Siguiente: Fase 1 (generador sintético, catálogo de anomalías, DuckDB y escenarios).
-  - D0, T0.1, T0.2 y T0.3 (correcciones de la auditoría) hechas; 28 tests en verde.
-  - Auditoría de Neon: APROBADO CON CONDICIONES (0 P0), todo resuelto o aplazado con motivo (`docs/phases/FASE_0_ENTREGABLE.md`).
-- **Plan:** `docs/superpowers/plans/2026-12-05-fase-0-esqueleto.md` (pre-revisado por Neon y aprobado por el usuario).
+- **Fase activa:** Fase 1 **cerrada en rama** (`fase-1-datos`), pendiente del merge con el visto bueno del usuario. 87 tests en verde; auditoría de Neon aplicada (T1.5).
+- **Plan:** `docs/superpowers/plans/2026-12-05-fase-1-datos-sinteticos.md` (dos rondas de Neon; aprobado por el usuario).
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado), con `main` y `fase-0-esqueleto` subidas.
 - **Bloqueantes (P0):** ninguno.
-- **Siguiente acción:** plan de la Fase 1 → pre-revisión de Neon → aprobación del usuario.
+- **Siguiente acción:** merge de `fase-1-datos` a `main` (visto bueno del usuario) → plan de la Fase 2 (detector baseline y pipeline C; los umbrales se consultan) con pre-revisión de Neon.
 
 ## 2. Reglas acordadas con el usuario
 - Todo en español salvo los identificadores.
 - Informes al usuario mínimos: solo lo que influye en una decisión.
 - Consultar antes de cualquier decisión crítica (§5 de AGENTS.md).
-- Neon pre-revisa todos los planes y ADR antes de llevarlos al usuario. Se lanza en un terminal de Orca visible («NEON · Auditor») y su informe se guarda en `docs/phases/audits/`.
+- Neon pre-revisa todos los planes y ADR antes de llevarlos al usuario. Se lanza como agente de Antigravity en Orca (`orca agent launch --agent antigravity --model gemini-4-neon-medium`), igual que en FinRAG, y escribe su informe en `docs/phases/audits/`.
 - El Orquestador hace los commits de los tickets sin preguntar; push, repo remoto y merge, sí.
 - Workflow SDD + TDD v2.1, con la plantilla de Obsidian (`Workflow/Workflow SDD + TDD multi-agente (plantilla).md`).
 - El diario técnico vive en Obsidian (`Diarios de Proyectos/CampaignPilot — Diario técnico.md`), sigue `Estructura Diarios.md` y se actualiza tras cada bloque. Sin mini-retos.
@@ -40,10 +38,11 @@
 | Fase | Estado |
 |---|---|
 | 0 | Cerrada y fusionada |
-| 1-6 | Pendientes |
+| 1 | Cerrada (pendiente de merge) |
+| 2-6 | Pendientes |
 
 ## 6. Hallazgos abiertos
-- GPT-6 Luna: verificar el id exacto del modelo en OpenCode antes de su primer ticket.
+- GPT-6 Luna: `github-copilot/gpt-6-luna` en OpenCode (elegido por el usuario el 2026-12-06).
 
 ## 7. Comandos
 - `make install` · `make check` · `make smoke` (disponibles desde T0.1)
