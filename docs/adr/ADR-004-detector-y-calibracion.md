@@ -58,7 +58,7 @@ El baseline sin LLM mide la **detección** (campaña × semana analizada) y alim
 - **Isolation Forest:** menos explicable y con hiperparámetros propios.
 - **τ fijo de 3,0 sin calibrar:** menos defendible.
 
-## Resultado de la calibración (2026-12-06, pendiente del visto bueno del usuario)
+## Resultado de la calibración (2026-12-06, τ = 3,5 aprobado por el usuario)
 - Con la regla de §2 y la Enmienda 1, sale **τ = 3,5**. En calibración: precisión micro 1,00, recall 0,85, F1 medio por escenario 0,75 y 0 falsos positivos en sanos. Detalle en `eval/reports/DETECTION.md`.
 - Pipeline C en calibración, acierto de la causa principal: simple 0,63, confounded 0,88 y healthy 1,00.
 - **Limitación conocida:** `MAD_FLOOR = 5 %` enmascara caídas leves de CTR y de CVR. El recall es de 0,56 en `creative_fatigue` y de 0,29 en `cvr_drop`. `sc_005` queda marcado como `xfail` estricto en `tests/test_pipeline.py`. No se reajusta a mano para no sobreajustar la calibración.
