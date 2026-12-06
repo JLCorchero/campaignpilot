@@ -1,7 +1,9 @@
-"""Smoke de extremo a extremo: materializa los escenarios v0 y los carga en DuckDB."""
+"""Smoke de extremo a extremo: materializa los escenarios v0, los carga en DuckDB y ejecuta C."""
 
 from pathlib import Path
 
+from campaignpilot.detector import load_detector_config
+from campaignpilot.pipeline import run_pipeline
 from campaignpilot.scenarios import load_scenarios, materialize
 from campaignpilot.store import load_world
 
@@ -9,13 +11,21 @@ SCENARIOS = Path(__file__).resolve().parents[1] / "eval" / "scenarios" / "scenar
 
 
 def main() -> None:
-    """Materializa cada escenario, lo carga en DuckDB e imprime sus causas."""
+    """Por escenario, imprime la verdad y el diagnóstico del pipeline C."""
+    config = load_detector_config()
     for spec in load_scenarios(SCENARIOS):
         world, truth = materialize(spec)
-        load_world(world).close()
+        conn = load_world(world)
+        try:
+            diagnosis = run_pipeline(conn, config)
+        finally:
+            conn.close()
         causes = [cause.value for cause in truth.root_causes]
-        facts = len(truth.expected_facts)
-        print(f"{spec.scenario_id} {spec.stratum.value} {causes} hechos={facts}")
+        predicted = [cause.value for cause in diagnosis.root_causes]
+        print(
+            f"{spec.scenario_id} {spec.stratum.value} verdad={causes} "
+            f"C={predicted} estado={diagnosis.status.value} hechos={len(truth.expected_facts)}"
+        )
 
 
 if __name__ == "__main__":
