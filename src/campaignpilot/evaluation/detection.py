@@ -88,6 +88,20 @@ def healthy_fp_rate(spec_scores: list[DetectionScore]) -> float:
     return sum(score.fp for score in spec_scores) / len(spec_scores) if spec_scores else 0.0
 
 
+def evaluate_pipeline(
+    specs: list[ScenarioSpec], config: DetectorConfig
+) -> dict[str, dict[str, float]]:
+    """Stub rojo de métricas del pipeline C por estrato."""
+    return {
+        stratum.value: {
+            "primary_cause_accuracy": 0.0,
+            "cause_f1": 0.0,
+            "status_accuracy": 0.0,
+        }
+        for stratum in {spec.stratum for spec in specs}
+    }
+
+
 CalibrationEvaluator = Callable[
     [list[ScenarioSpec], DetectorConfig], tuple[DetectionScore, float, float]
 ]
