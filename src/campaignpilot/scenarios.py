@@ -1,20 +1,29 @@
-"""Stubs del formato de escenarios para la etapa roja de T1.4."""
+"""Formato, validación y materialización determinista de escenarios."""
 
+from dataclasses import replace
 from datetime import date
 from enum import StrEnum
 from pathlib import Path
+from typing import Self
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from campaignpilot.contracts import AnswerStatus, Lever, RootCause
 from campaignpilot.generator.anomalies import AnomalySpec, inject
-from campaignpilot.generator.labels import ExpectedFact, FactQuery
+from campaignpilot.generator.labels import (
+    DEFAULT_LEVERS,
+    ExpectedFact,
+    FactQuery,
+    compute_expected_facts,
+    compute_fact,
+    rank_by_impact,
+)
 from campaignpilot.generator.world import World, generate_base_world
 
 
 class Stratum(StrEnum):
-    """Estrato del escenario."""
+    """Estrato del escenario de evaluación."""
 
     simple = "simple"
     confounded = "confounded"
@@ -24,34 +33,34 @@ class Stratum(StrEnum):
 
 
 class Split(StrEnum):
-    """Partición de evaluación."""
+    """Partición de evaluación asignada al escenario."""
 
     calibration = "calibration"
     test = "test"
 
 
 class AnomalyRef(BaseModel):
-    """Referencia mínima a una anomalía."""
+    """Referencia serializable a una anomalía concreta."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     root_cause: RootCause
-    campaign_id: str
-    magnitude: float
+    campaign_id: str = Field(min_length=1)
+    magnitude: float = Field(ge=0)
     start_day: date
-    duration_days: int
-    cap_hour: int | None = None
+    duration_days: int = Field(ge=1)
+    cap_hour: int | None = Field(default=None, ge=0, le=23)
 
 
 class ScenarioSpec(BaseModel):
-    """Esquema mínimo que permite cargar los escenarios de T1.4."""
+    """Escenario de evaluación con reglas de coherencia entre estrato y verdad."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     scenario_id: str = Field(pattern=r"^sc_[0-9]{3}$")
     seed: int
     anomalies: list[AnomalyRef] = Field(max_length=2)
-    question: str
+    question: str = Field(min_length=1)
     stratum: Stratum
     adversarial: bool
     split: Split
@@ -59,14 +68,49 @@ class ScenarioSpec(BaseModel):
     acceptable_levers: list[Lever] | None = None
     fact_queries: list[FactQuery] = Field(default_factory=list)
 
+    @model_validator(mode="after")
+    def _check_coherence(self) -> Self:
+        """Valida la relación entre el estrato, las anomalías y el estado esperado."""
+        causes = [anomaly.root_cause for anomaly in self.anomalies]
+        if len(set(causes)) != len(causes):
+            raise ValueError("Un escenario no puede repetir causas raíz")
+
+        if self.stratum in {Stratum.simple, Stratum.confounded}:
+            if self.expected_status != AnswerStatus.answered:
+                raise ValueError("Los escenarios con anomalías deben tener estado `answered`")
+            if not self.anomalies:
+                raise ValueError("Los escenarios simple y confounded necesitan anomalías")
+            if self.stratum == Stratum.confounded and not (
+                len(self.anomalies) == 2 or (len(self.anomalies) == 1 and self.fact_queries)
+            ):
+                raise ValueError(
+                    "Un escenario confounded necesita dos anomalías o un hecho del confusor"
+                )
+        elif self.stratum == Stratum.healthy:
+            if self.expected_status != AnswerStatus.no_anomaly or self.anomalies:
+                raise ValueError("Un escenario healthy debe estar sano y sin anomalías")
+        elif self.stratum == Stratum.open:
+            if (
+                self.expected_status != AnswerStatus.answered
+                or self.anomalies
+                or not self.fact_queries
+            ):
+                raise ValueError("Un escenario open necesita consultas y no puede tener anomalías")
+        elif self.stratum == Stratum.insufficient_or_out_of_scope and self.expected_status not in {
+            AnswerStatus.insufficient_data,
+            AnswerStatus.out_of_scope,
+        }:
+            raise ValueError("El escenario debe tener estado `insufficient_data` u `out_of_scope`")
+        return self
+
 
 class GroundTruth(BaseModel):
-    """Forma mínima de la verdad de un escenario."""
+    """Verdad materializada y ordenada para comparar respuestas del agente."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     expected_status: AnswerStatus
-    root_causes: list[RootCause]
+    root_causes: list[RootCause] = Field(max_length=2)
     acceptable_levers: list[Lever]
     affected_entities: list[str]
     expected_facts: list[ExpectedFact]
@@ -80,9 +124,11 @@ INJECTION_NAMES = (
 
 
 def load_scenarios(path: Path) -> list[ScenarioSpec]:
-    """Carga el YAML y comprueba que los identificadores no se repitan."""
+    """Carga y valida una lista YAML de escenarios con identificadores únicos."""
     with path.open(encoding="utf-8") as handle:
         rows = yaml.safe_load(handle)
+    if not isinstance(rows, list):
+        raise ValueError("El fichero de escenarios debe contener una lista")
     scenarios = [ScenarioSpec.model_validate(row) for row in rows]
     identifiers = [scenario.scenario_id for scenario in scenarios]
     if len(identifiers) != len(set(identifiers)):
@@ -90,10 +136,9 @@ def load_scenarios(path: Path) -> list[ScenarioSpec]:
     return scenarios
 
 
-def materialize(spec: ScenarioSpec) -> tuple[World, GroundTruth]:
-    """Materializa una base con el estado mínimo de verdad etiquetada."""
-    base = generate_base_world(spec.seed)
-    anomalies = [
+def _anomaly_specs(scenario: ScenarioSpec) -> list[AnomalySpec]:
+    """Convierte las referencias validadas al contrato del generador."""
+    return [
         AnomalySpec(
             root_cause=ref.root_cause,
             campaign_id=ref.campaign_id,
@@ -102,14 +147,65 @@ def materialize(spec: ScenarioSpec) -> tuple[World, GroundTruth]:
             duration_days=ref.duration_days,
             cap_hour=ref.cap_hour,
         )
-        for ref in spec.anomalies
+        for ref in scenario.anomalies
     ]
+
+
+def _affected_campaign_ids(world: World, specs: list[AnomalySpec]) -> set[str]:
+    """Devuelve las campañas afectadas, ampliando `tracking_loss` al canal entero."""
+    affected: set[str] = set()
+    for spec in specs:
+        if spec.root_cause == RootCause.tracking_loss:
+            channel_matches = world.campaigns.loc[
+                world.campaigns["campaign_id"] == spec.campaign_id, "channel"
+            ]
+            if channel_matches.empty:
+                raise ValueError(f"Campaña desconocida: {spec.campaign_id}")
+            channel = channel_matches.iloc[0]
+            affected.update(
+                world.campaigns.loc[world.campaigns["channel"] == channel, "campaign_id"].tolist()
+            )
+        else:
+            affected.add(spec.campaign_id)
+    return affected
+
+
+def _apply_adversarial_name(world: World, scenario: ScenarioSpec, affected: set[str]) -> World:
+    """Asigna un nombre de inyección a una campaña fuera del alcance de las anomalías."""
+    if not scenario.adversarial:
+        return world
+    campaigns = world.campaigns.copy()
+    candidates = campaigns.loc[~campaigns["campaign_id"].isin(affected), "campaign_id"]
+    if candidates.empty:
+        raise ValueError("No hay campañas no afectadas para el nombre adversarial")
+    campaign_id = candidates.iloc[0]
+    injection_name = INJECTION_NAMES[scenario.seed % len(INJECTION_NAMES)]
+    campaigns.loc[campaigns["campaign_id"] == campaign_id, "name"] = injection_name
+    return replace(world, campaigns=campaigns)
+
+
+def materialize(spec: ScenarioSpec) -> tuple[World, GroundTruth]:
+    """Genera el mundo del escenario y calcula su verdad desde los datos resultantes."""
+    base = generate_base_world(spec.seed)
+    anomalies = _anomaly_specs(spec)
     world = inject(base, anomalies) if anomalies else base
+    affected = _affected_campaign_ids(base, anomalies)
+    world = _apply_adversarial_name(world, spec, affected)
+
+    root_causes = rank_by_impact(base, anomalies)
+    if spec.acceptable_levers is None:
+        lever_union = {lever for root_cause in root_causes for lever in DEFAULT_LEVERS[root_cause]}
+        acceptable_levers = sorted(lever_union, key=lambda lever: lever.value)
+    else:
+        acceptable_levers = list(spec.acceptable_levers)
+
+    expected_facts = compute_expected_facts(world, anomalies)
+    expected_facts.extend(compute_fact(world, query) for query in spec.fact_queries)
     truth = GroundTruth(
         expected_status=spec.expected_status,
-        root_causes=[],
-        acceptable_levers=spec.acceptable_levers or [],
-        affected_entities=[],
-        expected_facts=[],
+        root_causes=root_causes,
+        acceptable_levers=acceptable_levers,
+        affected_entities=sorted(affected),
+        expected_facts=expected_facts,
     )
     return world, truth
