@@ -1,12 +1,22 @@
-"""Stub mínimo del verificador para la Entrega 1 (T3.5)."""
+"""Verifica las referencias, cifras literales y acciones de una respuesta del agente."""
 
+import re
 from collections.abc import Mapping
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
+from campaignpilot.agent.catalog import parse_entity, parse_period
 from campaignpilot.agent.evidence import EvidenceLedger
-from campaignpilot.contracts import AgentAnswer, Lever, RootCause
+from campaignpilot.contracts import AgentAnswer, AnswerStatus, Channel, Evidence, Lever, RootCause
+
+_MARKER = re.compile(r"\{(ev_[0-9]+)\}")
+_DIGIT_TOKEN = re.compile(r"(?<!\w)(?=[\w|=.-]*\d)[\w]+(?:[|=.-][\w]+)*", re.UNICODE)
+_NUMBER_WORD = re.compile(
+    r"\b(?:cero|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|veinte|cien|mil|"
+    r"doble|triple|mitad)\b|\bpor\s+ciento\b",
+    re.IGNORECASE,
+)
 
 
 class VerificationErrorCode(StrEnum):
@@ -61,10 +71,210 @@ def verify(
     ledger: EvidenceLedger,
     campaign_channels: Mapping[str, str],
 ) -> VerificationReport:
-    """Stub: aceptación temporal para que la Entrega 1 compruebe el rechazo."""
-    return VerificationReport(ok=True, issues=[])
+    """Valida todas las afirmaciones y acciones sin interpretar la prosa libre."""
+    issues: list[VerificationIssue] = []
+    known_bases = {"all", *(channel.value for channel in Channel), *campaign_channels}
+    known_bases.update(parse_entity(evidence.entity).base for evidence in ledger.entries())
+    known_entities = set(known_bases)
+
+    def add_issue(
+        code: VerificationErrorCode,
+        detail_es: str,
+        *,
+        claim_index: int | None = None,
+        action_index: int | None = None,
+    ) -> None:
+        issues.append(
+            VerificationIssue(
+                code=code,
+                claim_index=claim_index,
+                action_index=action_index,
+                detail_es=detail_es,
+            )
+        )
+
+    for claim_index, claim in enumerate(answer.claims):
+        ref_ids: set[str] = set()
+        for ref in claim.refs:
+            ref_ids.add(ref.evidence_id)
+            try:
+                evidence = ledger.get(ref.evidence_id)
+            except KeyError:
+                add_issue(
+                    VerificationErrorCode.unknown_evidence,
+                    f"La evidencia {ref.evidence_id} no existe en el libro.",
+                    claim_index=claim_index,
+                )
+                continue
+            if ref.metric != evidence.metric:
+                add_issue(
+                    VerificationErrorCode.ref_mismatch_metric,
+                    f"La métrica de {ref.evidence_id} no coincide con el libro.",
+                    claim_index=claim_index,
+                )
+            if ref.entity != evidence.entity:
+                add_issue(
+                    VerificationErrorCode.ref_mismatch_entity,
+                    f"La entidad de {ref.evidence_id} no coincide con el libro.",
+                    claim_index=claim_index,
+                )
+            if ref.period != evidence.period:
+                add_issue(
+                    VerificationErrorCode.ref_mismatch_period,
+                    f"El periodo de {ref.evidence_id} no coincide con el libro.",
+                    claim_index=claim_index,
+                )
+
+        markers = _MARKER.findall(claim.text_template)
+        marker_ids = set(markers)
+        for evidence_id in sorted(marker_ids - ref_ids):
+            add_issue(
+                VerificationErrorCode.marker_without_ref,
+                f"El marcador {{{evidence_id}}} no tiene una referencia asociada.",
+                claim_index=claim_index,
+            )
+        for evidence_id in sorted(ref_ids - marker_ids):
+            add_issue(
+                VerificationErrorCode.ref_without_marker,
+                f"La referencia {evidence_id} no aparece como marcador en el texto.",
+                claim_index=claim_index,
+            )
+        if answer.status == AnswerStatus.answered and not claim.refs:
+            add_issue(
+                VerificationErrorCode.claim_without_refs,
+                "Un claim de una respuesta contestada necesita al menos una referencia.",
+                claim_index=claim_index,
+            )
+
+        text_without_markers = _MARKER.sub(" ", claim.text_template)
+        for match in _DIGIT_TOKEN.finditer(text_without_markers):
+            token = match.group()
+            if _is_known_entity_token(token, known_entities) or _is_period_token(token):
+                continue
+            add_issue(
+                VerificationErrorCode.literal_digit,
+                f"El texto contiene el token numérico no permitido «{token}».",
+                claim_index=claim_index,
+            )
+        if _NUMBER_WORD.search(claim.text_template):
+            add_issue(
+                VerificationErrorCode.number_word,
+                "El texto contiene un numeral escrito con letra no permitido.",
+                claim_index=claim_index,
+            )
+
+    for action_index, action in enumerate(answer.actions):
+        cited_evidence: list[Evidence] = []
+        for evidence_id in action.evidence_ids:
+            try:
+                cited_evidence.append(ledger.get(evidence_id))
+            except KeyError:
+                add_issue(
+                    VerificationErrorCode.action_unknown_evidence,
+                    f"La acción cita una evidencia inexistente: {evidence_id}.",
+                    action_index=action_index,
+                )
+
+        target = _flat_known_entity(action.target_entity, known_entities)
+        if not target:
+            add_issue(
+                VerificationErrorCode.action_unknown_entity,
+                f"La entidad de destino «{action.target_entity}» no es una entidad plana conocida.",
+                action_index=action_index,
+            )
+        elif cited_evidence and not _action_matches_evidence(
+            action.target_entity, cited_evidence, campaign_channels
+        ):
+            add_issue(
+                VerificationErrorCode.action_entity_mismatch,
+                "La entidad de destino no coincide con las evidencias citadas.",
+                action_index=action_index,
+            )
+
+        if not any(LEVER_TABLE[cause] for cause in answer.root_causes) or not any(
+            action.lever in LEVER_TABLE[cause] for cause in answer.root_causes
+        ):
+            add_issue(
+                VerificationErrorCode.lever_incoherent,
+                "La palanca no es coherente con ninguna causa raíz declarada.",
+                action_index=action_index,
+            )
+
+    return VerificationReport(ok=not issues, issues=issues)
 
 
 def prune_unverified(answer: AgentAnswer, report: VerificationReport) -> AgentAnswer:
-    """Stub: devuelve sin cambios la respuesta recibida."""
-    return answer
+    """Elimina unidades con incidencias y convierte una contestación vacía en abstención."""
+    invalid_claims = {issue.claim_index for issue in report.issues if issue.claim_index is not None}
+    invalid_actions = {
+        issue.action_index for issue in report.issues if issue.action_index is not None
+    }
+    claims = [claim for index, claim in enumerate(answer.claims) if index not in invalid_claims]
+    actions = [
+        action for index, action in enumerate(answer.actions) if index not in invalid_actions
+    ]
+
+    if answer.status == AnswerStatus.answered and not claims:
+        return AgentAnswer(
+            status=AnswerStatus.insufficient_data,
+            root_causes=[],
+            claims=[],
+            actions=[],
+        )
+    if answer.status != AnswerStatus.answered:
+        actions = []
+        return AgentAnswer(
+            status=answer.status,
+            root_causes=[],
+            claims=claims,
+            actions=actions,
+        )
+    return AgentAnswer(
+        status=answer.status,
+        root_causes=answer.root_causes,
+        claims=claims,
+        actions=actions,
+    )
+
+
+def _is_known_entity_token(token: str, known_entities: set[str]) -> bool:
+    """Acepta entidades canónicas cuyo identificador base sea conocido."""
+    try:
+        entity = parse_entity(token)
+    except ValueError:
+        return False
+    return entity.base in known_entities
+
+
+def _is_period_token(token: str) -> bool:
+    """Acepta solo etiquetas de periodo que valida el catálogo del agente."""
+    try:
+        parse_period(token)
+    except ValueError:
+        return False
+    return True
+
+
+def _flat_known_entity(entity: str, known_entities: set[str]) -> bool:
+    """Comprueba que una entidad de acción sea conocida y no contenga un corte."""
+    try:
+        parsed = parse_entity(entity)
+    except ValueError:
+        return False
+    return parsed.dim is None and parsed.base in known_entities
+
+
+def _action_matches_evidence(
+    target_entity: str,
+    cited_evidence: list[Evidence],
+    campaign_channels: Mapping[str, str],
+) -> bool:
+    """Comprueba coincidencia de entidad base o del canal de una campaña citada."""
+    target = parse_entity(target_entity).base
+    for evidence in cited_evidence:
+        evidence_base = parse_entity(evidence.entity).base
+        if target == evidence_base:
+            return True
+        if target == campaign_channels.get(evidence_base):
+            return True
+    return False
