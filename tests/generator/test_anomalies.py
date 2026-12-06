@@ -234,7 +234,9 @@ def test_budget_cap_signature(base_world):
         .groupby("date")["spend"]
         .sum()
     )
-    assert ((daily_spend - new_budget).abs() / new_budget <= 0.05).all()
+    # T1.5: el presupuesto es el máximo gasto diario previo al tope; ningún día lo supera.
+    assert (daily_spend <= new_budget + 1e-9).all()
+    assert np.isclose(daily_spend.max(), new_budget)
 
 
 def test_incompatible_channel_never_sampled(base_world):
