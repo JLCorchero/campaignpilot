@@ -155,14 +155,20 @@ def _chat(
     try:
         completion = provider.client.chat.completions.create(**kwargs)
         message = completion.choices[0].message
-        tool_calls = [
-            ToolCall(
-                id=call.id,
-                name=call.function.name,
-                arguments=json.loads(call.function.arguments),
+        tool_calls = []
+        for call in message.tool_calls or []:
+            raw_arguments = call.function.arguments
+            try:
+                arguments = json.loads(raw_arguments)
+            except (json.JSONDecodeError, TypeError):
+                arguments = {"__invalid_json__": str(raw_arguments)[:200]}
+            tool_calls.append(
+                ToolCall(
+                    id=call.id,
+                    name=call.function.name,
+                    arguments=arguments,
+                )
             )
-            for call in (message.tool_calls or [])
-        ]
         usage = completion.usage
         return ChatResponse(
             content=message.content,
