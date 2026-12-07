@@ -49,11 +49,10 @@ deploy/            Dockerfile para HF Spaces y configuración de Vercel
     - turno de herramientas con *tool calling* nativo, hasta `max_steps = 6`;
     - turno de síntesis con `response_format` json_schema `strict: true`, con el esquema de `AgentAnswer`;
     - verificación; 1 reintento con las incidencias explicadas; poda o abstención.
-  - **Adaptador de esquema por proveedor:** el esquema que se envía en modo `strict` se deriva de `AgentAnswer` **sin** las palabras clave no soportadas (`minLength`, `minItems`, `maxItems`, `pattern`), con todos los campos `required` y `additionalProperties: false`. La validación completa sigue en Pydantic. Si el JSON es inválido o Pydantic lo rechaza, cuenta como el único reintento (con el error explicado); si vuelve a fallar, `insufficient_data`.
+  - **Adaptador de esquema por proveedor:** el esquema que se envía en modo `strict` se deriva de `AgentAnswer` **sin** las palabras clave no soportadas (`minLength`, `minItems`, `maxItems`, `pattern`; `const` → `enum`; `$ref` resueltos *inline*; detalle en ADR-005 §2), con todos los campos `required` y `additionalProperties: false`. La validación completa sigue en Pydantic. Si el JSON es inválido o Pydantic lo rechaza, cuenta como el único reintento (con el error explicado); si vuelve a fallar, `insufficient_data`.
   - **Sin herramientas:**
     - si el modelo no llama a ninguna en el primer paso, se pasa directamente a la síntesis;
-    - una síntesis `answered` con el libro vacío no se reintenta: se degrada a `insufficient_data` (sin evidencias no hay nada que reintentar);
-    - `out_of_scope` e `insufficient_data` con el libro vacío son válidos.
+    - con el libro vacío solo `out_of_scope` e `insufficient_data` son válidos; `answered` o `no_anomaly` se degradan a `insufficient_data` sin reintento.
   - **Presupuestos:** `max_tokens` por llamada y 60 s por pregunta.
   - **Caché:** clave = sha256 del JSON canónico de (proveedor, modelo, mensajes, herramientas, esquema y parámetros).
   - ***Fallback* de la demo** y prohibición en el benchmark.
@@ -87,7 +86,7 @@ deploy/            Dockerfile para HF Spaces y configuración de Vercel
 
 ### T4.2: bucle del agente (Implementador B · Luna)
 **Interfaces:**
-- `AgentConfig` (max_steps, max_tokens, time_budget_s).
+- `AgentConfig` (max_steps = 6, max_tool_calls = 12, max_tokens = 4096, time_budget_s = 60).
 - `run_agent(question, conn, campaign_channels, provider, config) -> AgentRun(answer, rendered, ledger, trace, degraded_reason)`.
 
 **Criterios:**
@@ -121,7 +120,7 @@ deploy/            Dockerfile para HF Spaces y configuración de Vercel
 `make smoke` añade una ejecución de `run_agent` con `ScriptedProvider` sobre `sc_001` (sin red).
 
 ### T4.4: precálculo (Orquestador)
-`scripts/precompute.py` ejecuta el agente real (Groq) sobre `sc_001` a `sc_008` y guarda `eval/precomputed/*.json`. Lo ejecuta Opus con la clave del usuario (cuota gratuita) y revisa a mano las salidas antes del commit.
+`scripts/precompute.py` ejecuta el agente real (Groq) sobre `sc_001` a `sc_008` y guarda `eval/precomputed/*.json`. Lo ejecuta Opus con la clave del usuario (cuota gratuita) y revisa a mano las salidas antes del commit. Incluye 1 llamada de humo real a OpenRouter (`nemotron-3.5-super-vl:free`) con el esquema adaptado, para confirmar que acepta `strict` + `enum: [true]`; si no lo acepta, se consulta al usuario antes de desplegar.
 
 ### T4.5: UI mínima (Implementador B · Luna)
 - Vite + React + TS + Tailwind + shadcn/ui en `web/`.
