@@ -325,6 +325,35 @@ def test_provider_maps_tool_turn_messages_and_omits_response_format(provider_typ
     assert result.tool_calls == []
 
 
+def test_malformed_tool_arguments_are_returned_as_invalid_json_data():
+    """JSON malformado de una tool call vuelve al bucle truncado, no como ProviderError."""
+    raw_arguments = '{"entity":"cmp_06", "period":'
+    response = SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(
+                    content=None,
+                    tool_calls=[
+                        SimpleNamespace(
+                            id="call-invalid-json",
+                            function=SimpleNamespace(name="get_metrics", arguments=raw_arguments),
+                        )
+                    ],
+                )
+            )
+        ],
+        usage=SimpleNamespace(prompt_tokens=3, completion_tokens=1),
+    )
+    provider = GroqProvider(FakeClient(response=response), "modelo-test")
+    try:
+        result = provider.chat(make_request())
+    except ProviderError:
+        result = None
+
+    assert result is not None, "el JSON inválido debe volver como datos de error para el bucle"
+    assert result.tool_calls[0].arguments == {"__invalid_json__": raw_arguments[:200]}
+
+
 def test_benchmark_without_groq_key_has_no_provider_even_with_openrouter():
     """El benchmark nunca sustituye Groq por OpenRouter."""
     settings = Settings(openrouter_api_key=SecretStr("openrouter-falso"))
