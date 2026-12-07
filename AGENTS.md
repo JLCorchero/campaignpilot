@@ -72,12 +72,16 @@ Cada fase va en su propia rama (`fase-N-<tema>`) y se fusiona con `main` solo co
 
 ---
 
-## 5. Protocolo SDD + TDD (v2.2)
+## 5. Protocolo SDD + TDD (v2.3.1)
+
+> Core v2.3.1 de la plantilla de Obsidian (`Workflow/Workflow SDD + TDD multi-agente (plantilla).md`), con las reglas propias de este repo.
 
 ### Parámetros
 - **Esfuerzo:** todos los agentes en `medium`; `high` solo por orden explícita del usuario.
 - **Comando de tests:** `make check` (`ruff check` + `ruff format --check` + `pytest`). Desde la Fase 4 se amplía (o añade `make check-ui`) con `tsc --noEmit`, lint y tests de UI.
-- **Smoke real:** `make smoke`. Rápido y determinista; lo ejecuta el Orquestador y se amplía en cada fase.
+- **Smoke real:** `make smoke`. Rápido y determinista, sobre DuckDB en memoria (sin escribir en `data/`); lo ejecuta el Orquestador y se amplía en cada fase.
+- **Idioma:** español en docs, comentarios, commits e informes; inglés en identificadores (§4).
+- **Invariantes:** los de §2 (coste 0 €, bucle propio, ninguna cifra sin herramienta, evaluación determinista, salidas de herramientas como datos, stack, solo recomendación, datos sintéticos).
 - **Ejecución offline:** `make check` y `make smoke` corren **100 % offline**, sin red ni llamadas reales a proveedores LLM (solo fixtures o dobles deterministas).
 
 ### Rutas protegidas (solo el Orquestador y el usuario)
@@ -93,13 +97,13 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 ### Agentes
 | Rol | Modelo | Herramienta / lanzamiento | Responsabilidad |
 |---|---|---|---|
-| Orquestador | Claude Opus 5.5 (`claude-opus-5-5`, medium) | Claude Code | SPEC, criterios de aceptación, revisión de tests, enrutamiento, YAGNI, smoke, commits, merges y MEMORY.md |
+| Orquestador | Claude Opus 5.5 (`claude-opus-5-5`, medium) | Claude Code | SPEC, criterios de aceptación, revisión de tests, enrutamiento, YAGNI, smoke, commits, merges, MEMORY.md y notas de Obsidian |
 | Implementador A | Claude Haiku 5.5 (`claude-haiku-5-5`) | Subagente de Opus; worker de Orca (`--agent claude --model claude-haiku-5-5`) si la tarea es larga o visible | 1-3 ficheros de un módulo, lógica pura, fixtures, docs acotadas |
-| Implementador B | GPT-6 Luna | OpenCode, worker de Orca (`--agent opencode`) | Varios módulos, integraciones, esquemas complejos |
+| Implementador B | GPT-6 Luna | OpenCode, worker de Orca (`--agent opencode`) | Varios módulos, integraciones, esquemas complejos, contexto > 200 KB |
 | Documentador | GPT-6 Luna (o Haiku 5.5 si es corto) | Igual que el implementador | Docstrings y guías si cambia la API o el CLI; el README principal lo redacta Opus |
-| Auditor | Gemini 4 Neon (`gemini-4-neon-medium`; nunca high) | Worker de Orca: `orca agent launch --agent antigravity --model gemini-4-neon-medium --surface terminal --worktree path:/Users/wesk/CampaignPilot`; informe en `docs/phases/audits/` | Pre-revisión de planes y ADR, y auditoría de cierre de fase. Formato: veredicto (APROBADO / APROBADO CON CONDICIONES / BLOQUEADO), hallazgos P0/P1/P2 y 2-3 preguntas de desafío. Nunca un «todo bien» sin mejoras |
+| Auditor | Gemini 4 Neon (`gemini-4-neon-medium`; nunca high) | Worker de Orca: `orca agent launch --agent antigravity --model gemini-4-neon-medium --surface terminal --worktree path:/Users/wesk/CampaignPilot`; informe en `docs/phases/audits/` | Pre-revisión de planes y ADR, y auditoría de cierre de fase. Formato: veredicto (APROBADO / APROBADO CON CONDICIONES / BLOQUEADO), hallazgos `P0/P1/P2` × `aplicable-directo`/`escalar` y 2-3 preguntas de desafío. Nunca un «todo bien» sin mejoras |
 
-- Los workers no hacen commit ni merge y no tocan rutas protegidas. Informan con `worker_done` (incluida la salida de los tests) o con `ask`.
+- Los workers no hacen commit ni merge, no tocan rutas protegidas y no escriben fuera del repo. Informan con `worker_done` (incluida la salida de los tests) o con `ask`.
 - **Sin *scope creep*:** si un worker detecta un bug o deuda fuera de su ticket, no lo arregla de paso; lo reporta en `worker_done` para que el Orquestador decida.
 - **Prompts sin ambigüedad numérica:** las fórmulas y constantes del prompt de un worker van en notación de código, con punto decimal (`1.4826`, no «1,4826»). Así no se confunden con listas.
 - **Ciclo de vida de los workers:**
@@ -112,9 +116,13 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 
 ### Consulta obligatoria al usuario
 - Un cambio de spec no previsto.
-- Una decisión crítica o irreversible: seguridad, borrados, pagos, infraestructura o escritura fuera del repo.
+- Una decisión crítica o irreversible: seguridad, borrados, pagos, infraestructura o escritura fuera del repo (salvo las 2 notas del proyecto en Obsidian).
 - Una ambigüedad cuyas interpretaciones tengan distinto impacto.
 - Siempre: modelos, datasets, métricas, umbrales, coste recurrente y servicios de pago o cloud.
+
+### Carriles
+- **Completo** (flujo de abajo): cambio de SPEC o de contrato, fuentes o endpoints nuevos, rutas protegidas, ficheros críticos (`src/campaignpilot/llm/`, `src/campaignpilot/agent/loop.py`, `src/campaignpilot/agent/verifier.py`, `src/campaignpilot/config.py`, `deploy/`, `Makefile`: red, secretos, verificador y despliegue), o > 150 líneas de producción / > 2 ficheros de producción.
+- **Rápido** (mantenimiento, bugfix, pulido acotado; ≤ 150 líneas, ≤ 2 ficheros, sin contrato ni rutas protegidas): una sola entrega con test de regresión + arreglo. El Orquestador comprueba que el test falla sin el arreglo (`git stash push -- <ficheros_produccion>`), corre `make check` + `make smoke` + `git diff --stat` y hace un único commit `fix(...)` en rama corta; el merge sigue requiriendo visto bueno. **1 carril = 1 commit.** Sin plan ni pre-revisión; se incrementa el contador en `MEMORY.md` y, al llegar a 5 (o al abrir la siguiente fase completa), se lanza una auditoría por lotes.
 
 ### Flujo
 0. **Plan y ticket.**
@@ -122,6 +130,7 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
    - **0B. Inicio de ticket:** criterios numerados (`CA-1`, `CA-2`…), rutas permitidas y skills.
 1. **Rojo.** Tests (al menos 1 por criterio `CA-N`, con casos negativos y de borde) más stubs mínimos. Deben fallar por aserción, nunca por import, y se presentan como Entrega 1.
 2. **Revisión del Orquestador.** Rechaza tautologías, mocks que sustituyen la lógica y aserciones débiles. Además exige:
+   - **frontera negativa:** todo límite, tope o valor derivado lleva un caso negativo de frontera que caería si se quitara el límite o se escribiera el literal (se comprueba por mutación barata);
    - **bordes por rama de código:** cada denominador que pueda ser 0, cada campo validado (p. ej. `entity.base` y cada corte) y cada tipo de entrada tienen su caso, parametrizado; no se exige el producto cartesiano de dimensiones;
    - **fixtures con señal:** los datos de los casos positivos producen variación real (nada de métricas constantes que hacen pasar un stub).
 
@@ -137,13 +146,18 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
      - los scripts que reescriben configuración protegida se ejecutan primero sobre una copia;
      - el valor resultante se presenta al usuario antes del merge;
      - una limitación conocida del baseline se documenta en su ADR y se marca con `pytest.mark.xfail(strict=True)` en vez de reajustar umbrales a mano tras ver los resultados.
-   - **5B.** Neon audita (informe en `docs/phases/audits/`): verificación del TDD ticket a ticket y hallazgos por severidad × tipo, en máx. 2 rondas (ronda 2 = *Scope Lock*, solo verifica hallazgos de ronda 1). Los **P0 / TIPO 1** (corrección obligatoria) abren ticket de corrección en `0B`; los **TIPO 2** (mejoras diferibles) pasan a `5C`.
-   - **5C.** Filtro YAGNI (TIPO 2), docs y actualización de `MEMORY.md` (única fuente del estado vivo; `SPEC.md` solo si cambian contratos).
-   - **5D.** Merge a `main` / `push` con visto bueno del usuario y actualización del diario en Obsidian.
+   - **5B.** Neon audita (informe en `docs/phases/audits/`): verificación del TDD ticket a ticket y hallazgos `P0/P1/P2` × tipo: `aplicable-directo` (TIPO 1: corrección en código no protegido, nunca relaja tests) o `escalar` (TIPO 2: rutas protegidas, SPEC o mejoras opcionales). 1 ronda, o 2 si hubo `P0` (ronda 2 = *Scope Lock*: solo verifica hallazgos de la ronda 1, bugs o regresiones). Los **P0** y los **TIPO 1** abren ticket de corrección en `0B`; un `P0` que exija tocar rutas protegidas o SPEC se decide con el usuario; los **TIPO 2** restantes pasan a `5C`.
+   - **5C.** Filtro YAGNI (TIPO 2), docs y actualización y poda de `MEMORY.md` (única fuente del estado vivo: solo la foto actual y el contador de carriles rápidos; `SPEC.md` solo si cambian contratos).
+   - **5D.** Merge a `main` / `push` con visto bueno del usuario y actualización de las notas de Obsidian.
+
+### Documentación del proyecto en Obsidian (solo el Orquestador)
+Excepción autorizada de escritura fuera del repo (solo el Orquestador, nunca los workers, y **nunca** la plantilla maestra de `Workflow/` sin permiso del usuario):
+- `~/Documents/Obsidian/Diarios de Proyectos/CampaignPilot — Diario técnico.md` (sigue `Estructura Diarios.md`; se actualiza tras cada bloque).
+- `~/Documents/Obsidian/Stacks Proyectos/CampaignPilot — Stack y servicios.md` (sigue `Plantilla Stack y Servicios.md`; se actualiza al cerrar cada fase).
 
 ### Skills
 - Cada ticket nombra las skills que el worker lee antes de la Entrega 1 (`.agents/skills/<x>/SKILL.md`).
-- Una skill nunca justifica una dependencia nueva: las de producción requieren ADR; las de desarrollo/test, aprobación del usuario y registro en `MEMORY.md`.
+- `AGENTS.md` y `SPEC.md` prevalecen sobre la skill. Una skill nunca justifica una dependencia nueva: las de producción requieren ADR; las de desarrollo/test, aprobación del usuario y registro en `MEMORY.md`.
 - Se excluyen las skills que envían código o datos a servicios externos.
 - Las skills de diseño de UI se valorarán en las Fases 4 y 6.
 - **Skills instaladas y cuándo se cargan (obligatorio en el prompt de cada worker):**

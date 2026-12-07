@@ -10,9 +10,10 @@
 - **Plan:** `docs/superpowers/plans/2026-12-07-fase-4-agente-mvp.md`; ADR `docs/adr/ADR-005-bucle-proveedores-y-demo.md`.
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado), con `main` y `fase-4-agente-mvp` subidas (commits locales desde `ddda5bd` sin subir).
 - **Bloqueantes (P0):** ninguno.
+- **Carriles rápidos desde la última auditoría:** 0.
 - **Siguiente acción:** T4.3 (API) desde la Entrega 1: el ticket está en `.worker_reports/T4.3_prompt.md` (Haiku; se paró sin dejar ficheros). Luego smoke offline y T4.4 (precálculo con Groq real), que **necesita que el usuario cree `.env` con `GROQ_API_KEY`** (y `OPENROUTER_API_KEY` para el respaldo). En T4.4, comprobar si Groq acepta el último turno assistant/tool en la síntesis sin `tools` (riesgo anotado en `agent/loop.py`).
 
-> Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.2); aquí no se duplican.
+> Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.1); aquí no se duplican.
 
 ## 2. Invariantes activos
 - **Coste:** 0 € en el producto. La excepción de pago es solo para la evaluación y está pendiente de aprobar (modelo, estimación y tope; ADR-001).
