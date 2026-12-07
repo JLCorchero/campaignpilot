@@ -72,7 +72,7 @@ Cada fase va en su propia rama (`fase-N-<tema>`) y se fusiona con `main` solo co
 
 ---
 
-## 5. Protocolo SDD + TDD (v2.1)
+## 5. Protocolo SDD + TDD (v2.2)
 
 ### Parámetros
 - **Esfuerzo:** todos los agentes en `medium`; `high` solo por orden explícita del usuario.
@@ -97,7 +97,7 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 | Implementador A | Claude Haiku 5.5 (`claude-haiku-5-5`) | Subagente de Opus; worker de Orca (`--agent claude --model claude-haiku-5-5`) si la tarea es larga o visible | 1-3 ficheros de un módulo, lógica pura, fixtures, docs acotadas |
 | Implementador B | GPT-6 Luna | OpenCode, worker de Orca (`--agent opencode`) | Varios módulos, integraciones, esquemas complejos |
 | Documentador | GPT-6 Luna (o Haiku 5.5 si es corto) | Igual que el implementador | Docstrings y guías si cambia la API o el CLI; el README principal lo redacta Opus |
-| Auditor | Gemini 4 Neon (`gemini-4-neon-medium`; nunca high) | Antigravity CLI (`agy`), terminal interactiva fija o worker de Orca | Pre-revisión de planes y ADR, y auditoría de cierre de fase. Formato: veredicto (APROBADO / APROBADO CON CONDICIONES / BLOQUEADO), hallazgos P0/P1/P2 y 2-3 preguntas de desafío. Nunca un «todo bien» sin mejoras |
+| Auditor | Gemini 4 Neon (`gemini-4-neon-medium`; nunca high) | Worker de Orca: `orca agent launch --agent antigravity --model gemini-4-neon-medium --surface terminal --worktree path:/Users/wesk/CampaignPilot`; informe en `docs/phases/audits/` | Pre-revisión de planes y ADR, y auditoría de cierre de fase. Formato: veredicto (APROBADO / APROBADO CON CONDICIONES / BLOQUEADO), hallazgos P0/P1/P2 y 2-3 preguntas de desafío. Nunca un «todo bien» sin mejoras |
 
 - Los workers no hacen commit ni merge y no tocan rutas protegidas. Informan con `worker_done` (incluida la salida de los tests) o con `ask`.
 - **Sin *scope creep*:** si un worker detecta un bug o deuda fuera de su ticket, no lo arregla de paso; lo reporta en `worker_done` para que el Orquestador decida.
@@ -105,6 +105,7 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 - **Ciclo de vida de los workers:**
   - el informe va a `.worker_reports/T<N>_<etapa>.md`;
   - el Orquestador cierra el terminal del worker de Orca en cuanto entrega o tras 2 minutos sin actividad.
+- **Lint antes de todo commit:** ningún commit sin `ruff check` y `ruff format --check` en verde, también los `test(T<N>)` en rojo. Salvo esos, todo commit (incluidos `chore` y `docs` con código) pasa `make check` completo.
 - **Commits por ruta explícita:** el Orquestador hace `git add <rutas del ticket>`. Nunca usa `git commit -a` ni `git add .` mientras haya trabajo sin commitear de otro worker.
 - No se envían mensajes adicionales a un worker ocupado.
 - **Cortafuegos:** tras 2 rondas fallidas se cambia de A a B (o al revés) y se trocea la tarea. Si vuelve a fallar, se consulta al usuario.
@@ -120,11 +121,18 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
    - **0A. Plan de fase (1 vez/fase):** el Orquestador redacta plan/ADR → pre-revisión de Neon en `docs/phases/audits/` (máx. 2 rondas) → aprobación del usuario.
    - **0B. Inicio de ticket:** criterios numerados (`CA-1`, `CA-2`…), rutas permitidas y skills.
 1. **Rojo.** Tests (al menos 1 por criterio `CA-N`, con casos negativos y de borde) más stubs mínimos. Deben fallar por aserción, nunca por import, y se presentan como Entrega 1.
-2. **Revisión del Orquestador.** Rechaza tautologías, mocks que sustituyen la lógica y aserciones débiles. Si los aprueba, commit `test(T<N>): tests en rojo (Entrega 1)`.
+2. **Revisión del Orquestador.** Rechaza tautologías, mocks que sustituyen la lógica y aserciones débiles. Además exige:
+   - **bordes por rama de código:** cada denominador que pueda ser 0, cada campo validado (p. ej. `entity.base` y cada corte) y cada tipo de entrada tienen su caso, parametrizado; no se exige el producto cartesiano de dimensiones;
+   - **fixtures con señal:** los datos de los casos positivos producen variación real (nada de métricas constantes que hacen pasar un stub).
+
+   Si los aprueba, commit `test(T<N>): tests en rojo (Entrega 1)`.
 3. **Verde (y refactor).** Implementación mínima. Si un test se cae por una regla de la spec (no por la implementación), el worker para y hace un `ask`; el Orquestador decide si cambia la spec (con el usuario) o el test. Se permite refactorizar en verde sin alterar contratos ni tests; cambiar un test exige un `ask`. Los cambios que solo son de formato del linter se declaran.
 4. **Salida.** `make check` en verde, `make smoke` y un `git diff --stat` sin rutas protegidas no autorizadas. Luego commit `feat(T<N>): …`. *(En tickets sin código —docs, YAML o config— se valida el resultado directamente, sin paso Rojo artificial.)*
 5. **Cierre de fase.**
-   - **5A.** Se redacta el entregable `docs/phases/FASE_N_ENTREGABLE.md`.
+   - **5A.** Se redacta el entregable `docs/phases/FASE_N_ENTREGABLE.md`. Antes de llamar al Auditor:
+     - un test de contrato compara cada lista pública de `SPEC.md` (herramientas, métricas, códigos de error…) con su registro en el código; lo escribe el ticket que cierra ese contrato;
+     - `make check && make smoke` en verde **después** del último commit;
+     - `MEMORY.md` apunta a la fase siguiente correcta.
    - **Umbrales y calibración:**
      - los scripts que reescriben configuración protegida se ejecutan primero sobre una copia;
      - el valor resultante se presenta al usuario antes del merge;
