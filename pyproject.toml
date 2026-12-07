@@ -6,7 +6,6 @@ requires-python = ">=3.12"
 dependencies = [
     "duckdb>=1.1",
     "fastapi>=0.165.2",
-    "google-genai>=3.7.0",
     "numpy>=2.0",
     "openai>=3.65.0",
     "pandas>=2.2",
@@ -42,6 +41,3 @@ select = ["E", "F", "I", "B", "UP", "N", "SIM", "RUF"]
 testpaths = ["tests"]
 addopts = "-q --strict-markers"
 
-[tool.uv]
-# cryptography >= 49 no publica wheels para macOS x86_64 (equipo de desarrollo); llega vía google-auth.
-constraint-dependencies = ["cryptography<49"]

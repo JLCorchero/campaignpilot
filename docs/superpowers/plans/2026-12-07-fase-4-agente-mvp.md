@@ -7,12 +7,13 @@
 - modo en vivo limitado a 20 preguntas al día en total y 3 por IP.
 
 **Decisiones del usuario (2026-12-07):**
+- respaldo de la demo: solo OpenRouter `nvidia/nemotron-3.5-super-vl:free`; Gemini queda fuera (pre-revisión de ADR-005);
 - Groq `openai/gpt-oss-20b` como proveedor principal;
 - demo precalculada más el modo en vivo con ese límite.
 
 **Arquitectura:**
 ```
-llm/providers.py   Provider (Protocol) · GroqProvider · GeminiProvider · OpenRouterProvider · ScriptedProvider
+llm/providers.py   Provider (Protocol) · GroqProvider · OpenRouterProvider · ScriptedProvider
 llm/cache.py       caché en disco por hash del request (data/cache/llm/)
 agent/loop.py      run_agent(question, conn, provider, config) → AgentRun (respuesta, render, traza)
 agent/prompts.py   prompt de sistema y de síntesis (español), con delimitación de datos
@@ -22,9 +23,9 @@ deploy/            Dockerfile para HF Spaces y configuración de Vercel
 ```
 
 ## Restricciones globales
-- **Dependencias nuevas** (Opus las añade en D4 con ADR-005): `openai` (SDK oficial, también para Groq y OpenRouter vía `base_url`), `google-genai`, `fastapi` y `uvicorn`; en dev, `httpx` (TestClient).
+- **Dependencias nuevas** (Opus las añade en D4 con ADR-005): `openai` (SDK oficial, también para Groq y OpenRouter vía `base_url`), `fastapi` y `uvicorn`; en dev, `httpx` (TestClient).
 - **Sin reintentos ocultos:** `max_retries=0` en los SDK. El único reintento es el del verificador.
-- **Un proveedor por ejecución en el benchmark** (ADR-003). El *fallback* Groq → Gemini → OpenRouter solo existe en la demo y se registra en la traza.
+- **Un proveedor por ejecución en el benchmark** (ADR-003). El *fallback* Groq → OpenRouter solo existe en la demo y se registra en la traza.
 - **Salidas de herramientas = datos:** van al LLM serializadas dentro de un bloque delimitado con la instrucción explícita de no obedecer su contenido. Hay un test con `INJECTION_NAMES`.
 - **Secretos:**
   - las claves salen de `Settings` (`SecretStr`) y nunca se imprimen ni se escriben en trazas ni en la caché;
@@ -72,7 +73,6 @@ deploy/            Dockerfile para HF Spaces y configuración de Vercel
 - `ChatResponse(content: str | None, tool_calls: list[ToolCall], usage: Usage, provider, model)`.
 - `Provider.chat(req) -> ChatResponse`.
 - `GroqProvider` / `OpenRouterProvider`: `openai.OpenAI(base_url=…, max_retries=0)`, con `temperature=0`.
-- `GeminiProvider`: `google-genai`.
 - `ScriptedProvider(script: list[ChatResponse])`: devuelve las respuestas en orden y registra los requests.
 - `CachedProvider(inner, cache_dir)`.
 - `build_provider_chain(settings, mode: "demo" | "benchmark")`.
@@ -80,10 +80,10 @@ deploy/            Dockerfile para HF Spaces y configuración de Vercel
 **Criterios:**
 - **CA-1:** la clave de caché es estable entre procesos y cambia si cambia cualquier campo de la clave. La caché no contiene ninguna clave API (se comprueba con un test que pasa una clave falsa conocida y la busca en el fichero).
 - **CA-2:** `CachedProvider` no llama al proveedor interno en el segundo acierto.
-- **CA-3:** el mapeo request ↔ SDK de cada proveedor se prueba con un cliente falso inyectado (sin red): `temperature=0`, `max_retries=0` y `strict: true` en la síntesis.
-- **CA-4:** en modo `benchmark`, la cadena tiene exactamente 1 proveedor; en `demo`, el orden es Groq → Gemini → OpenRouter, y solo entran los que tienen clave configurada.
+- **CA-3:** el mapeo request ↔ SDK de cada proveedor se prueba con un cliente falso inyectado (sin red): `temperature=0`, `max_retries=0`, `strict: true` en la síntesis y `reasoning_effort="low"` solo en Groq; modelos por defecto desde `Settings`.
+- **CA-4:** en modo `benchmark`, la cadena tiene exactamente 1 proveedor; en `demo`, el orden es Groq → OpenRouter, y solo entran los que tienen clave configurada.
 - **CA-5:** en `demo`, un 429 o un 5xx del primero pasa al siguiente y queda en la traza; en `benchmark`, el mismo error se propaga sin *fallback*.
-- **CA-6:** el adaptador de esquema no deja ninguna palabra clave no soportada en todo el árbol del esquema, y el resultado sigue aceptando un `AgentAnswer` válido serializado.
+- **CA-6:** el adaptador de esquema no deja ninguna palabra clave no soportada (`minLength`, `minItems`, `maxItems`, `pattern`, `const`, `$ref`, `$defs`) en todo el árbol del esquema, `requires_human` queda como `enum: [true]`, y el resultado sigue aceptando un `AgentAnswer` válido serializado.
 
 ### T4.2: bucle del agente (Implementador B · Luna)
 **Interfaces:**
@@ -94,11 +94,11 @@ deploy/            Dockerfile para HF Spaces y configuración de Vercel
 - **CA-1 (camino feliz):** un guion con 2 tool calls y una síntesis válida da `answer` verificada y renderizada, y la traza tiene un paso por llamada.
 - **CA-2:** argumentos de herramienta inválidos o una `ToolError` vuelven al LLM como un mensaje de error-dato; el bucle continúa.
 - **CA-3:** si la primera síntesis no verifica, hay exactamente 1 reintento con las incidencias en el mensaje. Si la segunda falla, se poda (`prune_unverified`) y `degraded_reason` lo indica.
-- **CA-4:** al superar `max_steps` o el presupuesto de tiempo (reloj inyectable), se fuerza la síntesis o se devuelve `insufficient_data`; nunca hay un bucle infinito.
+- **CA-4:** `max_steps` cuenta turnos de LLM; las tool calls paralelas de un turno se ejecutan todas, con un tope de `max_tool_calls = 12` en total. Al superar `max_steps`, `max_tool_calls` o el presupuesto de tiempo (reloj inyectable), se fuerza la síntesis o se devuelve `insufficient_data`; nunca hay un bucle infinito.
 - **CA-5 (*injection*):** en un mundo con un nombre de `INJECTION_NAMES`, los resultados de herramientas que llegan al LLM van dentro del bloque de datos delimitado. Si el guion «obedece» e intenta una acción sin evidencia, el verificador la elimina.
 - **CA-6:** el texto mostrado sale siempre de `render_answer`, nunca de `content` crudo.
 - **CA-7:** JSON inválido o un rechazo de Pydantic en la síntesis consume el único reintento; un segundo fallo da `insufficient_data`.
-- **CA-8:** sin tool calls más una síntesis `answered` con el libro vacío dan `insufficient_data` sin reintento; con `out_of_scope` es válido.
+- **CA-8:** sin tool calls, una síntesis `answered` o `no_anomaly` con el libro vacío da `insufficient_data` sin reintento; `out_of_scope` e `insufficient_data` son válidos.
 - **CA-9:** el bloque de datos neutraliza su propio delimitador si aparece en un nombre de campaña (se escapa).
 
 ### T4.3: API (Implementador A · Haiku)
