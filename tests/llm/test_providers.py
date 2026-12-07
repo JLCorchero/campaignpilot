@@ -1,0 +1,355 @@
+"""Pruebas de adaptadores, composición y errores de proveedores (T4.1)."""
+
+import json
+from types import SimpleNamespace
+
+import pytest
+from pydantic import SecretStr
+
+from campaignpilot.config import Settings
+from campaignpilot.llm.providers import (
+    ChatMessage,
+    ChatRequest,
+    ChatResponse,
+    FallbackProvider,
+    GroqProvider,
+    OpenRouterProvider,
+    ProviderError,
+    ToolCall,
+    ToolSchema,
+    Usage,
+    build_provider_chain,
+    is_retryable,
+    make_groq,
+    make_openrouter,
+)
+
+
+class FakeSDKError(Exception):
+    """Excepción con forma mínima de un error del SDK."""
+
+    def __init__(self, message, status_code=None):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class FakeCompletions:
+    """Captura argumentos de create y devuelve una respuesta tipo SDK."""
+
+    def __init__(self, response=None, error=None):
+        self.response = response or SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content=None,
+                        tool_calls=[
+                            SimpleNamespace(
+                                id="call-1",
+                                function=SimpleNamespace(
+                                    name="read_metric", arguments='{"metric":"cpa"}'
+                                ),
+                            )
+                        ],
+                    )
+                )
+            ],
+            usage=SimpleNamespace(prompt_tokens=13, completion_tokens=5),
+        )
+        self.error = error
+        self.kwargs = None
+
+    def create(self, **kwargs):
+        self.kwargs = kwargs
+        if self.error is not None:
+            raise self.error
+        return self.response
+
+
+class FakeClient:
+    """Cliente compatible con el punto de entrada usado por los adaptadores."""
+
+    def __init__(self, response=None, error=None):
+        self.completions = FakeCompletions(response=response, error=error)
+        self.chat = SimpleNamespace(completions=self.completions)
+
+
+_BASE_URLS = {
+    "groq": "https://api.groq.com/openai/v1",
+    "openrouter": "https://openrouter.ai/api/v1",
+}
+
+
+def make_request(*, tools=None, response_schema=None):
+    return ChatRequest(
+        messages=[ChatMessage(role="user", content="Analiza el CPA")],
+        tools=tools,
+        response_schema=response_schema,
+        max_tokens=321,
+    )
+
+
+@pytest.mark.parametrize(
+    ("provider_type", "name", "reasoning_expected"),
+    [
+        (GroqProvider, "groq", True),
+        (OpenRouterProvider, "openrouter", False),
+    ],
+)
+def test_provider_maps_tools_schema_usage_and_tool_calls(provider_type, name, reasoning_expected):
+    """La solicitud y respuesta se traducen sin perder argumentos ni uso."""
+    client = FakeClient()
+    provider = provider_type(client, "modelo-test")
+    req = make_request(
+        tools=[
+            ToolSchema(name="read_metric", description="Lee métrica", parameters={"type": "object"})
+        ],
+        response_schema={"type": "object", "properties": {"ok": {"type": "boolean"}}},
+    )
+
+    result = provider.chat(req)
+    sent = client.completions.kwargs
+
+    assert sent is not None
+    assert sent["model"] == "modelo-test"
+    assert sent["messages"][0]["role"] == "user"
+    assert sent["messages"][0]["content"] == "Analiza el CPA"
+    assert sent["temperature"] == 0
+    assert sent["max_tokens"] == 321
+    assert sent["tools"][0]["function"]["name"] == "read_metric"
+    assert sent["response_format"]["json_schema"]["strict"] is True
+    assert (sent.get("reasoning_effort") == "low") is reasoning_expected
+    assert result.provider == name
+    assert result.tool_calls[0].arguments == {"metric": "cpa"}
+    assert result.usage == Usage(tokens_in=13, tokens_out=5)
+
+
+@pytest.mark.parametrize(
+    ("factory", "key_name", "model_name", "default_model"),
+    [
+        (make_groq, "groq_api_key", "groq_model", "openai/gpt-oss-20b"),
+        (
+            make_openrouter,
+            "openrouter_api_key",
+            "openrouter_model",
+            "nvidia/nemotron-3.5-super-vl:free",
+        ),
+    ],
+)
+def test_factories_disable_retries_and_use_settings_defaults(
+    monkeypatch, factory, key_name, model_name, default_model
+):
+    """Las fábricas crean clientes sin reintentos y respetan modelos de Settings."""
+    captured = []
+
+    class FakeOpenAI:
+        def __init__(self, **kwargs):
+            captured.append(kwargs)
+
+    monkeypatch.setattr("campaignpilot.llm.providers.OpenAI", FakeOpenAI)
+    key = "sk-falso-factory"
+    settings = Settings(**{key_name: SecretStr(key)})
+
+    provider = factory(settings)
+
+    assert provider is not None
+    assert provider.model == default_model
+    assert captured[0]["api_key"] == key
+    assert captured[0]["max_retries"] == 0
+    assert captured[0]["base_url"] == _BASE_URLS[provider.name]
+
+    custom = "modelo-configurado"
+    provider = factory(settings.model_copy(update={model_name: custom}))
+    assert provider.model == custom
+
+
+@pytest.mark.parametrize("mode", ["demo", "benchmark"])
+def test_no_provider_without_configured_key(mode):
+    """Ningún proveedor se incorpora sin su clave, en ambos modos."""
+    chain = build_provider_chain(Settings(), mode, clients={})
+    assert chain.chain == []
+
+
+def test_benchmark_uses_only_groq_and_demo_orders_available_providers():
+    """Benchmark fija Groq; demo conserva orden Groq y luego OpenRouter."""
+    groq = object()
+    openrouter = object()
+    settings = Settings(
+        groq_api_key=SecretStr("groq-falso"),
+        openrouter_api_key=SecretStr("openrouter-falso"),
+    )
+
+    demo = build_provider_chain(settings, "demo", clients={"groq": groq, "openrouter": openrouter})
+    benchmark = build_provider_chain(
+        settings, "benchmark", clients={"groq": groq, "openrouter": openrouter}
+    )
+
+    assert [provider.name for provider in demo.chain] == ["groq", "openrouter"]
+    assert [provider.name for provider in benchmark.chain] == ["groq"]
+
+
+@pytest.mark.parametrize("status", [429, 500, 503])
+def test_retryable_demo_error_falls_through_and_is_traced(status):
+    """Los errores de cuota y servidor pasan al respaldo con traza saneada."""
+    trace = []
+
+    class FailingProvider:
+        name = "groq"
+        model = "m1"
+
+        def chat(self, req):
+            raise ProviderError("groq", "RateLimitError", status)
+
+    response = ChatResponse(content="respuesta", provider="openrouter", model="m2")
+
+    class WorkingProvider:
+        name = "openrouter"
+        model = "m2"
+
+        def chat(self, req):
+            return response
+
+    chain = FallbackProvider([FailingProvider(), WorkingProvider()], trace)
+
+    result = chain.chat(make_request())
+
+    assert result == response
+    assert trace == [{"provider": "groq", "error_type": "RateLimitError", "http_status": status}]
+
+
+def test_non_retryable_demo_error_does_not_fall_through():
+    """Un error 400 se propaga y no se consulta el respaldo."""
+    second_calls = []
+
+    class FailingProvider:
+        name = "groq"
+        model = "m1"
+
+        def chat(self, req):
+            raise ProviderError("groq", "BadRequestError", 400)
+
+    class WorkingProvider:
+        name = "openrouter"
+        model = "m2"
+
+        def chat(self, req):
+            second_calls.append(req)
+            return ChatResponse(content="no debe usarse", provider=self.name, model=self.model)
+
+    chain = FallbackProvider([FailingProvider(), WorkingProvider()], [])
+    with pytest.raises(ProviderError) as error:
+        chain.chat(make_request())
+
+    assert error.value.http_status == 400
+    assert second_calls == []
+
+
+@pytest.mark.parametrize("status", [429, 500])
+def test_benchmark_error_is_not_retried(status):
+    """En benchmark el error del proveedor único se propaga sin fallback."""
+    calls = []
+
+    class FailingProvider:
+        name = "groq"
+        model = "m1"
+
+        def chat(self, req):
+            calls.append(req)
+            raise ProviderError("groq", "ServerError", status)
+
+    provider = FailingProvider()
+    chain = FallbackProvider([provider], [])
+    with pytest.raises(ProviderError) as error:
+        chain.chat(make_request())
+
+    assert error.value.http_status == status
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"), [(429, True), (500, True), (599, True), (400, False), (None, False)]
+)
+def test_retryability_is_exactly_rate_limit_or_server_error(status, expected):
+    """La política incluye 429 y 5xx, pero no otros estados ni ausencia de código."""
+    error = ProviderError("groq", "SDKError", status)
+    assert is_retryable(error) is expected
+
+
+def test_sdk_error_does_not_leak_raw_secret_message():
+    """El adaptador no expone el texto original de una excepción del SDK."""
+    secret = "sk-secreto"
+    provider = GroqProvider(FakeClient(error=FakeSDKError(f"falló {secret}", 429)), "m")
+
+    with pytest.raises(ProviderError) as error:
+        provider.chat(make_request())
+
+    assert secret not in str(error.value)
+    assert error.value.error_type == "FakeSDKError"
+    assert error.value.http_status == 429
+
+
+@pytest.mark.parametrize("provider_type", [GroqProvider, OpenRouterProvider])
+def test_provider_maps_tool_turn_messages_and_omits_response_format(provider_type):
+    """Los turnos assistant/tool viajan en formato OpenAI y sin esquema no hay response_format."""
+    text_response = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content="hecho", tool_calls=None))],
+        usage=SimpleNamespace(prompt_tokens=3, completion_tokens=2),
+    )
+    client = FakeClient(response=text_response)
+    req = ChatRequest(
+        messages=[
+            ChatMessage(role="system", content="Eres un analista"),
+            ChatMessage(role="user", content="¿CPA?"),
+            ChatMessage(
+                role="assistant",
+                tool_calls=[ToolCall(id="c1", name="read_metric", arguments={"metric": "cpa"})],
+            ),
+            ChatMessage(role="tool", content='{"value": 1}', tool_call_id="c1"),
+        ],
+        max_tokens=50,
+    )
+
+    result = provider_type(client, "m").chat(req)
+    sent = client.completions.kwargs
+
+    assert "response_format" not in sent
+    assert "tools" not in sent or not sent["tools"]
+    assistant = sent["messages"][2]
+    assert assistant["role"] == "assistant"
+    call = assistant["tool_calls"][0]
+    assert call["id"] == "c1"
+    assert call["type"] == "function"
+    assert call["function"]["name"] == "read_metric"
+    assert json.loads(call["function"]["arguments"]) == {"metric": "cpa"}
+    assert sent["messages"][3] == {"role": "tool", "content": '{"value": 1}', "tool_call_id": "c1"}
+    assert result.content == "hecho"
+    assert result.tool_calls == []
+
+
+def test_benchmark_without_groq_key_has_no_provider_even_with_openrouter():
+    """El benchmark nunca sustituye Groq por OpenRouter."""
+    settings = Settings(openrouter_api_key=SecretStr("openrouter-falso"))
+    chain = build_provider_chain(settings, "benchmark", clients={"openrouter": object()})
+    assert chain.chain == []
+
+
+def test_demo_raises_last_error_when_every_provider_fails():
+    """Si todos fallan con errores reintentables, se propaga el último y la traza tiene ambos."""
+    trace = []
+
+    def failing(name, status):
+        class _P:
+            model = "m"
+
+            def chat(self, req):
+                raise ProviderError(name, "ServerError", status)
+
+        p = _P()
+        p.name = name
+        return p
+
+    chain = FallbackProvider([failing("groq", 429), failing("openrouter", 503)], trace)
+    with pytest.raises(ProviderError) as error:
+        chain.chat(make_request())
+
+    assert error.value.provider == "openrouter"
+    assert [t["provider"] for t in trace] == ["groq", "openrouter"]
