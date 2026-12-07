@@ -154,6 +154,7 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 Excepción autorizada de escritura fuera del repo (solo el Orquestador, nunca los workers, y **nunca** la plantilla maestra de `Workflow/` sin permiso del usuario):
 - `~/Documents/Obsidian/Diarios de Proyectos/CampaignPilot — Diario técnico.md` (sigue `Estructura Diarios.md`; se actualiza tras cada bloque).
 - `~/Documents/Obsidian/Stacks Proyectos/CampaignPilot — Stack y servicios.md` (sigue `Plantilla Stack y Servicios.md`; se actualiza al cerrar cada fase).
+- **Solo lectura antes de proponer pagos o infraestructura:** `~/Documents/Obsidian/Stacks Proyectos/Pagos infraestructuras.md` (se priorizan las suscripciones `Activas` compartibles a coste marginal 0 €; solo se actualiza cuando el usuario confirme un alta, cambio o baja).
 
 ### Skills
 - Cada ticket nombra las skills que el worker lee antes de la Entrega 1 (`.agents/skills/<x>/SKILL.md`).
