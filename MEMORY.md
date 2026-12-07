@@ -27,6 +27,11 @@
 - Excepción de coste solo para evaluar.
 - Horizonte de 6 semanas, con el MVP desplegado en la semana 3.
 - UI y despliegue como en FinRAG, más posibles skills de diseño.
+- **Presupuesto (2026-12-07):** la Fase 4 sigue a 0 €. Si en T4.4 OpenRouter `:free` falla o es inestable, se activa la bolsa prepago de OpenRouter cambiando solo el id del modelo. En la Fase 5, ~10-15 € puntuales con un ADR-006 que actualiza ADR-001, aprobado antes del primer gasto:
+  - 3 perfiles, cada uno en su propia ejecución y sin fallback: barato de pago (p. ej. Haiku 5.5, workspace propio con tope duro) con el set completo; Groq `gpt-oss-20b` con el set completo; *frontier* en ~30 escenarios de `test` estratificados y pre-registrados;
+  - tabla A/B/C sobre el `test` completo para los 2 modelos completos; frontera de Pareto de los 3 solo sobre el subconjunto común de ~30;
+  - modelos, precios del día, reglas «iguala o supera» y tope, con el usuario.
+  - Infraestructura: HF Spaces 0 € en la Fase 4; Fly.io o un subdominio compartido se valoran en la Fase 6.
 
 ## 4. Fases
 | Fase | Estado |

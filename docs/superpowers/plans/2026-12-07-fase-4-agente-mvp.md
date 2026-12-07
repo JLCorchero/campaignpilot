@@ -120,7 +120,7 @@ deploy/            Dockerfile para HF Spaces y configuración de Vercel
 `make smoke` añade una ejecución de `run_agent` con `ScriptedProvider` sobre `sc_001` (sin red).
 
 ### T4.4: precálculo (Orquestador)
-`scripts/precompute.py` ejecuta el agente real (Groq) sobre `sc_001` a `sc_008` y guarda `eval/precomputed/*.json`. Lo ejecuta Opus con la clave del usuario (cuota gratuita) y revisa a mano las salidas antes del commit. Incluye 1 llamada de humo real a OpenRouter (`nemotron-3.5-super-vl:free`) con el esquema adaptado, para confirmar que acepta `strict` + `enum: [true]`; si no lo acepta, se consulta al usuario antes de desplegar.
+`scripts/precompute.py` ejecuta el agente real (Groq) sobre `sc_001` a `sc_008` y guarda `eval/precomputed/*.json`. Lo ejecuta Opus con la clave del usuario (cuota gratuita) y revisa a mano las salidas antes del commit. Incluye 1 llamada de humo real a OpenRouter (`nemotron-3.5-super-vl:free`) con el esquema adaptado, para confirmar que acepta `strict` + `enum: [true]`; si no lo acepta, se activa la bolsa prepago de OpenRouter cambiando solo el id del modelo (acuerdo de presupuesto del 2026-12-07). Añade `make canary` (manual, fuera de `make check` y `make smoke`): el mismo script con caché sobre 8-10 escenarios representativos, adversariales y `out_of_scope` incluidos; a 0 € con Groq.
 
 ### T4.5: UI mínima (Implementador B · Luna)
 - Vite + React + TS + Tailwind + shadcn/ui en `web/`.
