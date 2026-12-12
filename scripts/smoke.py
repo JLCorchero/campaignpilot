@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from campaignpilot.agent.evidence import EvidenceLedger
+from campaignpilot.agent.loop import run_agent
 from campaignpilot.agent.render import render_answer
 from campaignpilot.agent.tools import (
     ComparePeriodsArgs,
@@ -21,6 +22,7 @@ from campaignpilot.contracts import (
     RootCause,
 )
 from campaignpilot.detector import load_detector_config
+from campaignpilot.llm.providers import ChatResponse, ScriptedProvider, ToolCall
 from campaignpilot.pipeline import run_pipeline
 from campaignpilot.scenarios import load_scenarios, materialize
 from campaignpilot.store import load_world
@@ -44,7 +46,8 @@ def main() -> None:
             f"{spec.scenario_id} {spec.stratum.value} verdad={causes} "
             f"C={predicted} estado={diagnosis.status.value} hechos={len(truth.expected_facts)}"
         )
-    agent_layer_smoke()
+    answer = agent_layer_smoke()
+    loop_smoke(answer)
 
 
 def _ref(ledger: EvidenceLedger, evidence_id: str) -> EvidenceRef:
@@ -58,7 +61,7 @@ def _ref(ledger: EvidenceLedger, evidence_id: str) -> EvidenceRef:
     )
 
 
-def agent_layer_smoke() -> None:
+def agent_layer_smoke() -> AgentAnswer:
     """sc_001: herramientas → libro → respuesta escrita a mano → verificador → renderizador."""
     spec = next(s for s in load_scenarios(SCENARIOS) if s.scenario_id == "sc_001")
     world, _ = materialize(spec)
@@ -113,6 +116,38 @@ def agent_layer_smoke() -> None:
     print(f"agente A · {len(ledger)} evidencias · verificador ok")
     for line in (*rendered.text_lines, *rendered.actions):
         print(f"  {line}")
+    return answer
+
+
+def loop_smoke(answer: AgentAnswer) -> None:
+    """sc_001: bucle completo con ScriptedProvider (sin red), mismas llamadas que la capa."""
+    spec = next(s for s in load_scenarios(SCENARIOS) if s.scenario_id == "sc_001")
+    world, _ = materialize(spec)
+    conn = load_world(world)
+    period = {"entity": "cmp_06", "current": "2026-W48", "reference": "2026-W47"}
+    script = [
+        ChatResponse(
+            tool_calls=[
+                ToolCall(
+                    id="c1", name="compare_periods", arguments={**period, "metrics": ["cpa", "cpc"]}
+                ),
+                ToolCall(id="c2", name="decompose_metric", arguments={**period, "metric": "cpa"}),
+            ],
+            provider="scripted",
+            model="smoke",
+        ),
+        ChatResponse(content=None, provider="scripted", model="smoke"),
+        ChatResponse(content=answer.model_dump_json(), provider="scripted", model="smoke"),
+    ]
+    try:
+        channels = dict(conn.execute("SELECT campaign_id, channel FROM campaigns").fetchall())
+        run = run_agent(spec.question, conn, channels, ScriptedProvider(script))
+    finally:
+        conn.close()
+    if run.answer != answer or run.degraded_reason is not None:
+        raise SystemExit(f"Smoke del bucle: respuesta degradada ({run.degraded_reason})")
+    tools = [step.tool for step in run.trace if step.kind == "tool"]
+    print(f"bucle A · {len(run.trace)} pasos de traza · herramientas={tools} · verificado")
 
 
 if __name__ == "__main__":
