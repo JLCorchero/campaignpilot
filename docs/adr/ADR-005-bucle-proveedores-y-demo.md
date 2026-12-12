@@ -83,3 +83,8 @@ Una línea por paso: `step`, `tool`, `args`, `latency_ms`, `tokens_in`, `tokens_
 - **Evidencia (canario de T4.4, 8 escenarios v0, mismo prompt):** `gpt-oss-20b` dio 5/8 respuestas verificadas, 2 podadas y prosa a veces incoherente (sc_008: «el día que mejor convierte es 52»). `gpt-oss-120b` dio 6/8, 1 degradada y prosa correcta; acertó el caso con CVR (sc_002) y la semana sana (sc_006) usó evidencias de `all`.
 - **Coste:** sigue a 0 € (capa gratuita de Groq, con la cuota compartida de la organización).
 - **Consecuencias:** cambia el valor por defecto de `Settings.groq_model`; el perfil gratuito del benchmark de la Fase 5 se decidirá en ADR-006.
+
+## Enmienda 2 (2026-12-12, aprobada por el usuario): demo sin respaldo de momento
+- **Evidencia:** la llamada de humo de T4.4 a OpenRouter `nvidia/nemotron-3.5-super-vl:free` devuelve 404 porque la cuenta excluye los endpoints gratuitos que pueden entrenar con los datos (ajuste de privacidad de la cuenta, compartida con otros proyectos).
+- **Decisión:** el despliegue de la Fase 4 no configura `OPENROUTER_API_KEY`; `build_provider_chain` ya omite los proveedores sin clave, así que la demo en vivo usa solo Groq y, si se agota la cuota, el modo precalculado cubre la demo. Sin cambios de código.
+- **Revisión:** en la Fase 6 se valora la bolsa prepago de OpenRouter (acuerdo de presupuesto del 2026-12-07) o reactivar `:free`.

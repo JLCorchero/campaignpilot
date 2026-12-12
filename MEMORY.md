@@ -11,7 +11,7 @@
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado), con `main` y `fase-4-agente-mvp` subidas (commits locales desde `ddda5bd` sin subir).
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0.
-- **Siguiente acción:** T4.3 (API) desde la Entrega 1: el ticket está en `.worker_reports/T4.3_prompt.md` (Haiku; se paró sin dejar ficheros). Luego smoke offline y T4.4 (precálculo con Groq real), que **necesita que el usuario cree `.env` con `GROQ_API_KEY`** (y `OPENROUTER_API_KEY` para el respaldo). En T4.4, comprobar si Groq acepta el último turno assistant/tool en la síntesis sin `tools` (riesgo anotado en `agent/loop.py`).
+- **Siguiente acción:** hito 4A cumplido (D4, T4.1-T4.4, smoke offline del bucle; precalculados en `eval/precomputed/` con Groq `gpt-oss-120b`, 6/8 respondidos y 2 abstenciones). Siguiente: T4.5 (UI mínima, Luna) y T4.6 (despliegue, con el usuario: Space de HF sin `OPENROUTER_API_KEY`, Enmienda 2 de ADR-005).
 
 > Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.3); aquí no se duplican.
 
