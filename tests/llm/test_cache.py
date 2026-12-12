@@ -57,6 +57,59 @@ print(cache_key('groq', 'modelo-test', req))
     assert result.stdout.strip() == _EXPECTED_KEY
 
 
+def test_cache_key_keeps_legacy_identity_when_extra_is_none(request_sample):
+    """Añadir parámetros opcionales no invalida las entradas existentes de la demo."""
+    assert cache_key("groq", "modelo-test", request_sample, extra=None) == _EXPECTED_KEY
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"provider": {"order": ["route-b"], "allow_fallbacks": False}},
+        {"reasoning": {"effort": "high"}},
+    ],
+)
+def test_cache_key_includes_bench_route_and_reasoning(request_sample, extra):
+    """La ruta o el razonamiento distintos producen una entrada de caché distinta."""
+    baseline = {
+        "provider": {"order": ["route-a"], "allow_fallbacks": False},
+        "reasoning": {"effort": "low"},
+    }
+
+    assert cache_key("bench", "modelo-test", request_sample, extra=extra) != cache_key(
+        "bench", "modelo-test", request_sample, extra=baseline
+    )
+
+
+def test_cached_provider_uses_inner_cache_extra(tmp_path, request_sample):
+    """El wrapper incorpora cache_extra al separar llamadas con la misma petición."""
+
+    class InnerProvider:
+        name = "bench"
+        model = "modelo-test"
+
+        def __init__(self, route):
+            self.cache_extra = {"provider": {"order": [route], "allow_fallbacks": False}}
+            self.calls = 0
+
+        def chat(self, req):
+            self.calls += 1
+            return ChatResponse(
+                content=self.cache_extra["provider"]["order"][0],
+                provider=self.name,
+                model=self.model,
+            )
+
+    first_inner = InnerProvider("route-a")
+    second_inner = InnerProvider("route-b")
+    CachedProvider(first_inner, tmp_path).chat(request_sample)
+    second_response = CachedProvider(second_inner, tmp_path).chat(request_sample)
+
+    assert first_inner.calls == second_inner.calls == 1
+    assert second_response.content == "route-b"
+    assert len(list(tmp_path.glob("*.json"))) == 2
+
+
 @pytest.mark.parametrize(
     ("field", "replacement"),
     [

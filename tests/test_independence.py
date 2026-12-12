@@ -33,9 +33,9 @@ ALLOWED_PROJECT_EXACT = frozenset({"campaignpilot"})
 ALLOWED_PROJECT = ("campaignpilot.contracts",)
 
 
-def _imported_modules(path: Path) -> set[str]:
+def _imported_modules(path: Path, src_dir: Path = SRC_DIR) -> set[str]:
     """Devuelve los módulos absolutos que importa un fichero, resolviendo los imports relativos."""
-    package_parts = list(path.relative_to(SRC_DIR).with_suffix("").parts[:-1])
+    package_parts = list(path.relative_to(src_dir).with_suffix("").parts[:-1])
     modules: set[str] = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
@@ -163,3 +163,40 @@ def test_generador_no_importa_agent():
         if _matches_any(module, GENERATOR_FORBIDDEN_AGENT)
     )
     assert offending == []
+
+
+def _evaluation_imports_in_runtime(src_dir: Path) -> list[str]:
+    """Lista imports de evaluation en las capas de runtime que deben aislarse."""
+    package = src_dir / "campaignpilot"
+    candidates = [
+        *sorted((package / "api").rglob("*.py")),
+        *sorted((package / "agent").rglob("*.py")),
+        *sorted((package / "llm").rglob("*.py")),
+        package / "config.py",
+    ]
+    forbidden = ("campaignpilot.evaluation",)
+    return sorted(
+        f"{path.name}: {module}"
+        for path in candidates
+        if path.is_file()
+        for module in _imported_modules(path, src_dir)
+        if _matches_any(module, forbidden)
+    )
+
+
+def test_runtime_layers_do_not_import_evaluation():
+    """API, agente, LLM y configuración no dependen del paquete de evaluación."""
+    assert _evaluation_imports_in_runtime(SRC_DIR) == []
+
+
+def test_runtime_evaluation_import_guard_detects_synthetic_import(tmp_path):
+    """El guardia AST detecta un import añadido a un módulo runtime sintético."""
+    src_dir = tmp_path / "src"
+    runtime = src_dir / "campaignpilot" / "api" / "synthetic.py"
+    runtime.parent.mkdir(parents=True)
+    runtime.write_text("from campaignpilot.evaluation import CostLedger\n", encoding="utf-8")
+
+    assert _evaluation_imports_in_runtime(src_dir) == [
+        "synthetic.py: campaignpilot.evaluation",
+        "synthetic.py: campaignpilot.evaluation.CostLedger",
+    ]

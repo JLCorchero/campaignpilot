@@ -10,7 +10,7 @@ from typing import Any
 from campaignpilot.llm.providers import ChatRequest, ChatResponse, FallbackProvider
 
 
-def cache_key(provider: str, model: str, req: ChatRequest) -> str:
+def cache_key(provider: str, model: str, req: ChatRequest, extra: Any = None) -> str:
     """Calcula la identidad determinista de una llamada."""
     payload = {
         "provider": provider,
