@@ -126,7 +126,7 @@ def test_provider_maps_tools_schema_usage_and_tool_calls(provider_type, name, re
 @pytest.mark.parametrize(
     ("factory", "key_name", "model_name", "default_model"),
     [
-        (make_groq, "groq_api_key", "groq_model", "openai/gpt-oss-20b"),
+        (make_groq, "groq_api_key", "groq_model", "openai/gpt-oss-120b"),
         (
             make_openrouter,
             "openrouter_api_key",
