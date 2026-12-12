@@ -81,7 +81,7 @@ class _ChatProvider(Protocol):
 
     name: str
     model: str
-    temperature: float
+    temperature: float | None
     client: Any
 
 
@@ -144,9 +144,10 @@ def _chat(
     kwargs: dict[str, Any] = {
         "model": provider.model,
         "messages": [_message_to_sdk(message) for message in req.messages],
-        "temperature": provider.temperature,
         "max_tokens": req.max_tokens,
     }
+    if provider.temperature is not None:
+        kwargs["temperature"] = provider.temperature
     if reasoning_effort:
         kwargs["reasoning_effort"] = "low"
     if extra_body is not None:

@@ -236,7 +236,8 @@ def test_make_eval_client_uses_base_url_timeout_and_disables_retries(base_url, e
     client = make_eval_client(SecretStr("sk-clave-falsa"), base_url, timeout_s=93.0)
 
     assert isinstance(client, OpenAI)
-    assert str(client.base_url) == expected
+    # El SDK normaliza la URL con barra final; se compara sin ella.
+    assert str(client.base_url).rstrip("/") == expected.rstrip("/")
     assert client.timeout == 93.0
     assert client.max_retries == 0
     client.close()
