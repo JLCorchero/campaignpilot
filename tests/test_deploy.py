@@ -105,3 +105,10 @@ def test_ca7_clave_de_evaluacion_fuera_del_despliegue(bundle):
         p.read_text(encoding="utf-8", errors="ignore") for p in bundle.rglob("*") if p.is_file()
     ]
     assert all("EVAL_LLM_API_KEY" not in t for t in textos)
+
+
+def test_ca6_short_description_del_space_cabe_en_60_caracteres(bundle):
+    """HF rechaza la subida si `short_description` supera 60 caracteres."""
+    front = (bundle / "README.md").read_text(encoding="utf-8").split("---\n")[1]
+    match = re.search(r"^short_description: (.+)$", front, re.M)
+    assert match and len(match.group(1)) <= 60

@@ -6,7 +6,7 @@ colorTo: gray
 sdk: docker
 app_port: 7860
 pinned: false
-short_description: API de la demo de CampaignPilot (agente analista de campañas)
+short_description: API de la demo de CampaignPilot (agente de campañas)
 ---
 
 # CampaignPilot · API de la demo
