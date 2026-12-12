@@ -141,8 +141,9 @@ Todas sobre **tarea resuelta**, con el perfil Barato y el `test` completo, salvo
 - **Límites del benchmark (decisión del usuario):** si el canario muestra truncamientos con `max_tokens=4096` o timeouts, se suben **solo en la configuración del benchmark**, registrados en el manifiesto. `AgentConfig` y la demo no cambian. El cliente HTTP de evaluación lleva un timeout propio (90-120 s).
 - **Estimación (sustituye a la tabla de §2; supuestos de razonamiento de Neon):** base **~10,80 $** y pesimista **~24,70 $**, de los que Anthropic es ~10,00 / ~23,20 $ (Opus 8,40-19,70 $) y OpenRouter ~0,80 / ~1,50 $.
 - **Topes (sustituye a §2, «Tope»):**
-  - **Anthropic:** 15 $ sobre el crédito del usuario.
-  - **OpenRouter:** 5 € de crédito prepago.
+  - **Anthropic:** 15 $ sobre el crédito del usuario. **Saldo real al arrancar (2026-12-12): 9 $, así que el tope efectivo es 9 $** (corte a 7,20 $).
+  - **OpenRouter:** 5 € de crédito prepago; **saldo real: 5 $** (corte a 4 $).
+  - **Global efectivo:** 14 $. Si la puerta antes de Opus proyecta más gasto, el usuario decide entre recargar y reducir el subconjunto de Opus.
   - **Corte:** al 80 % de cada tope y también al 80 % del tope global conjunto, todo en el mismo contador persistente.
   - **Puerta antes de Opus:** obligatoria y con el coste real medido. Si la proyección no cabe, se propone al usuario un subconjunto de Opus menor (R3 ya es exploratoria).
 - **Comparabilidad (añade una advertencia a `BENCHMARK.md`):** la latencia y R4 mezclan diferencias de pasarela y de razonamiento, no solo de modelo. La capa de Anthropic ignora `strict` en las herramientas. R1 y R2 se comparan dentro de un mismo modelo y proveedor; R3, dentro de Anthropic.
