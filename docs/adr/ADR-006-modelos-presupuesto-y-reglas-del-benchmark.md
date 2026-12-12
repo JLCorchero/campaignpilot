@@ -124,3 +124,25 @@ Todas sobre **tarea resuelta**, con el perfil Barato y el `test` completo, salvo
 - **Regla determinista «sin anomalías detectadas ⇒ `no_anomaly`»:** heredaría la ceguera del detector ante `cvr_drop` y rompería las preguntas abiertas (Neon, P0-3).
 - **Groq gratis para el perfil abierto:** el tope diario haría que la ejecución durase semanas.
 - **Fable 5.2 como frontera:** el doble que Opus 5.5, sin necesidad para la pregunta del proyecto.
+
+---
+
+## Enmienda 1 (2026-12-12): Claude por la API del usuario, temperatura y razonamiento
+
+**Estado:** aceptada por el usuario tras la evaluación de Neon (`docs/phases/audits/FASE_5_propuesta_api_claude.md`, APROBADO CON CONDICIONES). Prevalece sobre §1, §2 y §5 donde las contradiga.
+
+- **Proveedores (sustituye a §1, «Proveedor»):**
+  - **Haiku 5.5 y Opus 5.5:** API de Claude del usuario, con crédito ya existente, a través de su capa compatible con el SDK `openai` (`base_url="https://api.anthropic.com/v1/"`). Sin dependencias nuevas. Sin `provider.order` ni comprobación de origen: el proveedor es directo. Se comprueba que `completion.model` no venga vacío.
+  - **`openai/gpt-oss-120b`:** OpenRouter prepago (~5 €), con ruta fija, `allow_fallbacks=false`, comprobación de origen y `reasoning` fijado, como en §1.
+  - **Claves:** `EVAL_ANTHROPIC_API_KEY` y `EVAL_OPENROUTER_API_KEY` (sustituyen a `EVAL_LLM_API_KEY`). Solo se leen en `src/campaignpilot/evaluation/` y nunca viajan al Space.
+- **Temperatura (excepción acotada al invariante 1 de AGENTS.md, aprobada por el usuario):** Claude 4.7 y posteriores rechazan con un 400 una `temperature` menor que 1 o un `top_p` distinto de `0.99`. En el benchmark, con los modelos de Claude no se envían ni `temperature` ni `top_p`, y se registra `temperature: null` en el manifiesto, las trazas y `cache_extra`. `gpt-oss` sigue con `temperature=0`. La demo no cambia.
+- **Reproducibilidad (amplía §5):** con Claude el muestreo es estocástico. La reproducibilidad de `make bench` descansa en la caché local, las semillas fijas y las métricas deterministas. **Una vez hecho el commit de congelación de T5.6, ninguna respuesta válida en caché se invalida ni se vuelve a pedir**, para no sesgar la selección. La varianza de muestreo queda dentro del IC95 del *bootstrap*.
+- **Razonamiento:** en Claude 5 el *thinking* está activado por defecto y se factura como salida; la capa compatible no lo devuelve. No se desactiva de entrada. El canario lo mide: `completion_tokens` frente a la salida visible, `finish_reason` y latencia por turno. Si hace falta limitarlo, se fija un `budget_tokens` **igual para Haiku y Opus**, se registra en el manifiesto y en `cache_extra` y se documenta como restricción en R3. Plan B (requiere un ADR): el SDK oficial `anthropic` solo en `evaluation/`.
+- **Límites del benchmark (decisión del usuario):** si el canario muestra truncamientos con `max_tokens=4096` o timeouts, se suben **solo en la configuración del benchmark**, registrados en el manifiesto. `AgentConfig` y la demo no cambian. El cliente HTTP de evaluación lleva un timeout propio (90-120 s).
+- **Estimación (sustituye a la tabla de §2; supuestos de razonamiento de Neon):** base **~10,80 $** y pesimista **~24,70 $**, de los que Anthropic es ~10,00 / ~23,20 $ (Opus 8,40-19,70 $) y OpenRouter ~0,80 / ~1,50 $.
+- **Topes (sustituye a §2, «Tope»):**
+  - **Anthropic:** 15 $ sobre el crédito del usuario.
+  - **OpenRouter:** 5 € de crédito prepago.
+  - **Corte:** al 80 % de cada tope y también al 80 % del tope global conjunto, todo en el mismo contador persistente.
+  - **Puerta antes de Opus:** obligatoria y con el coste real medido. Si la proyección no cabe, se propone al usuario un subconjunto de Opus menor (R3 ya es exploratoria).
+- **Comparabilidad (añade una advertencia a `BENCHMARK.md`):** la latencia y R4 mezclan diferencias de pasarela y de razonamiento, no solo de modelo. La capa de Anthropic ignora `strict` en las herramientas. R1 y R2 se comparan dentro de un mismo modelo y proveedor; R3, dentro de Anthropic.

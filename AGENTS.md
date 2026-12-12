@@ -17,7 +17,7 @@ Es el proyecto 3 de un portfolio de AI Engineer orientado a 2027. Diseño comple
 ## 2. Invariantes no negociables
 
 1. **Coste 0 € en el producto y en la demo.**
-   - LLM de capa gratuita: Groq (principal) y OpenRouter `:free` como respaldo de la demo (ADR-005). Siempre con `temperature=0` y salida estructurada.
+   - LLM de capa gratuita: Groq (principal) y OpenRouter `:free` como respaldo de la demo (ADR-005). Siempre con `temperature=0` y salida estructurada (única excepción: los modelos de Claude del benchmark, que la rechazan; ADR-006, Enmienda 1).
    - Se usan los SDK oficiales, sin reintentos ocultos y con caché local.
    - **Excepción solo para la evaluación:** el benchmark usa un modelo de pago fijo. El modelo, la estimación y el tope de gasto los aprueba el usuario antes del primer gasto (ADR-001).
 2. **Bucle de agente propio.** Sin LangChain, LangGraph ni frameworks de agentes.

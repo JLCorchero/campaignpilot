@@ -27,7 +27,14 @@
     - un origen distinto del fijado se rechaza y no se cachea;
     - cambiar la ruta cambia la clave de caché;
     - el contador corta exactamente al cruzar el 80 % y conserva el acumulado tras reiniciar (frontera negativa).
-- **T5.0b (canario de pago, tras aprobar ADR-006 y cargar crédito):** solo el agente A, con 3 escenarios con Haiku, 3 con `gpt-oss-120b` y 1 con Opus. Tras T5.3, un minicanario de B y C con Haiku. Confirma ids, `json_schema` estricto, *tool calling* y precios, y los anota en el manifiesto.
+- **T5.0a3 (offline, ADR-006 Enmienda 1):**
+  - `_chat` omite `temperature` cuando el proveedor la tiene a `None`;
+  - el proveedor de evaluación se desdobla en `AnthropicBenchProvider` (`bench_anthropic`, sin temperatura, `thinking` opcional en `extra_body` y `cache_extra`) y `OpenRouterBenchProvider` (`bench_openrouter`, el actual);
+  - fábrica del cliente de evaluación con timeout propio;
+  - `load_eval_api_key(environ, env_var)` con `EVAL_ANTHROPIC_API_KEY` y `EVAL_OPENROUTER_API_KEY`;
+  - `CostLedger` con acumulado por proveedor, tope por proveedor y tope global;
+  - `test_safety` prohíbe cualquier `eval_*_api_key` fuera de `evaluation/`.
+- **T5.0b (canario de pago, tras aprobar ADR-006 y cargar crédito):** solo el agente A, con 3 escenarios con Haiku y 1 con Opus por Anthropic, y 3 con `gpt-oss-120b` por OpenRouter. Mide además el razonamiento oculto, `finish_reason`, la latencia por turno y si `strict_schema(AgentAnswer)` se acepta en la capa de Anthropic. Tras T5.3, un minicanario de B y C con Haiku. Confirma ids, `json_schema` estricto, *tool calling* y precios, y los anota en el manifiesto.
 
 ### T5.1 — Set de escenarios completo
 - **Contenido:**
