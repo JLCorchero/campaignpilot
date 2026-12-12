@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import {
   Activity,
   AlertCircle,
@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError, getScenarios, postAsk, waitForHealth } from '@/lib/api'
 import { actionClipboardText } from '@/lib/actions'
+import { auditStamp } from '@/lib/auditStamp'
 import { findEvidence, getStatusLabel } from '@/lib/format'
 import { segmentDisplay } from '@/lib/segmentDisplay'
 import { stratumLabel } from '@/lib/scenarioLabels'
@@ -82,7 +83,9 @@ function EvidenceText({ text, evidenceId, evidences, highlightedEvidenceId, pinn
       onBlur={() => onEvidenceHover(null)}
       onClick={() => onEvidenceClick(evidenceId)}
     >
-      {showMarkers ? <code>{displayText}</code> : displayText}
+      {showMarkers
+        ? <code>{displayText}</code>
+        : <>{displayText}<sup className="evidence-reference">{evidenceId}</sup></>}
     </button>
   )
 }
@@ -158,10 +161,7 @@ function App() {
   const [showMarkers, setShowMarkers] = useState(false)
   const [activeTab, setActiveTab] = useState<ResultTab>('evidence')
   const [copiedAction, setCopiedAction] = useState<number | null>(null)
-  const [theme, setTheme] = useState<Theme>(() => resolveInitialTheme(
-    readStoredTheme(),
-    window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? null,
-  ))
+  const [theme, setTheme] = useState<Theme>(() => resolveInitialTheme(readStoredTheme(), null))
 
   const connect = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -186,11 +186,9 @@ function App() {
     return () => controller.abort()
   }, [connect])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
     document.documentElement.style.colorScheme = theme
-    const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-    themeColor?.setAttribute('content', theme === 'dark' ? '#0b0f14' : '#f5f7fb')
   }, [theme])
 
   useEffect(() => {
@@ -288,9 +286,9 @@ function App() {
       <header className="topbar">
         <a className="brand" href="#inicio" aria-label="CampaignPilot, inicio">
           <span className="brand-mark"><Activity size={19} aria-hidden="true" /></span>
-          <span>Campaign<span>Pilot</span></span>
-          <span className="brand-context">CENTRO DE MANDO</span>
+          <span className="brand-name">Campaign<span>Pilot</span></span>
         </a>
+        <span className="topbar-product">PAID MEDIA AUDIT</span>
         <div className="topbar-controls">
           <div className={`server-state state-${serverState}`} role="status" aria-live="polite">
             {serverState === 'waking' ? <LoaderCircle className="spin" size={14} aria-hidden="true" /> : serverState === 'ready' ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertCircle size={14} aria-hidden="true" />}
@@ -327,7 +325,7 @@ function App() {
               <span className="scenario-count">{scenarios.length.toString().padStart(2, '0')}</span>
             </header>
             <div className="scenario-feed" role="group" aria-label="Feed de escenarios">
-              {scenarios.map((scenario) => (
+              {scenarios.map((scenario, index) => (
                 <button
                   type="button"
                   key={scenario.scenario_id}
@@ -336,9 +334,11 @@ function App() {
                   disabled={serverState !== 'ready' || isSubmitting}
                   onClick={() => chooseScenario(scenario)}
                 >
-                  <span className="scenario-item-meta"><span className="scenario-id">{scenario.scenario_id}</span><span className="stratum-chip">{stratumLabel(scenario.stratum)}</span></span>
-                  <span className="scenario-question">{scenario.question}</span>
-                  {scenarioId === scenario.scenario_id && <span className="selected-indicator" aria-hidden="true"><Check size={13} /></span>}
+                  <span className="scenario-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="scenario-content">
+                    <span className="scenario-item-meta"><span className="scenario-id">{scenario.scenario_id}</span><span className="stratum-chip">{stratumLabel(scenario.stratum)}</span></span>
+                    <span className="scenario-question">{scenario.question}</span>
+                  </span>
                 </button>
               ))}
               {scenarios.length === 0 && <p className="feed-empty">{serverState === 'ready' ? 'No hay escenarios disponibles.' : 'Cargando escenarios…'}</p>}
@@ -399,6 +399,14 @@ function App() {
                     {responseStatus && <span className={`status-label status-${responseStatus === 'answered' || responseStatus === 'no_anomaly' ? 'verified' : 'caution'}`}><StatusMark status={responseStatus} />{getStatusLabel(responseStatus)}</span>}
                   </div>
                   <p className="diagnosis-meta"><span>{response.scenario_id}</span><span aria-hidden="true">/</span><span>{stratumLabel(selectedScenario?.stratum ?? 'Escenario')}</span></p>
+                  <div className="audit-stamp" aria-label="Sello de auditoría">
+                    {auditStamp(response).map((item) => (
+                      <span className="audit-stamp-item" key={item.label}>
+                        <span className="audit-stamp-label">{item.label}</span>
+                        <strong>{item.value}</strong>
+                      </span>
+                    ))}
+                  </div>
                 </header>
                 <div className="diagnosis-body">
                   {response.degraded_reason && <div className="degraded-note"><AlertCircle size={15} aria-hidden="true" /><span>{response.degraded_reason}</span></div>}
