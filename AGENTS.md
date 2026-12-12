@@ -61,8 +61,8 @@ Cada fase va en su propia rama (`fase-N-<tema>`) y se fusiona con `main` solo co
 - **Secretos:** nunca leer ni imprimir `.env`; solo comprobar que una clave existe. Hay que revisar el diff staged antes de cada commit.
 - **Aislamiento (obligatorio para todo agente):** solo se escribe dentro de `/Users/wesk/CampaignPilot`. Está prohibido crear, editar o borrar ficheros de otros proyectos del equipo (`~/FinRAG`, `~/DemandCast`, `~/Dashboard Agentes`, `~/MenuColegio+Cena`, etc.), también con comandos de shell.
   - Los informes de los workers van a `.worker_reports/`, que está en `.gitignore`.
-  - Las únicas lecturas permitidas fuera del proyecto son las skills globales (`~/.agents/skills/`, además de `.agents/skills/` en el repo) y, solo para el Orquestador, las notas de Obsidian del proyecto.
-  - La única escritura permitida fuera es el diario de Obsidian, y solo la hace el Orquestador.
+  - Las únicas lecturas permitidas fuera del proyecto son las skills globales (`~/.agents/skills/`, además de `.agents/skills/` en el repo) y, solo para el Orquestador, las notas de Obsidian autorizadas en §5 («Documentación del proyecto en Obsidian»).
+  - Las únicas escrituras permitidas fuera son las notas de Obsidian autorizadas en §5, y solo las hace el Orquestador.
   - Cada lanzamiento de Orca fija `--worktree path:/Users/wesk/CampaignPilot`.
   - Barreras técnicas: `opencode.json` (`external_directory` denegado) y `.claude/settings.json` (Edit/Write denegados en los proyectos vecinos).
 - **Git:** el Orquestador hace los commits de tickets sin preguntar (`test`, `feat`, `fix`, `refactor`, `docs`, `chore`); `push`, operaciones en el remoto y `merge` requieren siempre visto bueno del usuario. Prohibidos `--force`, `--no-verify` y `reset --hard` sin permiso expreso.
@@ -72,12 +72,12 @@ Cada fase va en su propia rama (`fase-N-<tema>`) y se fusiona con `main` solo co
 
 ---
 
-## 5. Protocolo SDD + TDD (v2.3.1)
+## 5. Protocolo SDD + TDD (v2.3.3)
 
-> Core v2.3.1 de la plantilla de Obsidian (`Workflow/Workflow SDD + TDD multi-agente (plantilla).md`), con las reglas propias de este repo.
+> Core v2.3.3 de la plantilla de Obsidian (`Workflow/Workflow SDD + TDD multi-agente (plantilla).md`), con las reglas propias de este repo.
 
 ### Parámetros
-- **Esfuerzo:** todos los agentes en `medium`; `high` solo por orden explícita del usuario.
+- **Esfuerzo:** todos los agentes en `medium` (`high` solo por orden explícita del usuario), **salvo Gemini 4 Neon al pre-revisar planes y ADR de Opus, que va siempre en `high`** (`gemini-4-neon-high`). Las auditorías de cierre de fase o por lotes van siempre en `medium` (`gemini-4-neon-medium`) y en un **worker diferente** (sesión limpia).
 - **Comando de tests:** `make check` (`ruff check` + `ruff format --check` + `pytest`). Desde la Fase 4 se amplía (o añade `make check-ui`) con `tsc --noEmit`, lint y tests de UI.
 - **Smoke real:** `make smoke`. Rápido y determinista, sobre DuckDB en memoria (sin escribir en `data/`); lo ejecuta el Orquestador y se amplía en cada fase.
 - **Idioma:** español en docs, comentarios, commits e informes; inglés en identificadores (§4).
@@ -101,7 +101,7 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 | Implementador A | Claude Haiku 5.5 (`claude-haiku-5-5`) | Subagente de Opus; worker de Orca (`--agent claude --model claude-haiku-5-5`) si la tarea es larga o visible | 1-3 ficheros de un módulo, lógica pura, fixtures, docs acotadas |
 | Implementador B | GPT-6 Luna | OpenCode, worker de Orca (`--agent opencode`) | Varios módulos, integraciones, esquemas complejos, contexto > 200 KB |
 | Documentador | GPT-6 Luna (o Haiku 5.5 si es corto) | Igual que el implementador | Docstrings y guías si cambia la API o el CLI; el README principal lo redacta Opus |
-| Auditor | Gemini 4 Neon (`gemini-4-neon-medium`; nunca high) | Worker de Orca: `orca agent launch --agent antigravity --model gemini-4-neon-medium --surface terminal --worktree path:/Users/wesk/CampaignPilot`; informe en `docs/phases/audits/` | Pre-revisión de planes y ADR, y auditoría de cierre de fase. Formato: veredicto (APROBADO / APROBADO CON CONDICIONES / BLOQUEADO), hallazgos `P0/P1/P2` × `aplicable-directo`/`escalar` y 2-3 preguntas de desafío. Nunca un «todo bien» sin mejoras |
+| Auditor | Gemini 4 Neon (`gemini-4-neon-high` en planes y ADR; `gemini-4-neon-medium` en auditorías) | Worker de Orca: `orca agent launch --agent antigravity --model <gemini-4-neon-high \| gemini-4-neon-medium> --surface terminal --worktree path:/Users/wesk/CampaignPilot`; para auditar, **un worker distinto** del de la pre-revisión; informe en `docs/phases/audits/` | Pre-revisión de planes y ADR de Opus (`high`) y auditoría de cierre de fase o por lotes en sesión limpia (`medium`). Formato: veredicto (APROBADO / APROBADO CON CONDICIONES / BLOQUEADO), hallazgos `P0/P1/P2` × `aplicable-directo`/`escalar` y 2-3 preguntas de desafío. Nunca un «todo bien» sin mejoras |
 
 - Los workers no hacen commit ni merge, no tocan rutas protegidas y no escriben fuera del repo. Informan con `worker_done` (incluida la salida de los tests) o con `ask`.
 - **Sin *scope creep*:** si un worker detecta un bug o deuda fuera de su ticket, no lo arregla de paso; lo reporta en `worker_done` para que el Orquestador decida.
@@ -154,6 +154,7 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 Excepción autorizada de escritura fuera del repo (solo el Orquestador, nunca los workers, y **nunca** la plantilla maestra de `Workflow/` sin permiso del usuario):
 - `~/Documents/Obsidian/Diarios de Proyectos/CampaignPilot — Diario técnico.md` (sigue `Estructura Diarios.md`; se actualiza tras cada bloque).
 - `~/Documents/Obsidian/Stacks Proyectos/CampaignPilot — Stack y servicios.md` (sigue `Plantilla Stack y Servicios.md`; se actualiza al cerrar cada fase).
+- **Cierre público híbrido (al terminar el proyecto y hacer público el repo):** archivar `AGENTS.md` y `MEMORY.md` completos (con el Prompt 1 de ajuste puntual y el Prompt 2 de fase nueva, formato FinRAG/DemandCast) en `~/Documents/Obsidian/AGENTS proyectos terminados/CampaignPilot — Archivo operativo (AGENTS y MEMORY).md`; dejar en GitHub un `AGENTS.md` público minimalista (~20 líneas, agnóstico) y retirar `MEMORY.md` (`git rm` + `.gitignore`). Es la única escritura fuera del repo además de las dos notas anteriores, y se consulta al usuario antes.
 - **Solo lectura antes de proponer pagos o infraestructura:** `~/Documents/Obsidian/Stacks Proyectos/Pagos infraestructuras.md` (se priorizan las suscripciones `Activas` compartibles a coste marginal 0 €; solo se actualiza cuando el usuario confirme un alta, cambio o baja).
 
 ### Skills

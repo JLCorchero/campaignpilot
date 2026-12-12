@@ -13,7 +13,7 @@
 - **Carriles rápidos desde la última auditoría:** 0.
 - **Siguiente acción:** T4.3 (API) desde la Entrega 1: el ticket está en `.worker_reports/T4.3_prompt.md` (Haiku; se paró sin dejar ficheros). Luego smoke offline y T4.4 (precálculo con Groq real), que **necesita que el usuario cree `.env` con `GROQ_API_KEY`** (y `OPENROUTER_API_KEY` para el respaldo). En T4.4, comprobar si Groq acepta el último turno assistant/tool en la síntesis sin `tools` (riesgo anotado en `agent/loop.py`).
 
-> Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.1); aquí no se duplican.
+> Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.3); aquí no se duplican.
 
 ## 2. Invariantes activos
 - **Coste:** 0 € en el producto. La excepción de pago es solo para la evaluación y está pendiente de aprobar (modelo, estimación y tope; ADR-001).
