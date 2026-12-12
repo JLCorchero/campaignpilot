@@ -1,23 +1,39 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, AlertCircle, ArrowUpRight, Check, CircleHelp, LoaderCircle, Radio, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
-import { ApiError, getScenarios, postAsk, waitForHealth } from '@/lib/api'
-import { findEvidence, getStatusLabel, getStatusTone } from '@/lib/format'
-import type { AnswerStatus, AskMode, AskResponse, Scenario, Segment } from '@/lib/types'
+import {
+  Activity,
+  AlertCircle,
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  CircleHelp,
+  Clipboard,
+  LoaderCircle,
+  Moon,
+  Radio,
+  RefreshCw,
+  ShieldCheck,
+  Sun,
+} from 'lucide-react'
 import { AgentJourney } from '@/components/AgentJourney'
 import { EvidencePanel } from '@/components/EvidencePanel'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { ApiError, getScenarios, postAsk, waitForHealth } from '@/lib/api'
+import { actionClipboardText } from '@/lib/actions'
+import { findEvidence, getStatusLabel } from '@/lib/format'
+import { segmentDisplay } from '@/lib/segmentDisplay'
+import { stratumLabel } from '@/lib/scenarioLabels'
+import { resolveInitialTheme, THEME_STORAGE_KEY } from '@/lib/theme'
+import type { AnswerStatus, AskMode, AskResponse, Scenario, Segment } from '@/lib/types'
 import './App.css'
 
 type ServerState = 'waking' | 'ready' | 'error'
+type ResultTab = 'evidence' | 'journey'
+type Theme = 'dark' | 'light'
 
 const MODE_LABELS: Record<AskMode, string> = {
   precomputed: 'Precalculado',
-  live: 'En vivo (límite diario)',
+  live: 'En vivo',
 }
 
 const STATUS_KEYS = new Set<AnswerStatus>([
@@ -27,59 +43,62 @@ const STATUS_KEYS = new Set<AnswerStatus>([
   'out_of_scope',
 ])
 
+function readStoredTheme(): string | null {
+  try {
+    return window.localStorage.getItem(THEME_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
 function evidenceDescription(evidence: NonNullable<ReturnType<typeof findEvidence>>): string {
   return `${evidence.metric} · ${evidence.entity} · ${evidence.period} · ${evidence.evidence_id}`
 }
 
-function EvidenceText({ text, evidenceId, evidences, highlightedEvidenceId, onEvidenceHover }: {
+function EvidenceText({ text, evidenceId, evidences, highlightedEvidenceId, pinnedEvidenceId, showMarkers, onEvidenceHover, onEvidenceClick }: {
   text: string
   evidenceId: string | null
   evidences: AskResponse['evidences']
   highlightedEvidenceId: string | null
+  pinnedEvidenceId: string | null
+  showMarkers: boolean
   onEvidenceHover: (evidenceId: string | null) => void
+  onEvidenceClick: (evidenceId: string) => void
 }) {
   const evidence = findEvidence(evidences, evidenceId)
-  if (!evidence) return <>{text}</>
+  if (!evidence || !evidenceId) return <>{text}</>
+  const displayText = segmentDisplay({ text, evidence_id: evidenceId }, showMarkers)
+  const isPinned = pinnedEvidenceId === evidenceId
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          className={`evidence-highlight${highlightedEvidenceId === evidence.evidence_id ? ' is-linked' : ''}`}
-          tabIndex={0}
-          aria-label={`${text}. Evidencia: ${evidenceDescription(evidence)}`}
-          onMouseEnter={() => onEvidenceHover(evidence.evidence_id)}
-          onMouseLeave={() => onEvidenceHover(null)}
-          onFocus={() => onEvidenceHover(evidence.evidence_id)}
-          onBlur={() => onEvidenceHover(null)}
-        >
-          {text}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent side="top" className="evidence-tooltip">
-        <strong>{evidence.evidence_id}</strong>
-        <span>{evidence.metric}</span>
-        <span>{evidence.entity}</span>
-        <span>{evidence.period}</span>
-      </TooltipContent>
-    </Tooltip>
+    <button
+      type="button"
+      className={`evidence-highlight${highlightedEvidenceId === evidenceId ? ' is-linked' : ''}${showMarkers ? ' marker-text' : ''}`}
+      aria-label={`${displayText}. Evidencia: ${evidenceDescription(evidence)}. ${isPinned ? 'Fijada; pulsa para soltar.' : 'Pulsa para fijar.'}`}
+      aria-pressed={isPinned}
+      onMouseEnter={() => onEvidenceHover(evidenceId)}
+      onMouseLeave={() => onEvidenceHover(null)}
+      onFocus={() => onEvidenceHover(evidenceId)}
+      onBlur={() => onEvidenceHover(null)}
+      onClick={() => onEvidenceClick(evidenceId)}
+    >
+      {showMarkers ? <code>{displayText}</code> : displayText}
+    </button>
   )
 }
 
-function AnswerLines({ response, highlightedEvidenceId, onEvidenceHover }: {
+function AnswerLines({ response, highlightedEvidenceId, pinnedEvidenceId, showMarkers, onEvidenceHover, onEvidenceClick }: {
   response: AskResponse
   highlightedEvidenceId: string | null
+  pinnedEvidenceId: string | null
+  showMarkers: boolean
   onEvidenceHover: (evidenceId: string | null) => void
+  onEvidenceClick: (evidenceId: string) => void
 }) {
   const segmentLines = response.segments ?? []
   const hasSegments = segmentLines.some((line) => line.length > 0)
-
   if (!hasSegments) {
-    return (
-      <div className="answer-copy">
-        {response.text_lines.map((line, index) => <p key={`${index}-${line}`}>{line}</p>)}
-      </div>
-    )
+    return <div className="answer-copy">{response.text_lines.map((line, index) => <p key={`${index}-${line}`}>{line}</p>)}</div>
   }
 
   return (
@@ -93,7 +112,10 @@ function AnswerLines({ response, highlightedEvidenceId, onEvidenceHover }: {
               evidenceId={segment.evidence_id}
               evidences={response.evidences}
               highlightedEvidenceId={highlightedEvidenceId}
+              pinnedEvidenceId={pinnedEvidenceId}
+              showMarkers={showMarkers}
               onEvidenceHover={onEvidenceHover}
+              onEvidenceClick={onEvidenceClick}
             />
           ))}
         </p>
@@ -104,15 +126,19 @@ function AnswerLines({ response, highlightedEvidenceId, onEvidenceHover }: {
 
 function getErrorMessage(error: unknown): { message: string; suggestPrecomputed: boolean } {
   if (error instanceof ApiError) {
-    return {
-      message: error.message,
-      suggestPrecomputed: error.status === 429 || error.status === 503,
-    }
+    return { message: error.message, suggestPrecomputed: error.status === 429 || error.status === 503 }
   }
   return {
     message: error instanceof Error ? error.message : 'Ha ocurrido un error inesperado.',
     suggestPrecomputed: false,
   }
+}
+
+function StatusMark({ status, error = false }: { status?: AnswerStatus; error?: boolean }) {
+  if (error) return <AlertCircle size={15} aria-hidden="true" />
+  if (status === 'answered' || status === 'no_anomaly') return <ShieldCheck size={15} aria-hidden="true" />
+  if (status === 'insufficient_data' || status === 'out_of_scope') return <CircleHelp size={15} aria-hidden="true" />
+  return <AlertCircle size={15} aria-hidden="true" />
 }
 
 function App() {
@@ -127,7 +153,15 @@ function App() {
   const [requestError, setRequestError] = useState('')
   const [suggestPrecomputed, setSuggestPrecomputed] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [highlightedEvidenceId, setHighlightedEvidenceId] = useState<string | null>(null)
+  const [hoveredEvidenceId, setHoveredEvidenceId] = useState<string | null>(null)
+  const [pinnedEvidenceId, setPinnedEvidenceId] = useState<string | null>(null)
+  const [showMarkers, setShowMarkers] = useState(false)
+  const [activeTab, setActiveTab] = useState<ResultTab>('evidence')
+  const [copiedAction, setCopiedAction] = useState<number | null>(null)
+  const [theme, setTheme] = useState<Theme>(() => resolveInitialTheme(
+    readStoredTheme(),
+    window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? null,
+  ))
 
   const connect = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -152,32 +186,48 @@ function App() {
     return () => controller.abort()
   }, [connect])
 
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+    document.documentElement.style.colorScheme = theme
+    const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    themeColor?.setAttribute('content', theme === 'dark' ? '#0b0f14' : '#f5f7fb')
+  }, [theme])
+
+  useEffect(() => {
+    if (!pinnedEvidenceId) return
+    const releaseOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPinnedEvidenceId(null)
+    }
+    window.addEventListener('keydown', releaseOnEscape)
+    return () => window.removeEventListener('keydown', releaseOnEscape)
+  }, [pinnedEvidenceId])
+
   const selectedScenario = useMemo(
     () => scenarios.find((scenario) => scenario.scenario_id === scenarioId),
     [scenarioId, scenarios],
   )
+  const highlightedEvidenceId = pinnedEvidenceId ?? hoveredEvidenceId
 
-  function chooseScenario(value: string) {
-    setScenarioId(value)
-    const nextScenario = scenarios.find((scenario) => scenario.scenario_id === value)
-    if (nextScenario) setQuestion(nextScenario.question)
+  function clearResult() {
     setResponse(null)
-    setHighlightedEvidenceId(null)
-    setSubmittedQuestion('')
     setRequestError('')
+    setSubmittedQuestion('')
+    setHoveredEvidenceId(null)
+    setPinnedEvidenceId(null)
+    setCopiedAction(null)
   }
 
-  async function submitQuestion(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!scenarioId || !question.trim() || question.length > 500) return
-
+  async function runAnalysis(nextScenarioId: string, nextQuestion: string, nextMode: AskMode) {
+    if (!nextScenarioId || !nextQuestion.trim() || nextQuestion.length > 500) return
     setIsSubmitting(true)
     setRequestError('')
     setSuggestPrecomputed(false)
     setResponse(null)
-    setSubmittedQuestion(question)
+    setSubmittedQuestion(nextQuestion)
+    setHoveredEvidenceId(null)
+    setPinnedEvidenceId(null)
     try {
-      setResponse(await postAsk({ scenario_id: scenarioId, question, mode }))
+      setResponse(await postAsk({ scenario_id: nextScenarioId, question: nextQuestion, mode: nextMode }))
     } catch (error) {
       const formatted = getErrorMessage(error)
       setRequestError(formatted.message)
@@ -187,168 +237,242 @@ function App() {
     }
   }
 
-  const responseStatus = response && STATUS_KEYS.has(response.status)
-    ? response.status
-    : undefined
+  function chooseScenario(nextScenario: Scenario) {
+    setScenarioId(nextScenario.scenario_id)
+    setQuestion(nextScenario.question)
+    clearResult()
+    if (mode === 'precomputed') void runAnalysis(nextScenario.scenario_id, nextScenario.question, 'precomputed')
+  }
+
+  function submitQuestion(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void runAnalysis(scenarioId, question, mode)
+  }
+
+  function toggleTheme() {
+    const nextTheme: Theme = theme === 'dark' ? 'light' : 'dark'
+    setTheme(nextTheme)
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme)
+    } catch {
+      // La preferencia sigue activa en esta sesión aunque el navegador bloquee el almacenamiento.
+    }
+  }
+
+  function toggleEvidencePin(evidenceId: string) {
+    setPinnedEvidenceId((current) => current === evidenceId ? null : evidenceId)
+  }
+
+  async function copyAction(action: string, index: number) {
+    try {
+      await navigator.clipboard.writeText(actionClipboardText(action))
+      setCopiedAction(index)
+    } catch {
+      setCopiedAction(null)
+    }
+  }
+
+  function handleTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const nextTab: ResultTab = activeTab === 'evidence' ? 'journey' : 'evidence'
+    setActiveTab(nextTab)
+    document.getElementById(`result-tab-${nextTab}`)?.focus()
+  }
+
+  const responseStatus = response && STATUS_KEYS.has(response.status) ? response.status : undefined
+  const serverLabel = serverState === 'ready' ? 'Servidor disponible' : serverState === 'error' ? 'Servidor no disponible' : 'Arranque en frío · hasta 90 s'
 
   return (
-    <TooltipProvider delayDuration={150}>
-      <main className="app-shell">
-        <div className="ambient ambient-one" aria-hidden="true" />
-        <div className="ambient ambient-two" aria-hidden="true" />
-        <div className="content-wrap">
-          <header className="topbar">
-            <a className="brand" href="#inicio" aria-label="CampaignPilot, inicio">
-              <span className="brand-mark"><Activity size={20} strokeWidth={2.4} aria-hidden="true" /></span>
-              <span>Campaign<span>Pilot</span></span>
-            </a>
-            <div className="topbar-note"><span className="online-dot" /> Demo analítica <span className="topbar-separator">/</span> ES</div>
-          </header>
+    <main className="app-shell">
+      <header className="topbar">
+        <a className="brand" href="#inicio" aria-label="CampaignPilot, inicio">
+          <span className="brand-mark"><Activity size={19} aria-hidden="true" /></span>
+          <span>Campaign<span>Pilot</span></span>
+          <span className="brand-context">CENTRO DE MANDO</span>
+        </a>
+        <div className="topbar-controls">
+          <div className={`server-state state-${serverState}`} role="status" aria-live="polite">
+            {serverState === 'waking' ? <LoaderCircle className="spin" size={14} aria-hidden="true" /> : serverState === 'ready' ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertCircle size={14} aria-hidden="true" />}
+            <span>{serverLabel}</span>
+          </div>
+          <div className="mode-switch" role="group" aria-label="Modo de análisis">
+            <button type="button" className={mode === 'precomputed' ? 'is-active' : ''} aria-pressed={mode === 'precomputed'} onClick={() => setMode('precomputed')}>
+              <Check size={14} aria-hidden="true" /><span>Precalculado</span>
+            </button>
+            <button type="button" className={mode === 'live' ? 'is-active' : ''} aria-pressed={mode === 'live'} onClick={() => setMode('live')}>
+              <Radio size={14} aria-hidden="true" /><span>En vivo</span>
+            </button>
+          </div>
+          <Button type="button" variant="outline" size="icon" className="theme-toggle" onClick={toggleTheme} aria-label={`Cambiar a tema ${theme === 'dark' ? 'claro' : 'oscuro'}`} title={`Tema ${theme === 'dark' ? 'oscuro' : 'claro'}`}>
+            {theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+          </Button>
+        </div>
+      </header>
 
-          <section className="hero" id="inicio">
-            <div className="hero-kicker"><Sparkles size={14} aria-hidden="true" /> INTELIGENCIA PARA TU INVERSIÓN</div>
-            <h1>Entiende qué mueve<br /><span>tus campañas.</span></h1>
-            <p className="hero-subtitle">Agente analista de campañas: cada cifra sale de una herramienta y la comprueba un verificador.</p>
-            <div className="trust-notice" role="note">
-              <ShieldCheck size={17} aria-hidden="true" />
-              <span><strong>Entorno seguro.</strong> Datos sintéticos; el agente analiza y recomienda, nunca actúa sobre tus campañas.</span>
+      {(serverState === 'waking' || serverState === 'error') && (
+        <div className={`startup-banner ${serverState === 'error' ? 'is-error' : ''}`} role={serverState === 'error' ? 'alert' : 'status'}>
+          {serverState === 'waking' ? <LoaderCircle className="spin" size={16} aria-hidden="true" /> : <AlertCircle size={16} aria-hidden="true" />}
+          <span>{serverState === 'waking' ? 'El espacio gratuito puede tardar hasta 90 segundos en arrancar.' : startupError}</span>
+          {serverState === 'error' && <Button type="button" variant="outline" size="sm" onClick={() => { setServerState('waking'); setStartupError(''); void connect() }}><RefreshCw size={14} aria-hidden="true" /> Reintentar</Button>}
+        </div>
+      )}
+
+      <div className="workspace-grid" id="inicio">
+        <aside className="control-column" aria-label="Consulta de campañas">
+          <section className="panel scenario-panel" aria-labelledby="scenario-title">
+            <header className="panel-heading">
+              <span className="panel-index">01</span>
+              <div><p className="eyebrow">SELECCIÓN DE CONTEXTO</p><h1 id="scenario-title">Escenarios</h1></div>
+              <span className="scenario-count">{scenarios.length.toString().padStart(2, '0')}</span>
+            </header>
+            <div className="scenario-feed" role="group" aria-label="Feed de escenarios">
+              {scenarios.map((scenario) => (
+                <button
+                  type="button"
+                  key={scenario.scenario_id}
+                  className={`scenario-item${scenarioId === scenario.scenario_id ? ' is-selected' : ''}`}
+                  aria-pressed={scenarioId === scenario.scenario_id}
+                  disabled={serverState !== 'ready' || isSubmitting}
+                  onClick={() => chooseScenario(scenario)}
+                >
+                  <span className="scenario-item-meta"><span className="scenario-id">{scenario.scenario_id}</span><span className="stratum-chip">{stratumLabel(scenario.stratum)}</span></span>
+                  <span className="scenario-question">{scenario.question}</span>
+                  {scenarioId === scenario.scenario_id && <span className="selected-indicator" aria-hidden="true"><Check size={13} /></span>}
+                </button>
+              ))}
+              {scenarios.length === 0 && <p className="feed-empty">{serverState === 'ready' ? 'No hay escenarios disponibles.' : 'Cargando escenarios…'}</p>}
             </div>
           </section>
 
-          <div className="workspace-grid">
-            <section className="question-column" aria-label="Consulta de campañas">
-              {serverState === 'waking' && (
-                <div className="server-banner" role="status" aria-live="polite">
-                  <span className="loader-icon"><LoaderCircle size={18} /></span>
-                  <div><strong>Despertando el servidor (30-60 s)…</strong><span>La demo gratuita puede tardar un momento en arrancar.</span></div>
-                </div>
-              )}
-              {serverState === 'error' && (
-                <div className="server-error" role="alert">
-                  <AlertCircle size={20} aria-hidden="true" />
-                  <div><strong>No se pudo conectar con CampaignPilot</strong><p>{startupError}</p>
-                    <Button type="button" variant="outline" onClick={() => { setServerState('waking'); setStartupError(''); void connect() }}><RefreshCw size={15} /> Reintentar</Button>
+          <section className="panel question-panel" aria-labelledby="question-title">
+            <header className="panel-heading compact-heading">
+              <span className="panel-index">02</span>
+              <div><p className="eyebrow">CONSULTA</p><h2 id="question-title">Pregunta de análisis</h2></div>
+            </header>
+            <form onSubmit={submitQuestion} className="question-form">
+              <div className="field-label-row"><label className="field-label" htmlFor="campaign-question">Tu pregunta</label><span className={question.length >= 500 ? 'char-count over-limit' : 'char-count'}>{question.length}<span> / 500</span></span></div>
+              <Textarea
+                id="campaign-question"
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                maxLength={500}
+                placeholder="Ej.: ¿Por qué ha subido el CPA en Meta esta semana?"
+                rows={4}
+                disabled={serverState !== 'ready'}
+              />
+              <Button type="submit" size="lg" className="submit-button" disabled={serverState !== 'ready' || isSubmitting || !scenarioId || !question.trim()}>
+                {isSubmitting ? <><LoaderCircle className="spin" size={16} aria-hidden="true" /> Analizando…</> : <>Lanzar análisis <ArrowUpRight size={16} aria-hidden="true" /></>}
+              </Button>
+              <p className="mode-footnote"><CircleHelp size={14} aria-hidden="true" />{mode === 'live' ? 'En vivo consume cuota diaria; el envío siempre es manual.' : 'Precalculado responde al seleccionar un escenario.'}</p>
+            </form>
+          </section>
+        </aside>
+
+        <section className="result-column" aria-label="Resultado del análisis" aria-live="polite">
+          <div className="result-column-heading"><div><p className="eyebrow">OBSERVABILIDAD DE CAMPAÑA</p><h2>Panel de diagnóstico</h2></div><span className="synthetic-label"><ShieldCheck size={14} aria-hidden="true" /> Datos sintéticos</span></div>
+          {isSubmitting && <div className="panel loading-panel" role="status"><LoaderCircle className="spin" size={21} aria-hidden="true" /><span>Consultando herramientas y verificando evidencias…</span></div>}
+          {requestError && !isSubmitting && (
+            <div className="panel request-error" role="alert">
+              <div className="status-heading status-error"><StatusMark error /><div><span className="eyebrow">ANÁLISIS INTERRUMPIDO</span><h3>No se pudo completar</h3></div></div>
+              <p>{requestError}</p>
+              {suggestPrecomputed && <Button type="button" variant="outline" onClick={() => setMode('precomputed')}>Usar modo precalculado <ArrowUpRight size={14} aria-hidden="true" /></Button>}
+            </div>
+          )}
+          {!response && !requestError && !isSubmitting && (
+            <div className="panel empty-result">
+              <span className="empty-mark"><Activity size={22} aria-hidden="true" /></span>
+              <p className="eyebrow">LISTO PARA ANALIZAR</p>
+              <h3>El diagnóstico aparecerá aquí</h3>
+              <p>Selecciona un escenario para iniciar el análisis precalculado, o cambia a modo en vivo y envía tu pregunta manualmente.</p>
+              <div className="empty-proof"><CheckCircle2 size={15} aria-hidden="true" /> Respuestas verificadas y enlazadas a evidencia</div>
+            </div>
+          )}
+
+          {response && !isSubmitting && (
+            <div className="result-stack">
+              <article className="panel diagnosis-panel">
+                <header className="diagnosis-header">
+                  <div className="result-kicker"><span className="eyebrow">DIAGNÓSTICO</span><span className={`mode-result mode-${response.mode}`}><span className="mode-dot" aria-hidden="true" />{MODE_LABELS[response.mode]}</span></div>
+                  <div className="diagnosis-title-row">
+                    <h3>Resultado del análisis</h3>
+                    {responseStatus && <span className={`status-label status-${responseStatus === 'answered' || responseStatus === 'no_anomaly' ? 'verified' : 'caution'}`}><StatusMark status={responseStatus} />{getStatusLabel(responseStatus)}</span>}
                   </div>
-                </div>
-              )}
-
-              <Card className="question-card">
-                <CardHeader className="question-header">
-                  <div className="step-indicator">01 <span>·</span> PREGUNTA</div>
-                  <CardTitle>¿Qué está pasando?</CardTitle>
-                  <CardDescription>Elige un escenario de ejemplo o escribe tu propia pregunta.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <form onSubmit={submitQuestion} className="question-form">
-                    <div className="field-group">
-                      <label className="field-label" id="scenario-label">Escenario</label>
-                      <Select value={scenarioId} onValueChange={chooseScenario} disabled={serverState !== 'ready' || scenarios.length === 0}>
-                        <SelectTrigger aria-labelledby="scenario-label" className="scenario-select">
-                          <SelectValue placeholder={serverState === 'ready' ? 'Selecciona un escenario' : 'Conectando…'} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {scenarios.map((scenario) => (
-                            <SelectItem key={scenario.scenario_id} value={scenario.scenario_id}>
-                              <span className="scenario-option"><span>{scenario.scenario_id}</span><span>{scenario.question}</span></span>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {selectedScenario && <div className="scenario-meta"><Badge variant="secondary">{selectedScenario.stratum}</Badge><span>{selectedScenario.question}</span></div>}
-                    </div>
-
-                    <div className="field-group">
-                      <div className="field-label-row"><label className="field-label" htmlFor="campaign-question">Tu pregunta</label><span className={question.length > 500 ? 'char-count over-limit' : 'char-count'}>{question.length}<span> / 500</span></span></div>
-                      <Textarea
-                        id="campaign-question"
-                        value={question}
-                        onChange={(event) => setQuestion(event.target.value)}
-                        maxLength={500}
-                        placeholder="Ej.: ¿Por qué ha subido el CPA en Meta esta semana?"
-                        rows={3}
-                        disabled={serverState !== 'ready'}
-                      />
-                    </div>
-
-                    <div className="form-footer">
-                      <div className="field-group mode-field">
-                        <label className="field-label" id="mode-label">Modo de análisis</label>
-                        <Select value={mode} onValueChange={(value) => setMode(value as AskMode)}>
-                          <SelectTrigger aria-labelledby="mode-label" className="mode-select"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="precomputed"><span className="mode-option"><Check size={14} /> Precalculado</span></SelectItem>
-                            <SelectItem value="live"><span className="mode-option"><Radio size={14} /> En vivo (límite diario)</span></SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <Button type="submit" size="lg" className="submit-button" disabled={serverState !== 'ready' || isSubmitting || !scenarioId || !question.trim()}>
-                        {isSubmitting ? <><LoaderCircle className="spin" size={17} /> Analizando…</> : <>Analizar campaña <ArrowUpRight size={17} /></>}
-                      </Button>
-                    </div>
-                    <p className="mode-footnote"><CircleHelp size={13} aria-hidden="true" /> El modo en vivo tiene un límite de uso diario. Las respuestas precalculadas están siempre disponibles.</p>
-                  </form>
-                </CardContent>
-              </Card>
-            </section>
-
-            <section className="answer-column" aria-label="Resultado del análisis" aria-live="polite">
-              {!response && !requestError && (
-                <div className="answer-empty">
-                  <div className="empty-graphic"><span className="empty-orbit orbit-a" /><span className="empty-orbit orbit-b" /><span className="empty-core"><Activity size={25} /></span></div>
-                  <p className="empty-eyebrow">INSIGHTS CON EVIDENCIA</p>
-                  <h2>Tu análisis aparecerá aquí</h2>
-                  <p>Selecciona un escenario y lanza el análisis para descubrir qué hay detrás de tus métricas.</p>
-                  <div className="empty-feature"><span><Check size={13} /></span> Diagnósticos verificados, sin cifras inventadas</div>
-                </div>
-              )}
-              {isSubmitting && (
-                <Card className="loading-card" role="status"><LoaderCircle className="spin" size={24} /><span>Revisando evidencias de campaña…</span></Card>
-              )}
-              {requestError && !isSubmitting && (
-                <div className="request-error" role="alert">
-                  <div className="error-icon"><AlertCircle size={21} /></div>
-                  <div><strong>No se pudo completar el análisis</strong><p>{requestError}</p>
-                    {suggestPrecomputed && <Button variant="outline" onClick={() => setMode('precomputed')}>Prueba el modo precalculado <ArrowUpRight size={14} /></Button>}
+                  <p className="diagnosis-meta"><span>{response.scenario_id}</span><span aria-hidden="true">/</span><span>{stratumLabel(selectedScenario?.stratum ?? 'Escenario')}</span></p>
+                </header>
+                <div className="diagnosis-body">
+                  {response.degraded_reason && <div className="degraded-note"><AlertCircle size={15} aria-hidden="true" /><span>{response.degraded_reason}</span></div>}
+                  <div className="answer-tools">
+                    <span className="answer-tools-label">RESPUESTA</span>
+                    <button type="button" className={`marker-toggle${showMarkers ? ' is-active' : ''}`} aria-pressed={showMarkers} onClick={() => setShowMarkers((current) => !current)}>
+                      <span className="marker-glyph">{'{ev_N}'}</span>{showMarkers ? 'Ocultar marcadores' : 'Mostrar marcadores'}
+                    </button>
                   </div>
+                  <AnswerLines
+                    response={response}
+                    highlightedEvidenceId={highlightedEvidenceId}
+                    pinnedEvidenceId={pinnedEvidenceId}
+                    showMarkers={showMarkers}
+                    onEvidenceHover={setHoveredEvidenceId}
+                    onEvidenceClick={toggleEvidencePin}
+                  />
+                  {pinnedEvidenceId && <p className="pin-hint" role="status">Evidencia {pinnedEvidenceId} fijada. Pulsa de nuevo o Esc para soltar.</p>}
+                  {response.actions.length > 0 && (
+                    <div className="actions-block">
+                      <div className="actions-heading"><p className="eyebrow">SIGUIENTE PASO SUGERIDO</p><span>Solo recomendación</span></div>
+                      <ul className="action-list">
+                        {response.actions.map((action, index) => (
+                          <li className="action-item" key={`${index}-${action}`}>
+                            <span className="action-icon" aria-hidden="true"><ArrowUpRight size={15} /></span>
+                            <span className="action-text">{action.replace(/\s*\(requiere aprobación humana\)\s*/i, '')}</span>
+                            <span className="human-decision"><CircleHelp size={13} aria-hidden="true" />Requiere decisión humana</span>
+                            <Button type="button" variant="outline" size="sm" className="copy-action" onClick={() => void copyAction(action, index)} aria-label={copiedAction === index ? 'Acción copiada' : 'Copiar acción'}>
+                              {copiedAction === index ? <Check size={14} aria-hidden="true" /> : <Clipboard size={14} aria-hidden="true" />}
+                              {copiedAction === index ? 'Copiada' : 'Copiar acción'}
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                      <span className="sr-only" aria-live="polite">{copiedAction !== null ? 'Acción copiada al portapapeles.' : ''}</span>
+                    </div>
+                  )}
                 </div>
-              )}
-              {response && !isSubmitting && (
-                <div className="result-stack">
-                  <Card className="result-card">
-                    <CardHeader className="result-header">
-                      <div className="result-overline"><span className="step-indicator">02 <span>·</span> RESULTADO</span><Badge variant="outline" className="mode-result"><span className={response.mode === 'live' ? 'mode-dot live' : 'mode-dot'} />{MODE_LABELS[response.mode]}</Badge></div>
-                      <div className="result-title-row">
-                        <CardTitle>Resumen del análisis</CardTitle>
-                        {responseStatus && <Badge className={`status-badge ${getStatusTone(responseStatus)}`}>{getStatusLabel(responseStatus)}</Badge>}
-                      </div>
-                      <CardDescription>{response.scenario_id} <span className="dot-separator">·</span> {selectedScenario?.stratum ?? 'Escenario'}</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      {response.degraded_reason && <div className="degraded-note"><AlertCircle size={16} /><span>{response.degraded_reason}</span></div>}
-                      <AnswerLines response={response} highlightedEvidenceId={highlightedEvidenceId} onEvidenceHover={setHighlightedEvidenceId} />
-                      {response.actions.length > 0 && (
-                        <div className="actions-block">
-                          <p className="subsection-label">ACCIONES RECOMENDADAS</p>
-                          <ul className="action-list">
-                            {response.actions.map((action, index) => (
-                              <li key={`${index}-${action}`}><span className="action-check"><Check size={14} /></span><span className="action-text">{action.replace(/\s*\(requiere aprobación humana\)\s*/i, '')}</span><Badge variant="secondary" className="approval-badge">requiere aprobación humana</Badge></li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                  <EvidencePanel response={response} highlightedEvidenceId={highlightedEvidenceId} onEvidenceHover={setHighlightedEvidenceId} />
-                  <AgentJourney response={response} question={submittedQuestion || question} highlightedEvidenceId={highlightedEvidenceId} onEvidenceHover={setHighlightedEvidenceId} />
-                </div>
-              )}
-            </section>
-          </div>
+              </article>
 
-          <footer className="site-footer"><span>CampaignPilot <span className="footer-separator">·</span> Demo de análisis de campañas</span><span>Datos sintéticos <span className="footer-separator">·</span> Solo recomendaciones</span></footer>
-        </div>
-      </main>
-    </TooltipProvider>
+              <div className="result-tabs" role="tablist" aria-label="Detalles del análisis" onKeyDown={handleTabKeyDown}>
+                <button type="button" id="result-tab-evidence" role="tab" aria-selected={activeTab === 'evidence'} aria-controls="result-panel-evidence" tabIndex={activeTab === 'evidence' ? 0 : -1} onClick={() => setActiveTab('evidence')}>
+                  Evidencias <span>{response.evidences.length.toString().padStart(2, '0')}</span>
+                </button>
+                <button type="button" id="result-tab-journey" role="tab" aria-selected={activeTab === 'journey'} aria-controls="result-panel-journey" tabIndex={activeTab === 'journey' ? 0 : -1} onClick={() => setActiveTab('journey')}>
+                  Recorrido del agente
+                </button>
+              </div>
+              <div id="result-panel-evidence" role="tabpanel" aria-labelledby="result-tab-evidence" hidden={activeTab !== 'evidence'}>
+                <EvidencePanel
+                  response={response}
+                  highlightedEvidenceId={highlightedEvidenceId}
+                  pinnedEvidenceId={pinnedEvidenceId}
+                  onEvidenceHover={setHoveredEvidenceId}
+                  onEvidenceClick={toggleEvidencePin}
+                />
+              </div>
+              <div id="result-panel-journey" role="tabpanel" aria-labelledby="result-tab-journey" hidden={activeTab !== 'journey'}>
+                <AgentJourney
+                  response={response}
+                  question={submittedQuestion || question}
+                  highlightedEvidenceId={highlightedEvidenceId}
+                  pinnedEvidenceId={pinnedEvidenceId}
+                  onEvidenceHover={setHoveredEvidenceId}
+                  onEvidenceClick={toggleEvidencePin}
+                />
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      <footer className="site-footer"><span><strong>CampaignPilot</strong><span className="footer-divider">/</span> Análisis de campañas pagadas</span><span>Datos sintéticos · Solo recomienda; no ejecuta</span></footer>
+    </main>
   )
 }
 

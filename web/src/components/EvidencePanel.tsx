@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useMemo } from 'react'
 import { buildEvidenceCards, type EvidenceCard } from '@/lib/evidenceCards'
 import { barFractions } from '@/lib/bars'
@@ -7,7 +8,9 @@ import type { AskResponse, Evidence } from '@/lib/types'
 interface EvidencePanelProps {
   response: AskResponse
   highlightedEvidenceId: string | null
+  pinnedEvidenceId: string | null
   onEvidenceHover: (evidenceId: string | null) => void
+  onEvidenceClick: (evidenceId: string) => void
 }
 
 function evidenceFor(response: AskResponse, evidenceId: string): Evidence | undefined {
@@ -39,40 +42,48 @@ function cardHeading(response: AskResponse, card: EvidenceCard): string {
   return `${label} · ${first.entity} · ${periods.join(' · ')}`
 }
 
-function EvidenceValue({ response, evidenceId, onHover, highlighted }: {
+function EvidenceValue({ response, evidenceId, onHover, onClickEvidence, highlighted, pinned }: {
   response: AskResponse
   evidenceId: string
   onHover: (evidenceId: string | null) => void
+  onClickEvidence: (evidenceId: string) => void
   highlighted: boolean
+  pinned: boolean
 }) {
   const evidence = evidenceFor(response, evidenceId)
   const label = evidenceLabel(response, evidenceId)
   if (!evidence || !label) return null
   const description = `${evidence.evidence_id}: ${evidence.metric}, ${evidence.entity}, ${evidence.period}, ${label}`
 
+  const hasDirection = evidence.metric.includes('.delta_') || evidence.metric.includes('.contrib_')
   return (
-    <span
-      className={`evidence-value${highlighted ? ' is-linked' : ''}`}
-      tabIndex={0}
+    <button
+      type="button"
+      className={`evidence-value${highlighted ? ' is-linked' : ''}${pinned ? ' is-pinned' : ''}`}
       title={description}
       aria-label={description}
+      aria-pressed={pinned}
       onMouseEnter={() => onHover(evidenceId)}
       onMouseLeave={() => onHover(null)}
       onFocus={() => onHover(evidenceId)}
       onBlur={() => onHover(null)}
+      onClick={() => onClickEvidence(evidenceId)}
     >
+      {hasDirection && (evidence.value < 0 ? <ArrowDown size={13} aria-hidden="true" /> : <ArrowUp size={13} aria-hidden="true" />)}
       {label}
-    </span>
+    </button>
   )
 }
 
-function EvidenceBar({ response, evidenceId, label, color, onHover, highlighted, fraction }: {
+function EvidenceBar({ response, evidenceId, label, color, onHover, onClickEvidence, highlighted, pinned, fraction }: {
   response: AskResponse
   evidenceId: string
   label: string
   color: 'reference' | 'current' | 'neutral'
   onHover: (evidenceId: string | null) => void
+  onClickEvidence: (evidenceId: string) => void
   highlighted: boolean
+  pinned: boolean
   fraction?: number
 }) {
   const evidence = evidenceFor(response, evidenceId)
@@ -81,7 +92,7 @@ function EvidenceBar({ response, evidenceId, label, color, onHover, highlighted,
   if (!bar) return null
   return (
     <div className="evidence-bar-row">
-      <div className="evidence-bar-caption"><span>{label}</span><EvidenceValue response={response} evidenceId={evidenceId} onHover={onHover} highlighted={highlighted} /></div>
+        <div className="evidence-bar-caption"><span>{label}</span><EvidenceValue response={response} evidenceId={evidenceId} onHover={onHover} onClickEvidence={onClickEvidence} highlighted={highlighted} pinned={pinned} /></div>
       {/* Sin otra cifra con la que comparar, una barra llena no aporta información: solo la etiqueta. */}
       {fraction !== undefined && (
         <div className="evidence-bar-track" aria-hidden="true">
@@ -92,19 +103,23 @@ function EvidenceBar({ response, evidenceId, label, color, onHover, highlighted,
   )
 }
 
-function EvidenceCardView({ response, card, index, highlightedEvidenceId, onEvidenceHover }: {
+function EvidenceCardView({ response, card, index, highlightedEvidenceId, pinnedEvidenceId, onEvidenceHover, onEvidenceClick }: {
   response: AskResponse
   card: EvidenceCard
   index: number
   highlightedEvidenceId: string | null
+  pinnedEvidenceId: string | null
   onEvidenceHover: (evidenceId: string | null) => void
+  onEvidenceClick: (evidenceId: string) => void
 }) {
   const title = cardHeading(response, card)
   const ids = evidenceIds(card)
   const shared = {
     response,
     onHover: onEvidenceHover,
+    onClickEvidence: onEvidenceClick,
     highlightedEvidenceId,
+    pinnedEvidenceId,
   }
 
   return (
@@ -121,11 +136,11 @@ function EvidenceCardView({ response, card, index, highlightedEvidenceId, onEvid
             const current = evidenceFor(response, card.currentEvidenceId)
             const fractions = barFractions([reference?.value ?? 0, current?.value ?? 0])
             return <>
-              <EvidenceBar {...shared} evidenceId={card.referenceEvidenceId} label="Semana de referencia" color="reference" highlighted={highlightedEvidenceId === card.referenceEvidenceId} fraction={fractions[0]?.fraction} />
-              <EvidenceBar {...shared} evidenceId={card.currentEvidenceId} label="Semana analizada" color="current" highlighted={highlightedEvidenceId === card.currentEvidenceId} fraction={fractions[1]?.fraction} />
+              <EvidenceBar {...shared} evidenceId={card.referenceEvidenceId} label="Semana de referencia" color="reference" highlighted={highlightedEvidenceId === card.referenceEvidenceId} pinned={pinnedEvidenceId === card.referenceEvidenceId} fraction={fractions[0]?.fraction} />
+              <EvidenceBar {...shared} evidenceId={card.currentEvidenceId} label="Semana analizada" color="current" highlighted={highlightedEvidenceId === card.currentEvidenceId} pinned={pinnedEvidenceId === card.currentEvidenceId} fraction={fractions[1]?.fraction} />
             </>
           })()}
-          {card.deltaEvidenceIds.length > 0 && <div className="evidence-badges"><span>Variación citada</span>{card.deltaEvidenceIds.map((id) => <EvidenceValue key={id} {...shared} evidenceId={id} highlighted={highlightedEvidenceId === id} />)}</div>}
+          {card.deltaEvidenceIds.length > 0 && <div className="evidence-badges"><span>Variación citada</span>{card.deltaEvidenceIds.map((id) => <EvidenceValue key={id} {...shared} evidenceId={id} highlighted={highlightedEvidenceId === id} pinned={pinnedEvidenceId === id} />)}</div>}
         </div>
       )}
 
@@ -138,7 +153,7 @@ function EvidenceCardView({ response, card, index, highlightedEvidenceId, onEvid
           <div className="evidence-chart" aria-label={`${title}: comparación de conteos`}>
             {[{ evidence: first, label: 'Conversiones de plataforma', color: 'current' as const }, { evidence: second, label: 'Pedidos de tienda', color: 'reference' as const }].map((item, barIndex) => (
               <div className="evidence-bar-row" key={item.evidence.evidence_id}>
-                <div className="evidence-bar-caption"><span>{item.label}</span><EvidenceValue {...shared} evidenceId={item.evidence.evidence_id} highlighted={highlightedEvidenceId === item.evidence.evidence_id} /></div>
+                <div className="evidence-bar-caption"><span>{item.label}</span><EvidenceValue {...shared} evidenceId={item.evidence.evidence_id} highlighted={highlightedEvidenceId === item.evidence.evidence_id} pinned={pinnedEvidenceId === item.evidence.evidence_id} /></div>
                 <div className="evidence-bar-track" aria-hidden="true"><span className={`evidence-bar-fill ${item.color}`} style={{ width: `${(fractions[barIndex]?.fraction ?? 0) * 100}%` }} /></div>
               </div>
             ))}
@@ -148,9 +163,9 @@ function EvidenceCardView({ response, card, index, highlightedEvidenceId, onEvid
 
       {card.type === 'kpi' && (
         <div className="evidence-kpi">
-          <EvidenceValue {...shared} evidenceId={card.valueEvidenceId} highlighted={highlightedEvidenceId === card.valueEvidenceId} />
+          <EvidenceValue {...shared} evidenceId={card.valueEvidenceId} highlighted={highlightedEvidenceId === card.valueEvidenceId} pinned={pinnedEvidenceId === card.valueEvidenceId} />
           <div className="evidence-badges" aria-label="Variaciones y cuotas citadas">
-            {card.badgeEvidenceIds.map((id) => <EvidenceValue key={id} {...shared} evidenceId={id} highlighted={highlightedEvidenceId === id} />)}
+            {card.badgeEvidenceIds.map((id) => <EvidenceValue key={id} {...shared} evidenceId={id} highlighted={highlightedEvidenceId === id} pinned={pinnedEvidenceId === id} />)}
           </div>
         </div>
       )}
@@ -168,7 +183,7 @@ function EvidenceCardView({ response, card, index, highlightedEvidenceId, onEvid
                 <div className="diverging-track" aria-hidden="true">
                   <span className={`diverging-fill${bar.negative ? ' negative' : ' positive'}`} style={{ width: `${bar.fraction * 50}%`, left: bar.negative ? `${50 - bar.fraction * 50}%` : '50%' }} />
                 </div>
-                <EvidenceValue {...shared} evidenceId={id} highlighted={highlightedEvidenceId === id} />
+                <EvidenceValue {...shared} evidenceId={id} highlighted={highlightedEvidenceId === id} pinned={pinnedEvidenceId === id} />
               </div>
             )
           })}
@@ -178,20 +193,22 @@ function EvidenceCardView({ response, card, index, highlightedEvidenceId, onEvid
       {card.type === 'contribution' && (
         <div className="single-contribution">
           <span className="contribution-label">contribución citada</span>
-          <EvidenceBar {...shared} evidenceId={card.evidenceId} label="Impacto" color="current" highlighted={highlightedEvidenceId === card.evidenceId} />
+          <EvidenceBar {...shared} evidenceId={card.evidenceId} label="Impacto" color="current" highlighted={highlightedEvidenceId === card.evidenceId} pinned={pinnedEvidenceId === card.evidenceId} />
         </div>
       )}
 
-      {card.type === 'waterfall' && <Waterfall response={response} card={card} highlightedEvidenceId={highlightedEvidenceId} onEvidenceHover={onEvidenceHover} />}
+      {card.type === 'waterfall' && <Waterfall response={response} card={card} highlightedEvidenceId={highlightedEvidenceId} pinnedEvidenceId={pinnedEvidenceId} onEvidenceHover={onEvidenceHover} onEvidenceClick={onEvidenceClick} />}
     </article>
   )
 }
 
-function Waterfall({ response, card, highlightedEvidenceId, onEvidenceHover }: {
+function Waterfall({ response, card, highlightedEvidenceId, pinnedEvidenceId, onEvidenceHover, onEvidenceClick }: {
   response: AskResponse
   card: Extract<EvidenceCard, { type: 'waterfall' }>
   highlightedEvidenceId: string | null
+  pinnedEvidenceId: string | null
   onEvidenceHover: (evidenceId: string | null) => void
+  onEvidenceClick: (evidenceId: string) => void
 }) {
   const ids = [card.referenceEvidenceId, ...card.contributionEvidenceIds, card.currentEvidenceId]
   const values = ids.map((id) => evidenceFor(response, id)?.value ?? 0)
@@ -230,11 +247,11 @@ function Waterfall({ response, card, highlightedEvidenceId, onEvidenceHover }: {
         <line x1="8" x2={width - 8} y1={zeroY} y2={zeroY} className="waterfall-baseline" />
         {rects.map((rect, index) => {
           if (!rect) return null
-          const fill = rect.isReference ? '#4f7cc4' : rect.isCurrent ? '#1f8a5b' : '#829b81'
+          const fill = rect.isReference ? 'reference' : rect.isCurrent ? 'current' : 'contribution'
           return (
             <g key={rect.id}>
               {!rect.isCurrent && index < rects.length - 2 && <line x1={rect.x + barWidth} x2={rect.x + barWidth + gap} y1={y(normalized[index] ?? 0)} y2={y(normalized[index] ?? 0)} className="waterfall-connector" />}
-              <rect x={rect.x} y={rect.y} width={barWidth} height={rect.height} rx="5" fill={fill} />
+              <rect x={rect.x} y={rect.y} width={barWidth} height={rect.height} rx="5" className={`waterfall-bar ${fill}`} />
               <text x={rect.x + barWidth / 2} y={rect.y - 4} textAnchor="middle" className="waterfall-value">{evidenceLabel(response, rect.id)}</text>
               <text x={rect.x + barWidth / 2} y="139" textAnchor="middle" className="waterfall-label">{rect.isReference ? 'Referencia' : rect.isCurrent ? 'Actual' : 'Contribución'}</text>
               <title>{`${rect.evidence.evidence_id} · ${rect.evidence.metric} · ${rect.evidence.entity} · ${rect.evidence.period}`}</title>
@@ -243,14 +260,14 @@ function Waterfall({ response, card, highlightedEvidenceId, onEvidenceHover }: {
         })}
       </svg>
       <div className="waterfall-evidence-list" aria-label="Evidencias de la cascada">
-        {ids.map((id) => <EvidenceValue key={id} response={response} evidenceId={id} onHover={onEvidenceHover} highlighted={highlightedEvidenceId === id} />)}
+        {ids.map((id) => <EvidenceValue key={id} response={response} evidenceId={id} onHover={onEvidenceHover} onClickEvidence={onEvidenceClick} highlighted={highlightedEvidenceId === id} pinned={pinnedEvidenceId === id} />)}
       </div>
-      {card.deltaEvidenceIds.length > 0 && <div className="evidence-badges"><span>Variación citada</span>{card.deltaEvidenceIds.map((id) => <EvidenceValue key={id} response={response} evidenceId={id} onHover={onEvidenceHover} highlighted={highlightedEvidenceId === id} />)}</div>}
+      {card.deltaEvidenceIds.length > 0 && <div className="evidence-badges"><span>Variación citada</span>{card.deltaEvidenceIds.map((id) => <EvidenceValue key={id} response={response} evidenceId={id} onHover={onEvidenceHover} onClickEvidence={onEvidenceClick} highlighted={highlightedEvidenceId === id} pinned={pinnedEvidenceId === id} />)}</div>}
     </div>
   )
 }
 
-export function EvidencePanel({ response, highlightedEvidenceId, onEvidenceHover }: EvidencePanelProps) {
+export function EvidencePanel({ response, highlightedEvidenceId, pinnedEvidenceId, onEvidenceHover, onEvidenceClick }: EvidencePanelProps) {
   const cards = useMemo(() => buildEvidenceCards(response), [response])
   if (cards.length === 0) return null
 
@@ -261,7 +278,7 @@ export function EvidencePanel({ response, highlightedEvidenceId, onEvidenceHover
         <span className="evidence-panel-note">Cada cifra está enlazada a su evidencia</span>
       </header>
       <div className="evidence-grid">
-        {cards.map((card, index) => <EvidenceCardView key={`${card.type}-${index}`} response={response} card={card} index={index} highlightedEvidenceId={highlightedEvidenceId} onEvidenceHover={onEvidenceHover} />)}
+        {cards.map((card, index) => <EvidenceCardView key={`${card.type}-${index}`} response={response} card={card} index={index} highlightedEvidenceId={highlightedEvidenceId} pinnedEvidenceId={pinnedEvidenceId} onEvidenceHover={onEvidenceHover} onEvidenceClick={onEvidenceClick} />)}
       </div>
     </section>
   )
