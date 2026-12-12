@@ -11,7 +11,7 @@
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado), con `main` y `fase-4-agente-mvp` subidas (commits locales desde `ddda5bd` sin subir).
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0.
-- **Siguiente acción:** hito 4A cumplido (D4, T4.1-T4.4, smoke offline del bucle; precalculados en `eval/precomputed/` con Groq `gpt-oss-120b`, 6/8 respondidos y 2 abstenciones). Siguiente: T4.5 (UI mínima, Luna) y T4.6 (despliegue, con el usuario: Space de HF sin `OPENROUTER_API_KEY`, Enmienda 2 de ADR-005).
+- **Siguiente acción:** hito 4A cumplido y T4.5 hecho (UI en `web/`, probada en local en modo precalculado; segmentos de cifras en la API, T4.5a). Siguiente: T4.6 (despliegue, carril completo): punto de entrada de producción en `api/` que lea la configuración del entorno (hoy `create_app` exige `ApiConfig`), Dockerfile para el Space de HF sin `OPENROUTER_API_KEY` (Enmienda 2 de ADR-005), Vercel para `web/`; el usuario crea el Space, el proyecto de Vercel y el secreto de Groq. Pendiente menor: la latencia de la traza en los precalculados es la de la caché (~1 ms).
 
 > Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.3); aquí no se duplican.
 
