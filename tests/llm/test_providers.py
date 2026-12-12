@@ -395,3 +395,43 @@ def test_demo_raises_last_error_when_every_provider_fails():
 
     assert error.value.provider == "openrouter"
     assert [t["provider"] for t in trace] == ["groq", "openrouter"]
+
+
+# --- T4.9b: la temperatura sale de Settings, no de un literal ---
+
+
+@pytest.mark.parametrize("factory", ["groq", "openrouter"])
+def test_t49b_proveedor_envia_la_temperatura_con_la_que_se_construye(factory):
+    """El proveedor envía su `temperature`; 0.25 solo prueba el paso (Settings exige 0)."""
+    from campaignpilot.llm.providers import GroqProvider, OpenRouterProvider
+
+    cls = GroqProvider if factory == "groq" else OpenRouterProvider
+    client = _T49bClient()
+    cls(client, "modelo-test", temperature=0.25).chat(
+        ChatRequest(messages=[ChatMessage(role="user", content="hola")], max_tokens=16)
+    )
+    assert client.sent["temperature"] == 0.25
+
+
+@pytest.mark.parametrize("factory", [make_groq, make_openrouter])
+def test_t49b_fabricas_pasan_la_temperatura_de_settings(factory):
+    settings = Settings(_env_file=None, groq_api_key="gsk_falsa", openrouter_api_key="sk-or-falsa")
+    assert factory(settings).temperature == settings.llm_temperature == 0.0
+
+
+class _T49bClient:
+    """Cliente falso que guarda los argumentos enviados al SDK."""
+
+    def __init__(self):
+        from types import SimpleNamespace
+
+        self.sent = {}
+
+        def create(**kwargs):
+            self.sent = kwargs
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content="ok", tool_calls=None))],
+                usage=SimpleNamespace(prompt_tokens=1, completion_tokens=1),
+            )
+
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=create))
