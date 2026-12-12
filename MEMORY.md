@@ -11,7 +11,7 @@
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado), con `main` y `fase-4-agente-mvp` subidas (commits locales desde `ddda5bd` sin subir).
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0.
-- **Siguiente acción:** hito 4A cumplido y T4.5 hecho (UI en `web/`, probada en local en modo precalculado; segmentos de cifras en la API, T4.5a). Siguiente: T4.6 (despliegue, carril completo): punto de entrada de producción en `api/` que lea la configuración del entorno (hoy `create_app` exige `ApiConfig`), Dockerfile para el Space de HF sin `OPENROUTER_API_KEY` (Enmienda 2 de ADR-005), Vercel para `web/`; el usuario crea el Space, el proyecto de Vercel y el secreto de Groq. Pendiente menor: la latencia de la traza en los precalculados es la de la caché (~1 ms).
+- **Siguiente acción:** hito 4B cumplido: MVP público. API en HF (`JLCorchero/campaignpilot-api`, secreto `GROQ_API_KEY`, variables `TRUSTED_PROXIES` y `ALLOWED_ORIGIN`) y web en Vercel (`https://campaingpilot.vercel.app`, producción desde la rama de la fase hasta el merge; despliegue por CLI con `.vercelignore`). Siguiente: cierre de la Fase 4 (entregable 5A, auditoría de Neon en medium y otro worker, YAGNI, merge con visto bueno; al fusionar, la rama de producción de Vercel vuelve a `main`). Pendiente menor: latencia de la traza en los precalculados (~1 ms, de la caché).
 
 > Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.3); aquí no se duplican.
 

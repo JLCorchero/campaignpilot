@@ -22,7 +22,15 @@ Sin respaldo de OpenRouter de momento (Enmienda 2 de ADR-005).
 4. Mientras la Fase 4 no esté fusionada, *Settings → Git → Production Branch* apunta a la rama
    de la fase; al fusionar, vuelve a `main`.
 
+### Alternativa por CLI (la usada en la Fase 4)
+Desde la raíz del repo, con `npx vercel login` hecho por el usuario: `npx vercel link --project <proyecto>`
+y `npx vercel deploy --prod`. El `.vercelignore` de la raíz solo deja subir `web/` (nunca `.env`).
+
 ## 3. Comprobación
 - `GET https://<usuario>-<space>.hf.space/api/health` → `{"status":"ok"}` (el primer arranque
   tarda 30-60 s).
 - En la web: una pregunta precalculada y una en vivo.
+
+## Estado actual (2026-12-12)
+- API: `https://jlcorchero-campaignpilot-api.hf.space` (`TRUSTED_PROXIES=10.0.0.0/8`, el proxy de HF llega desde 10.20.x.x).
+- Web: `https://campaingpilot.vercel.app` (`ALLOWED_ORIGIN` del Space).

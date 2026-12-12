@@ -13,3 +13,5 @@ web/dist/
 
 # Paquete del Space de HF
 build/
+.vercel/
+.env*.local
