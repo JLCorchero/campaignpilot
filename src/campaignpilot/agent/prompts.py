@@ -5,7 +5,17 @@ from typing import Any
 
 from campaignpilot.agent.tools import TOOL_REGISTRY
 from campaignpilot.agent.verifier import LEVER_TABLE
+from campaignpilot.contracts import AgentAnswer
 from campaignpilot.llm.providers import ToolSchema
+
+
+def _list_limit(field: str) -> int:
+    """Máximo de elementos de una lista del contrato `AgentAnswer` (fuente única)."""
+    return next(
+        meta.max_length
+        for meta in AgentAnswer.model_fields[field].metadata
+        if getattr(meta, "max_length", None) is not None
+    )
 
 
 def _lever_table() -> str:
@@ -76,7 +86,8 @@ def context_message(
     )
 
 
-SYNTHESIS_PROMPT = """Redacta la respuesta final como JSON que cumpla el esquema de AgentAnswer.
+SYNTHESIS_PROMPT = (
+    """Redacta la respuesta final como JSON que cumpla el esquema de AgentAnswer.
 Las cifras solo pueden aparecer como marcadores {ev_N} con referencias del libro de evidencias.
 Cada evidence_id de refs debe aparecer como marcador entre llaves dentro de text_template, y
 cada marcador del texto debe tener su referencia. Ejemplo de claim:
@@ -86,6 +97,7 @@ cada marcador del texto debe tener su referencia. Ejemplo de claim:
            "period": "2026-W48/2026-W47"}]}
 Nunca escribas el número, el porcentaje ni la fecha de una cifra en text_template: sustitúyelos
 por su marcador {ev_N}. Si no hay evidencia suficiente, abstente con insufficient_data.
+Listas: como máximo {max_causes} causas en root_causes y como máximo {max_actions} acciones.
 Elige el estado así:
 - no_anomaly: la pregunta es si hay algún problema, detect_anomalies no encontró nada y la
   comparación de all no muestra cambios relevantes. Cita esas evidencias; root_causes y
@@ -96,8 +108,10 @@ Elige el estado así:
   detect_anomalies no encuentre nada no basta para decir no_anomaly: una caída de cvr o de
   conversiones puede no detectarse y se ve en compare_periods o decompose_metric.
 {root_cause_convention}
-{scale_convention}""".replace("{root_cause_convention}", ROOT_CAUSE_CONVENTION).replace(
-    "{scale_convention}", SCALE_CONVENTION
+{scale_convention}""".replace("{root_cause_convention}", ROOT_CAUSE_CONVENTION)
+    .replace("{scale_convention}", SCALE_CONVENTION)
+    .replace("{max_causes}", str(_list_limit("root_causes")))
+    .replace("{max_actions}", str(_list_limit("actions")))
 )
 
 DATA_OPEN = "<<<DATOS"
