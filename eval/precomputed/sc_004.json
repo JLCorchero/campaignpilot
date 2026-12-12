@@ -1,0 +1,55 @@
+{
+  "scenario_id": "sc_004",
+  "mode": "precomputed",
+  "status": "insufficient_data",
+  "text_lines": [],
+  "actions": [],
+  "evidences": [],
+  "trace": [
+    {
+      "step": 1,
+      "kind": "tool",
+      "tool": "detect_anomalies",
+      "args": {
+        "week": "2026-W48"
+      },
+      "latency_ms": 1.736261008772999,
+      "tokens_in": 1348,
+      "tokens_out": 51,
+      "verdict": "ok",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "error_type": null,
+      "http_status": null
+    },
+    {
+      "step": 2,
+      "kind": "synthesis",
+      "tool": null,
+      "args": null,
+      "latency_ms": 0.7663249998586252,
+      "tokens_in": 1481,
+      "tokens_out": 119,
+      "verdict": "no_verificado",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "error_type": null,
+      "http_status": null
+    },
+    {
+      "step": 3,
+      "kind": "synthesis",
+      "tool": null,
+      "args": null,
+      "latency_ms": 0.9443449962418526,
+      "tokens_in": 1546,
+      "tokens_out": 342,
+      "verdict": "sin_evidencias",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "error_type": null,
+      "http_status": null
+    }
+  ],
+  "degraded_reason": "sin_evidencias"
+}

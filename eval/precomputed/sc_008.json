@@ -1,0 +1,63 @@
+{
+  "scenario_id": "sc_008",
+  "mode": "precomputed",
+  "status": "answered",
+  "text_lines": [
+    "El día viernes es el que mejor convierte Meta en 2026-W48 con 52 conversiones (17,6 % de participación)."
+  ],
+  "actions": [],
+  "evidences": [
+    {
+      "evidence_id": "ev_1",
+      "metric": "conversions",
+      "entity": "meta|weekday=fri",
+      "period": "2026-W48",
+      "value": 52.0,
+      "unit": "count"
+    },
+    {
+      "evidence_id": "ev_2",
+      "metric": "conversions.share",
+      "entity": "meta|weekday=fri",
+      "period": "2026-W48",
+      "value": 0.17627118644067796,
+      "unit": "ratio"
+    }
+  ],
+  "trace": [
+    {
+      "step": 1,
+      "kind": "tool",
+      "tool": "aggregate",
+      "args": {
+        "dim": "weekday",
+        "metric": "conversions",
+        "period": "2026-W48",
+        "scope_entity": "meta"
+      },
+      "latency_ms": 1.4814300084253773,
+      "tokens_in": 1347,
+      "tokens_out": 85,
+      "verdict": "ok",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "error_type": null,
+      "http_status": null
+    },
+    {
+      "step": 2,
+      "kind": "synthesis",
+      "tool": null,
+      "args": null,
+      "latency_ms": 1.167412003269419,
+      "tokens_in": 2425,
+      "tokens_out": 291,
+      "verdict": "verificado",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "error_type": null,
+      "http_status": null
+    }
+  ],
+  "degraded_reason": null
+}

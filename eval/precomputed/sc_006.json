@@ -1,0 +1,141 @@
+{
+  "scenario_id": "sc_006",
+  "mode": "precomputed",
+  "status": "answered",
+  "text_lines": [
+    "El gasto total en 2026-W48 es 19.843,65 €, con un incremento absoluto de +87,33 € y un incremento porcentual de +0,4 % frente a 2026-W47.",
+    "El CPA medio en 2026-W48 es 12,54 €, lo que representa un aumento absoluto de +0,31 € y un aumento porcentual de +2,5 % respecto a 2026-W47.",
+    "El ROAS en 2026-W48 es 4,91, con una disminución absoluta de −0,13 y una disminución porcentual de −2,5 % frente a 2026-W47."
+  ],
+  "actions": [],
+  "evidences": [
+    {
+      "evidence_id": "ev_1",
+      "metric": "spend",
+      "entity": "all",
+      "period": "2026-W48",
+      "value": 19843.653201405978,
+      "unit": "EUR"
+    },
+    {
+      "evidence_id": "ev_3",
+      "metric": "spend.delta_abs",
+      "entity": "all",
+      "period": "2026-W48/2026-W47",
+      "value": 87.3324093377123,
+      "unit": "EUR"
+    },
+    {
+      "evidence_id": "ev_4",
+      "metric": "spend.delta_pct",
+      "entity": "all",
+      "period": "2026-W48/2026-W47",
+      "value": 0.00442047941298738,
+      "unit": "ratio"
+    },
+    {
+      "evidence_id": "ev_5",
+      "metric": "cpa",
+      "entity": "all",
+      "period": "2026-W48",
+      "value": 12.543396461065726,
+      "unit": "EUR"
+    },
+    {
+      "evidence_id": "ev_7",
+      "metric": "cpa.delta_abs",
+      "entity": "all",
+      "period": "2026-W48/2026-W47",
+      "value": 0.31038049074481755,
+      "unit": "EUR"
+    },
+    {
+      "evidence_id": "ev_8",
+      "metric": "cpa.delta_pct",
+      "entity": "all",
+      "period": "2026-W48/2026-W47",
+      "value": 0.025372360462689345,
+      "unit": "ratio"
+    },
+    {
+      "evidence_id": "ev_9",
+      "metric": "roas",
+      "entity": "all",
+      "period": "2026-W48",
+      "value": 4.909831824368755,
+      "unit": "ratio"
+    },
+    {
+      "evidence_id": "ev_11",
+      "metric": "roas.delta_abs",
+      "entity": "all",
+      "period": "2026-W48/2026-W47",
+      "value": -0.12764458874739226,
+      "unit": "ratio"
+    },
+    {
+      "evidence_id": "ev_12",
+      "metric": "roas.delta_pct",
+      "entity": "all",
+      "period": "2026-W48/2026-W47",
+      "value": -0.025338994821899767,
+      "unit": "ratio"
+    }
+  ],
+  "trace": [
+    {
+      "step": 1,
+      "kind": "tool",
+      "tool": "detect_anomalies",
+      "args": {
+        "week": "2026-W48"
+      },
+      "latency_ms": 2.2962740040384233,
+      "tokens_in": 1347,
+      "tokens_out": 47,
+      "verdict": "ok",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "error_type": null,
+      "http_status": null
+    },
+    {
+      "step": 2,
+      "kind": "tool",
+      "tool": "compare_periods",
+      "args": {
+        "current": "2026-W48",
+        "entity": "all",
+        "metrics": [
+          "spend",
+          "cpa",
+          "roas"
+        ],
+        "reference": "2026-W47"
+      },
+      "latency_ms": 3.809778005233966,
+      "tokens_in": 1397,
+      "tokens_out": 92,
+      "verdict": "ok",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "error_type": null,
+      "http_status": null
+    },
+    {
+      "step": 3,
+      "kind": "synthesis",
+      "tool": null,
+      "args": null,
+      "latency_ms": 1.1062010016757995,
+      "tokens_in": 2249,
+      "tokens_out": 847,
+      "verdict": "verificado",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "error_type": null,
+      "http_status": null
+    }
+  ],
+  "degraded_reason": null
+}
