@@ -52,7 +52,7 @@ La Fase 3 dejó la capa determinista del agente A: 7 herramientas tipadas, el li
 - Endpoints: `GET /api/health`, `GET /api/scenarios`, `POST /api/ask` (modos `precomputed` y `live`). `scenario_id` desconocido → 404; `question` de más de 500 caracteres → 422.
 - **Límites del modo en vivo:** 20 preguntas al día en total y 3 por IP, con respuesta 429 en español.
   - Son **best-effort durante la vida del contenedor**: en HF Spaces gratis el disco es efímero y el contador se pierde al reiniciar. El tope duro real es la cuota gratuita de Groq.
-  - La IP sale del primer valor de `X-Forwarded-For` **solo** si la petición llega del proxy de confianza configurado; si no, de `request.client.host`.
+  - La IP sale de `X-Forwarded-For` **solo** si la petición llega del proxy de confianza configurado (IP o red CIDR); si no, de `request.client.host`. Se toma la IP más a la derecha que no sea de confianza (Enmienda 3).
   - El contador se escribe con `threading.Lock` y escritura atómica (fichero temporal + `os.replace`).
 - **CORS:** solo el origen de Vercel configurado.
 - **DuckDB:** una conexión en memoria por petición; el mundo del escenario se materializa en ella.
@@ -88,3 +88,8 @@ Una línea por paso: `step`, `tool`, `args`, `latency_ms`, `tokens_in`, `tokens_
 - **Evidencia:** la llamada de humo de T4.4 a OpenRouter `nvidia/nemotron-3.5-super-vl:free` devuelve 404 porque la cuenta excluye los endpoints gratuitos que pueden entrenar con los datos (ajuste de privacidad de la cuenta, compartida con otros proyectos).
 - **Decisión:** el despliegue de la Fase 4 no configura `OPENROUTER_API_KEY`; `build_provider_chain` ya omite los proveedores sin clave, así que la demo en vivo usa solo Groq y, si se agota la cuota, el modo precalculado cubre la demo. Sin cambios de código.
 - **Revisión:** en la Fase 6 se valora la bolsa prepago de OpenRouter (acuerdo de presupuesto del 2026-12-07) o reactivar `:free`.
+
+## Enmienda 3 (2026-12-12, aprobada por el usuario): IP más a la derecha no fiable
+- **Evidencia (auditoría de cierre de la Fase 4, P1):** cada proxy añade al final de `X-Forwarded-For` la IP que le habló, así que el primer valor lo escribe el cliente. Con la regla del «primer valor», cambiar esa cabecera en cada petición saltaba el límite de 3 preguntas por IP y podía agotar las 20 diarias.
+- **Decisión:** se lee la cabecera de derecha a izquierda, se saltan las IP de confianza y se usa la primera que no lo es. Si esa entrada no es una IP válida, o todas son de confianza, se usa el host (conservador).
+- **Consecuencias:** cambian los tests de «primer valor» de T4.3 (T4.9a). En HF Spaces, `TRUSTED_PROXIES=10.0.0.0/8`.

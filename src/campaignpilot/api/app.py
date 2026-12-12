@@ -4,11 +4,11 @@ import json
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from campaignpilot.agent.loop import run_agent
 from campaignpilot.agent.render import render_segments
@@ -44,7 +44,7 @@ class AskRequest(BaseModel):
     """Cuerpo de una pregunta: escenario de la lista cerrada, texto y modo."""
 
     scenario_id: str
-    question: str = Field(min_length=1, max_length=500)
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
     mode: Literal["precomputed", "live"]
 
 

@@ -106,14 +106,24 @@ def _is_trusted(host: str, trusted_proxies: frozenset[str]) -> bool:
 
 
 def client_ip(request: Request, trusted_proxies: frozenset[str]) -> str:
-    """IP del cliente: el primer valor de X-Forwarded-For solo si llega de un proxy de confianza.
+    """IP del cliente para el límite por IP (Enmienda 3 de ADR-005).
 
+    Solo si la petición llega de un proxy de confianza se lee `X-Forwarded-For`, de derecha a
+    izquierda: cada proxy añade al final la IP que le habló, así que el primer valor lo controla
+    el cliente. Se saltan las IP de confianza y se devuelve la primera que no lo es; si esa
+    entrada no es una IP válida, o todas son de confianza, se usa el host (conservador).
     Los proxies de confianza son IP exactas o redes en notación CIDR (`10.0.0.0/8`).
     """
     host = request.client.host if request.client else "desconocida"
     forwarded = request.headers.get("x-forwarded-for")
-    if _is_trusted(host, trusted_proxies) and forwarded:
-        first = forwarded.split(",")[0].strip()
-        if first:
-            return first
+    if not forwarded or not _is_trusted(host, trusted_proxies):
+        return host
+    for raw in reversed(forwarded.split(",")):
+        entry = raw.strip()
+        try:
+            ipaddress.ip_address(entry)
+        except ValueError:
+            return host
+        if not _is_trusted(entry, trusted_proxies):
+            return entry
     return host
