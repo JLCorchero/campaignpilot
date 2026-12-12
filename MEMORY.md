@@ -11,7 +11,7 @@
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado). `main` subida en `2641e66`; ramas `docs-memoria-ui` y `fase-5-benchmark` sin subir.
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0.
-- **Siguiente acción:** T5.0a (offline; carril completo, Opus): quitar `pending_tool_turn` de la síntesis, semana sana solo en prompts, convención de causa principal, proveedor `bench` de OpenRouter con ruta fija y comprobación de origen, `cache_key` ampliado, contador de coste persistente y aislamiento de `EVAL_LLM_API_KEY`. Después, T5.0b (canario de pago), cuando el usuario cargue 15 € en OpenRouter y guarde `EVAL_LLM_API_KEY` en `.env`.
+- **Siguiente acción:** T5.0b, el canario de pago (ADR-006, Enmienda 1). T5.0a1-a3 están cerrados (`eea0360`, `ea5aaf4`, T5.0a3). Requisito del usuario: `EVAL_ANTHROPIC_API_KEY` (consola de Claude, en un espacio de trabajo con límite de gasto) y `EVAL_OPENROUTER_API_KEY` (OpenRouter con 5 € de crédito) en `.env`. Topes: 15 $ en Anthropic, 5 € en OpenRouter y uno global, con corte al 80 %. El canario lleva A con Haiku ×3 y Opus ×1 por Anthropic y `gpt-oss` ×3 por OpenRouter; mide el razonamiento oculto, `finish_reason`, la latencia y si el esquema estricto se acepta en la capa de Anthropic.
 
 > Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.3); aquí no se duplican.
 
