@@ -1,14 +1,44 @@
-"""Límites del modo en vivo y resolución de la IP cliente (T4.3). Stub de la Entrega 1."""
+"""Límites del modo en vivo y resolución de la IP cliente (T4.3)."""
 
+import json
+import os
+import threading
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from fastapi import Request
 
+# Un único cerrojo por proceso: serializa la lectura-modificación-escritura del fichero
+# aunque existan varias instancias de LiveLimiter sobre la misma ruta.
+_LOCK = threading.Lock()
+
+
+def _empty_state(today: str) -> dict[str, Any]:
+    return {"date": today, "total": 0, "per_ip": {}}
+
+
+def _valid_state(state: Any) -> bool:
+    """Comprueba la forma del estado: fecha, total entero y contadores por IP enteros."""
+    if not isinstance(state, dict):
+        return False
+    if not isinstance(state.get("date"), str):
+        return False
+    total = state.get("total")
+    if not isinstance(total, int) or isinstance(total, bool):
+        return False
+    per_ip = state.get("per_ip")
+    if not isinstance(per_ip, dict):
+        return False
+    return all(
+        isinstance(key, str) and isinstance(value, int) and not isinstance(value, bool)
+        for key, value in per_ip.items()
+    )
+
 
 class LiveLimiter:
-    """Contador diario y por IP persistido en JSON. Stub: aún no limita nada."""
+    """Contador diario y por IP persistido en JSON."""
 
     def __init__(
         self,
@@ -22,11 +52,44 @@ class LiveLimiter:
         self.per_ip_limit = per_ip_limit
         self.today = today
 
+    def _load(self, today: str) -> dict[str, Any]:
+        """Lee el estado; fichero inexistente, corrupto o de otro día → estado vacío."""
+        try:
+            state = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return _empty_state(today)
+        if not _valid_state(state) or state["date"] != today:
+            return _empty_state(today)
+        return state
+
+    def _save(self, state: dict[str, Any]) -> None:
+        """Escritura atómica: fichero temporal y reemplazo con `os.replace`."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        tmp.write_text(json.dumps(state, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+        os.replace(tmp, self.path)
+
     def try_acquire(self, ip: str) -> bool:
-        """Stub: concede siempre la llamada."""
-        return True
+        """Concede una llamada en vivo si quedan cupo diario y cupo de la IP."""
+        with _LOCK:
+            today = self.today().isoformat()
+            state = self._load(today)
+            if state["total"] >= self.daily_limit:
+                return False
+            if state["per_ip"].get(ip, 0) >= self.per_ip_limit:
+                return False
+            state["total"] += 1
+            state["per_ip"][ip] = state["per_ip"].get(ip, 0) + 1
+            self._save(state)
+            return True
 
 
 def client_ip(request: Request, trusted_proxies: frozenset[str]) -> str:
-    """Stub: devuelve siempre el host directo del cliente."""
-    return request.client.host if request.client else "desconocida"
+    """IP del cliente: el primer valor de X-Forwarded-For solo si llega de un proxy de confianza."""
+    host = request.client.host if request.client else "desconocida"
+    forwarded = request.headers.get("x-forwarded-for")
+    if host in trusted_proxies and forwarded:
+        first = forwarded.split(",")[0].strip()
+        if first:
+            return first
+    return host
