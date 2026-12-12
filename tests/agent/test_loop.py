@@ -786,3 +786,76 @@ def test_t50a1_loop_has_no_deterministic_healthy_shortcut():
     )
     assert "pending_tool_turn" not in source
     assert "detect_anomalies" not in source
+
+
+# --- T5.0c: el reintento de síntesis explica qué regla del esquema se incumplió ---
+
+
+def _contract_max_length(model, field: str) -> int:
+    """Lee el límite del contrato para no escribir el literal en el test."""
+    return next(
+        m.max_length for m in model.model_fields[field].metadata if hasattr(m, "max_length")
+    )
+
+
+def _retry_note_payload(provider) -> dict:
+    """Extrae los datos envueltos de la nota de reintento de la segunda síntesis."""
+    second = _synthesis_requests(provider)[1]
+    note = second.messages[-1]
+    assert note.role == "user"
+    assert DATA_OPEN in note.content
+    return _unwrap_data(note.content[note.content.index(DATA_OPEN) :])
+
+
+def test_t50c_schema_violation_retry_names_field_and_limit_without_raw_input(agent_world):
+    """Tres causas (el contrato admite dos): el reintento nombra campo, tipo y límite."""
+    evidence = _first_cpa_evidence(agent_world)
+    limit = _contract_max_length(AgentAnswer, "root_causes")
+    invalid = _valid_answer_for(evidence).model_dump(mode="json")
+    invalid["root_causes"] = ["cpc_increase", "cvr_drop", "tracking_loss"][: limit + 1]
+    assert len(invalid["root_causes"]) == limit + 1
+    result = _run(
+        agent_world,
+        [
+            _response(tool_calls=[_compare_cpa_call()]),
+            _response(content="Listo."),
+            _response(content=json.dumps(invalid)),
+            _synthesis(_valid_answer_for(evidence)),
+        ],
+    )
+    provider = _provider_for(result)
+    payload = _retry_note_payload(provider)
+
+    assert payload["incidencias"] == [{"campo": "root_causes", "tipo": "too_long", "limite": limit}]
+    note_text = _synthesis_requests(provider)[1].messages[-1].content
+    assert "tracking_loss" not in note_text  # nunca se reenvía la entrada cruda del modelo
+    assert result.answer.status == AnswerStatus.answered
+    assert result.degraded_reason is None
+
+
+def test_t50c_non_json_retry_reports_json_error_without_echoing_content(agent_world):
+    """Un texto que no es JSON produce una incidencia de tipo JSON, sin repetir el texto."""
+    result = _run(
+        agent_world,
+        [
+            _response(content="sin herramientas"),
+            _response(content="texto libre SECRETO-123"),
+            _synthesis(_answer(AnswerStatus.out_of_scope)),
+        ],
+    )
+    provider = _provider_for(result)
+    payload = _retry_note_payload(provider)
+
+    assert payload["incidencias"] and all(
+        i["tipo"] == "json_invalid" for i in payload["incidencias"]
+    )
+    assert "SECRETO-123" not in _synthesis_requests(provider)[1].messages[-1].content
+    assert result.answer.status == AnswerStatus.out_of_scope
+
+
+def test_t50c_synthesis_prompt_states_contract_list_limits():
+    """El prompt declara los máximos de causas y acciones leídos del contrato."""
+    causes = _contract_max_length(AgentAnswer, "root_causes")
+    actions = _contract_max_length(AgentAnswer, "actions")
+    assert f"como máximo {causes} causas" in SYNTHESIS_PROMPT
+    assert f"como máximo {actions} acciones" in SYNTHESIS_PROMPT
