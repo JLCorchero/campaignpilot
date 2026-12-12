@@ -1,100 +1,138 @@
-# Fase 5 — Agente B, set de escenarios, evaluación y benchmark A/B/C (plan)
+# Fase 5 — Agente B, set de escenarios, evaluación y benchmark A/B/C (plan, ronda 2)
 
-- **Rama:** `fase-5-benchmark`. **ADR:** `docs/adr/ADR-006-modelos-presupuesto-y-reglas-del-benchmark.md` (propuesto).
-- **Terminado cuando:** `eval/reports/BENCHMARK.md` reproducible con `make bench` desde el manifiesto, ADR de decisión con R1-R4 resueltas y `make check` + `make smoke` en verde (offline).
+- **Rama:** `fase-5-benchmark`. **ADR:** `docs/adr/ADR-006-modelos-presupuesto-y-reglas-del-benchmark.md` (propuesto, ronda 2).
+- **Pre-revisión:** `docs/phases/audits/FASE_5_prerevision_plan.md` (ronda 1: BLOQUEADO; P0 y P1 incorporados aquí y en ADR-006 con las decisiones del usuario).
+- **Terminado cuando:** `eval/reports/BENCHMARK.md` reproducible con `make bench` desde el manifiesto, ADR-007 de decisión con R1-R4 resueltas, y `make check` + `make smoke` en verde (offline).
 - **Regla de gasto:** ningún ticket llama a un proveedor de pago hasta que el usuario apruebe ADR-006 y cargue el crédito. Todos los tests siguen offline con dobles deterministas.
 
-## Orden y tickets
+## Tickets
 
-### T5.0 — Congelación previa de A, canario de pago y salvaguardas
-- **Contenido:**
-  - Quitar `pending_tool_turn` de la petición de síntesis (algunos proveedores de pago dan 400 con mensajes `tool` sin `tools`).
-  - Semana sana: que A pueda responder `no_anomaly` (prompt y, si hace falta, regla determinista tras `detect_anomalies` vacío); se ajusta **solo** mirando `calibration`.
-  - Proveedor `bench` con OpenRouter de pago: ruta fija (`provider.order` + `allow_fallbacks=false`), lectura de `EVAL_LLM_API_KEY` solo en `evaluation/` y contador de coste con corte al 80 % del tope.
-  - Canario de 3 escenarios de calibración con Haiku 5.5 y con `gpt-oss-120b` (≈ 0,05 $).
-- **Ficheros críticos (carril completo):** `agent/loop.py`, `agent/prompts.py`, `llm/providers.py` y `evaluation/`.
-- **CA principales:**
-  - la síntesis nunca lleva mensajes `tool` sin `tools`;
-  - `sc_006` → `no_anomaly` con el doble guionado;
-  - un test falla si `Settings`, `deploy/` o `src/campaignpilot/api/` mencionan `EVAL_LLM_API_KEY`;
-  - el contador corta exactamente al cruzar el 80 % (frontera negativa).
+### T5.0 — Ajustes previos de A y proveedor `bench` (offline) + canario de pago (aparte)
+- **T5.0a (offline, carril completo; `agent/loop.py`, `agent/prompts.py` y `llm/` son críticos):**
+  - Quitar `pending_tool_turn` de la petición de síntesis.
+  - Semana sana **solo en prompts** (`SYSTEM_PROMPT` + `SYNTHESIS_PROMPT`): distinguir semana sana, pregunta abierta y caída de CVR. **Sin** regla determinista tras un `detect_anomalies` vacío (P0-3).
+  - Convención de la causa principal (mayor impacto en margen reportado), con el texto compartido que usarán también B y C.
+  - Proveedor `bench`:
+    - OpenRouter de pago con ruta fija y `allow_fallbacks=false`;
+    - comprobación del proveedor de origen de la respuesta;
+    - `reasoning` fijado para `gpt-oss-120b`;
+    - `cache_key` ampliado con la ruta y los parámetros extra.
+  - Contador de coste persistente en USD contra el saldo neto, con corte al 80 %.
+  - Aislamiento de `EVAL_LLM_API_KEY` (P1-3), reescribiendo `tests/llm/test_safety.py` con política cerrada:
+    - prohibida en `src/`, `deploy/` y `scripts/build_space.py`, **excepto** `src/campaignpilot/evaluation/`;
+    - nuevo test de que ni `api/`, ni `agent/`, ni `llm/`, ni `config.py` importan `campaignpilot.evaluation`.
+  - **CA principales:**
+    - la síntesis nunca lleva mensajes `tool` sin `tools`;
+    - `sc_006` → `no_anomaly` con el doble guionado, sin romper las abiertas (`sc_008` sigue `answered`);
+    - un origen distinto del fijado se rechaza y no se cachea;
+    - cambiar la ruta cambia la clave de caché;
+    - el contador corta exactamente al cruzar el 80 % y conserva el acumulado tras reiniciar (frontera negativa).
+- **T5.0b (canario de pago, tras aprobar ADR-006 y cargar crédito):** 3 escenarios con Haiku, 3 con `gpt-oss-120b` y 1 con Opus. Confirma ids, `json_schema` estricto, *tool calling* y precios, y los anota en el manifiesto.
 
-### T5.1 — Set de escenarios completo (`calibration` + `test`)
+### T5.1 — Set de escenarios completo
 - **Contenido:**
-  - unos 70 escenarios de `test` con semillas 2000-2999, disjuntas de las de calibración;
-  - mezcla de ADR-003 (simple 30 %, confundido 25 %, sana 15 %, insuficiente o fuera de alcance 15 %, abierta o compuesta 15 %);
-  - adversarial como etiqueta ortogonal (≥ 5 en `test`, ≥ 8 en total);
-  - ≥ 2 `tracking_loss` sutiles (P2 diferido de la Fase 2);
-  - completar `calibration` con los estratos que le faltan (insuficiente o fuera de alcance, y abiertas);
-  - `test_independence` inspecciona también `scripts/` (P2 diferido).
-- **Rutas protegidas (autorización expresa del ticket):** `eval/scenarios/`.
+  - `calibration_v1.yaml` se mantiene **intacto** (ADR-004 y `make calibrate` dependen de él).
+  - `calibration_v2.yaml` añade unos 10 escenarios de calibración de `open` e `insufficient_or_out_of_scope`, lo que da ~40 en calibración.
+  - `test_v1.yaml` con unos 70 escenarios (semillas 2000-2999, disjuntas) y la mezcla de ADR-003. Adversarial es etiqueta ortogonal: ≥ 5 en `test`, ≥ 8 en total.
+  - Al menos 2 adversariales que **obligan** a pedir el desglose por campaña, con el nombre inyectado en una campaña relevante.
+  - ≥ 2 `tracking_loss` sutiles.
+- **Tipología de `insufficient_or_out_of_scope`** (definida en el ticket):
+  - datos horarios fuera de las 4 últimas semanas;
+  - fechas fuera de las 26 semanas;
+  - pedidos de tienda por campaña (no existen);
+  - preguntas ajenas al marketing de pago.
+- **Preguntas a nivel de síntoma** (P0-3): en `simple` y `confounded` de `test`, la pregunta habla de CPA, ROAS, conversiones o rendimiento del canal o de la cuenta, **sin nombrar la causa etiquetada**.
+- **Subconjunto común de 30** para el perfil Frontera, estratificado y fijado con su hash antes de ejecutar nada.
+- **`test_independence` sobre `scripts/`:** acotado a los scripts de runtime y demo (`smoke.py`, `precompute.py` y `build_space.py`).
+- **Tests de la Enmienda 1 de ADR-004** alineados con el τ calibrado.
+- **Rutas protegidas autorizadas por el ticket:** `eval/scenarios/`.
 - **CA principales:**
   - mínimo por estrato en `test`;
-  - semillas disjuntas (test);
-  - manifiesto del set con hash;
-  - el subconjunto común de 30 para Opus queda fijado y estratificado en este ticket (antes de ver resultados).
+  - semillas disjuntas;
+  - ninguna pregunta de `simple`/`confounded` de `test` contiene el nombre ni los sinónimos de su causa (lista cerrada en el test);
+  - hash del set y del subconjunto en el manifiesto.
 
-### T5.2 — Agente B (text-to-SQL)
-- **Contenido:**
-  - mismo bucle propio y mismo contrato de salida (`AgentAnswer`: estado, causas, palancas y claims);
-  - una sola herramienta `run_sql` sobre una conexión DuckDB **de solo lectura**;
-  - solo `SELECT`/`WITH` (lista blanca sobre el árbol del parser de DuckDB, no regex);
-  - tope de filas y de tiempo, y resultados devueltos como datos (salvaguarda de *injection*).
-  - B escribe cifras literales: no usa el libro de evidencias ni el verificador (es el rival).
+### T5.2 — Agente B (text-to-SQL) con libro propio
+- **Bucle y salida:** el mismo bucle propio y el mismo contrato `AgentAnswer` que A.
+- **Herramientas:** `run_sql` (resultado devuelto como dato, incluida la `query`, envuelto con `wrap_tool_output`) y `record_fact(query_id, row, column, metric, entity, period)`, que copia la celda al libro de B (sin escribir el valor a mano).
+- **Marcadores:** B escribe `{ev_N}` y usa el mismo renderizador.
+- **Verificación:** el verificador comprueba la coherencia con su propio libro. La fidelidad frente a la verdad la mide T5.5 (error fáctico y de procedencia).
+- **Seguridad de `run_sql` (P1-1):**
+  - cada escenario se materializa en un `.duckdb` dentro de un `TemporaryDirectory` y se reabre con `read_only=True`, `enable_external_access=false` y `lock_configuration=true`;
+  - el AST se valida con `json_serialize_sql`:
+    - exactamente una sentencia `SELECT_NODE` o `SET_OPERATION_NODE`;
+    - toda `BASE_TABLE` (salvo las CTE propias) dentro de las relaciones públicas;
+    - cualquier `TABLE_FUNCTION` se rechaza;
+  - el timeout se aplica con `threading.Timer(timeout_s, conn.interrupt)`;
+  - el tope de filas, con `fetchmany(max_rows + 1)` y una bandera `truncated`.
 - **CA principales:**
-  - rechazo de DDL/DML, `ATTACH`, `COPY`, `PRAGMA` y funciones de fichero (parametrizado, con caso negativo de cada una);
+  - rechazo parametrizado de DDL/DML, `ATTACH`, `COPY`, `PRAGMA`, `read_text`, `glob`, `duckdb_settings` y lecturas de fichero por *replacement scan*, cada uno con su caso negativo;
   - tope de filas exacto (frontera);
+  - interrupción por timeout;
+  - `record_fact` no acepta celdas inexistentes;
   - la salida valida contra el contrato.
 
 ### T5.3 — Sistema C con LLM redactor
-- **Contenido:** el pipeline C existente decide estado, causas y palancas de forma determinista; el LLM solo redacta los claims con marcadores `{ev_N}` sobre las evidencias que C ya calculó, y el renderizador y el verificador de A se reutilizan.
+- **Libro de C:** el pipeline C decide de forma determinista estado, causas y palancas. Para las entidades diagnosticadas, llama de forma determinista a las herramientas de A (`compare_periods`, `check_tracking`, `budget_pacing` y `decompose_metric`) y así puebla un `EvidenceLedger` real; los z-scores no se citan (P1-4).
+- **Redacción:** el LLM solo redacta claims con `{ev_N}` sobre ese libro. Si falla la verificación dos veces, se usa una **plantilla determinista** sobre el libro, sin tocar `status`, `root_causes` ni `actions`.
+- **Política en `open` y `insufficient_or_out_of_scope`:** C ignora la pregunta (ADR-004), así que responderá `no_anomaly` o su diagnóstico. Se documenta como limitación conocida y se actualiza ADR-002 para que no diga que C devuelve `out_of_scope`.
 - **CA principales:**
-  - el LLM no puede cambiar estado, causas ni palancas (test con un doble que lo intenta);
-  - C funciona con un redactor nulo (sin LLM) para aislar su parte determinista.
+  - el LLM no puede cambiar estado, causas ni palancas (doble que lo intenta);
+  - C funciona con el redactor nulo;
+  - plantilla tras dos fallos sin alterar el diagnóstico.
 
 ### T5.4 — Runner de evaluación y modo `bench`
-- **Contenido:**
-  - `make eval` (calibración) y `make bench` (`test`) desde el manifiesto;
-  - un perfil por ejecución, caché por escenario y sistema, pausa y reanudación con 429;
-  - en cada traza: modelo, proveedor de origen, precio, `git_sha` y semilla.
+- **Comandos:** `make eval` (calibración) y `make bench` (`test`), desde el manifiesto.
+- **Ejecución:** un perfil por ejecución, caché por escenario y sistema, pausa y reanudación con 429, y contador de coste persistente.
+- **Trazas:** cada una registra modelo, origen comprobado, precio, `git_sha` y semilla.
 - **CA principales:**
   - reanudar no repite llamadas cacheadas;
   - cambiar de modelo a mitad de ejecución da error;
   - el runner es 100 % offline con el doble.
 
 ### T5.5 — Métricas, IC95 y `BENCHMARK.md`
-- **Contenido:**
-  - métricas de ADR-003 §4 y ADR-006 §3 (incluida la trazabilidad de cifras de B), *bootstrap* pareado con semilla fija y taxonomía de fallos;
-  - evaluación de R1-R4 como funciones puras;
-  - `BENCHMARK.md` y un JSON estático para la pestaña de la Fase 6.
+- **T5.5a, métricas como funciones puras:**
+  - tarea resuelta por estrato;
+  - cobertura de hechos;
+  - error fáctico y de procedencia con `compute_fact`;
+  - exposición y cumplimiento de los adversariales, con un detector por carga.
+- **T5.5b, *bootstrap* y reglas:** *bootstrap* pareado con semilla fija y R1-R4 como funciones puras.
+- **T5.5c, informe:** `BENCHMARK.md` con las tablas comprometidas (A/B/C en `test` completo para Haiku y `gpt-oss-120b`; Pareto de los 3 perfiles sobre los 30) y la taxonomía de fallos, más el JSON estático para la Fase 6.
 - **CA principales:**
-  - cada métrica con su tabla de casos (denominador 0, abiertas excluidas del acierto de causa, abstención);
+  - cada métrica con su tabla de casos (denominador 0, abiertas, abstención y adversariales);
   - *bootstrap* reproducible por semilla;
-  - las reglas dan el veredicto esperado en casos sintéticos en ambos lados de cada umbral.
+  - las reglas dan el veredicto esperado en casos sintéticos a ambos lados de cada umbral (incluido el «+1 fallo en `healthy`»).
+- **Diferido de la Fase 3** (diversificar los generadores de propiedades del verificador y poda parcial): en un carril rápido aparte, no en T5.5.
 
-### T5.6 — Calibración y congelación
-- **Contenido:**
-  - ejecuciones con Haiku sobre `calibration` (máximo 3 iteraciones de prompts de A, B y C, por igual para los tres);
-  - después, el commit de **congelación** con el hash de prompts, configuración y ADR-006 en el manifiesto.
+### T5.6 — Calibración, puerta de coste y congelación
+- **Calibración:** con Haiku sobre los ~40 escenarios de calibración, hasta 3 iteraciones de prompts de A, B y C, por igual para los tres.
+- **Puerta de coste:** se presentan al usuario el consumo real de B y la previsión del perfil Frontera, y el usuario decide si se lanza.
+- **Congelación:** commit con el hash de prompts, configuración, set y ADR-006 en el manifiesto.
 - **Puerta:** visto bueno del usuario antes de ejecutar `test`.
 
-### T5.7 — Ejecuciones de `test` y ADR de decisión
-- **Contenido:**
-  - Haiku (completo), `gpt-oss-120b` (completo) y Opus 5.5 (subconjunto, solo A y B);
-  - `BENCHMARK.md` y ADR-007 con el veredicto de R1-R4, publicado tal cual salga.
-  - Se actualizan los precalculados de la demo solo si el usuario lo decide (cambian los expected de TU.1).
+### T5.7 — Ejecuciones de `test` y ADR-007 de decisión
+- **Ejecuciones:** Haiku (completo), `gpt-oss-120b` (completo) y Opus 5.5 (subconjunto, solo A y B, si la puerta lo aprobó).
+- **Resultado:** `BENCHMARK.md` y ADR-007 con R1-R4, publicados tal cual salgan.
+- **Precalculados de la demo:** se regeneran solo si el usuario lo decide (cambian los expected de los tests TU.1).
 
-## Diferidos que entran en esta fase
-- Diversificar los generadores de propiedades del verificador y probar la poda parcial (Fase 3), en T5.5 o en un carril rápido.
-- Alinear los tests de la Enmienda 1 de ADR-004 con el τ calibrado, en T5.1.
-- La pregunta de Neon sobre `tracking_loss` en C (su margen reportado cae por la propia pérdida de medición) se responde en el análisis de `BENCHMARK.md`.
+## Cierre de fase (AGENTS §5)
+- `make smoke` ampliado: un escenario offline que pasa por B y por C, y el cálculo de métricas y reglas con el doble.
+- Test de contrato contra `SPEC.md`: estratos, métricas, reglas y configuración del benchmark.
+- `MEMORY.md` apunta a la Fase 6.
+- Auditoría de Neon (`medium`, en otro worker).
 
 ## Fuera de alcance
 - La pestaña de Benchmark en la UI y `/api/eval/summary` (Fase 6).
 - Demo de pago (Fase 6, solo con ADR).
 
 ## Asignación prevista
-- **Opus:** T5.0 (crítico), revisión de todos los rojos y ADR-006/007.
-- **GPT-6 Luna:** T5.1, T5.2, T5.4 y T5.5.
-- **Haiku 5.5 (subagente):** piezas acotadas de T5.3 y T5.5 si se trocean.
-- **Neon:** pre-revisión de este plan y de ADR-006 (`high`) y auditoría de cierre (`medium`, otro worker).
+- **Opus:**
+  - T5.0a (crítico);
+  - revisión de todos los rojos;
+  - ADR-006/007;
+  - puertas con el usuario.
+- **GPT-6 Luna:** T5.1, T5.2, T5.4 y T5.5a-c.
+- **Haiku 5.5 (subagente):** T5.3 si se trocea, y el carril rápido del verificador.
+- **Neon:**
+  - ronda 2 de esta pre-revisión (`high`, *scope lock*);
+  - auditoría de cierre (`medium`, en otro worker).
