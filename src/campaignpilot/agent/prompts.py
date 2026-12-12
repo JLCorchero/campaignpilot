@@ -16,6 +16,16 @@ def _lever_table() -> str:
     )
 
 
+# Convenciones compartidas literalmente con los sistemas B y C del benchmark (ADR-006 §3).
+ROOT_CAUSE_CONVENTION = (
+    "Causa principal: si hay varias causas, la primera de root_causes es la de mayor impacto "
+    "sobre el margen reportado (conversion_value - spend) de la semana analizada."
+)
+SCALE_CONVENTION = (
+    "Escalas: las ratios (ctr, cvr, tracking_ratio, share, delta_pct) van en 0..1, nunca en "
+    "0..100; los importes van en EUR."
+)
+
 SYSTEM_PROMPT = """Eres un analista de campañas de marketing de pago para un e-commerce español.
 Responde únicamente a la pregunta usando las herramientas disponibles y sus evidencias.
 No escribas cifras: usa marcadores {ev_N} respaldados por referencias exactas del libro.
@@ -42,7 +52,12 @@ Cada acción usa una palanca permitida para alguna de las causas declaradas:
 {lever_table}
 Semana sana (no_anomaly): si detect_anomalies no encuentra nada, usa compare_periods de all
 (semana analizada frente a la de referencia) y responde ese estado citando esas evidencias,
-sin causas ni acciones.""".replace("{lever_table}", _lever_table())
+sin causas ni acciones.
+{root_cause_convention}
+{scale_convention}""".replace("{lever_table}", _lever_table())
+SYSTEM_PROMPT = SYSTEM_PROMPT.replace("{root_cause_convention}", ROOT_CAUSE_CONVENTION).replace(
+    "{scale_convention}", SCALE_CONVENTION
+)
 
 
 def context_message(
@@ -70,7 +85,20 @@ cada marcador del texto debe tener su referencia. Ejemplo de claim:
           {"evidence_id": "ev_4", "metric": "cpc.delta_pct", "entity": "meta",
            "period": "2026-W48/2026-W47"}]}
 Nunca escribas el número, el porcentaje ni la fecha de una cifra en text_template: sustitúyelos
-por su marcador {ev_N}. Si no hay evidencia suficiente, abstente con insufficient_data."""
+por su marcador {ev_N}. Si no hay evidencia suficiente, abstente con insufficient_data.
+Elige el estado así:
+- no_anomaly: la pregunta es si hay algún problema, detect_anomalies no encontró nada y la
+  comparación de all no muestra cambios relevantes. Cita esas evidencias; root_causes y
+  actions van vacíos.
+- answered sin causas: una pregunta abierta (qué día, qué canal, cuál rinde mejor) se
+  responde con sus evidencias y root_causes vacío; no inventes un diagnóstico.
+- answered con causas: hay un empeoramiento explicado por las evidencias. Que
+  detect_anomalies no encuentre nada no basta para decir no_anomaly: una caída de cvr o de
+  conversiones puede no detectarse y se ve en compare_periods o decompose_metric.
+{root_cause_convention}
+{scale_convention}""".replace("{root_cause_convention}", ROOT_CAUSE_CONVENTION).replace(
+    "{scale_convention}", SCALE_CONVENTION
+)
 
 DATA_OPEN = "<<<DATOS"
 DATA_CLOSE = "DATOS>>>"

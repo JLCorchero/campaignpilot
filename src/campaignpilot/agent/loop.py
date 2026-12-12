@@ -155,7 +155,6 @@ def run_agent(
     schemas = tool_schemas()
     tool_call_count = 0
     tool_results: list[dict[str, Any]] = []
-    pending_tool_turn: list[ChatMessage] = []
 
     def finish(answer: AgentAnswer, degraded_reason: str | None = None) -> AgentRun:
         return AgentRun(
@@ -244,7 +243,6 @@ def run_agent(
             response, latency_ms = call_provider(request)
         except ProviderError as error:
             return abstain(f"proveedor:{error.error_type}", error=error)
-        pending_tool_turn = []
 
         if not response.tool_calls:
             break
@@ -253,7 +251,6 @@ def run_agent(
             role="assistant", content=response.content, tool_calls=response.tool_calls
         )
         messages.append(assistant_message)
-        pending_tool_turn.append(assistant_message)
         limit_reached = False
         for index, tool_call in enumerate(response.tool_calls):
             tool_spec = TOOL_REGISTRY.get(tool_call.name)
@@ -332,18 +329,17 @@ def run_agent(
                 tool_call_id=tool_call.id,
             )
             messages.append(tool_message)
-            pending_tool_turn.append(tool_message)
 
         if limit_reached or tool_call_count >= config.max_tool_calls:
             break
 
     # La síntesis se solicita siempre al menos una vez, aunque el presupuesto ya se haya agotado.
-    # Riesgo a comprobar en T4.4 con Groq real: el último turno assistant/tool viaja sin `tools`.
+    # No lleva mensajes `tool` ni `assistant` con `tool_calls`: varios proveedores de pago dan 400
+    # si viajan sin `tools` (T5.0a1). Los resultados y el libro van en un único mensaje de datos.
     synthesis_messages = [
         ChatMessage(role="system", content=f"{SYSTEM_PROMPT}\n\n{SYNTHESIS_PROMPT}"),
         ChatMessage(role="user", content=context),
         ChatMessage(role="user", content=question),
-        *pending_tool_turn,
     ]
     if tool_results:
         synthesis_messages.append(

@@ -323,11 +323,13 @@ def test_ca4_max_tool_calls_caps_thirteen_parallel_calls(agent_world):
         [_response(tool_calls=calls), _synthesis(_answer(AnswerStatus.out_of_scope))],
         config=AgentConfig(max_steps=1, max_tool_calls=12),
     )
-    messages = _tool_messages(_provider_for(result))
+    # T5.0a1: la síntesis ya no lleva mensajes `tool`; los resultados viajan en el mensaje de datos.
+    request = _synthesis_requests(_provider_for(result))[0]
+    data = next(m for m in request.messages if m.role == "user" and DATA_OPEN in m.content)
+    results = _unwrap_data(data.content.split("\n", 1)[1])["resultados"]
 
-    assert len(messages) == 13
-    assert [message.tool_call_id for message in messages] == [f"call-{i}" for i in range(13)]
-    last_payload = _unwrap_data(messages[-1].content or "")
+    assert len(results) == 13
+    last_payload = results[-1]
     assert "límite" in last_payload["detalle"].lower() or "tope" in last_payload["detalle"].lower()
 
 
