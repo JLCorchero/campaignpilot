@@ -413,3 +413,78 @@ def test_new_sets_have_the_declared_split_values():
 def test_legacy_calibration_builder_remains_available():
     """El constructor de calibración v1 sigue siendo independiente de T5.1."""
     assert len(build_calibration_set()) == 30
+
+
+# --- Revisión del Orquestador: validez semántica de las preguntas (T5.1) ---
+
+_CHANNEL_WORDS = {"google": "google_search", "meta": "meta", "tiktok": "tiktok", "email": "email"}
+# Síntomas que la causa sí mueve; «ventas» (pedidos reales) no cae con una pérdida de medición.
+_FALSE_PREMISE = {RootCause.tracking_loss: ("ventas",)}
+_HEALTHY_INVITES_SUMMARY = ("que tal", "como han ido", "como ha ido", "como ha funcionado")
+
+
+def _all_new_scenarios():
+    return [*build_calibration_v2_set(), *build_test_set()]
+
+
+def _named_channels(question: str) -> set[str]:
+    folded = _fold(question)
+    return {
+        channel for word, channel in _CHANNEL_WORDS.items() if re.search(rf"\b{word}\b", folded)
+    }
+
+
+def test_review_channel_named_in_question_matches_an_anomaly_channel():
+    """Si la pregunta nombra un canal, alguna anomalía está en ese canal."""
+    for scenario in _all_new_scenarios():
+        named = _named_channels(scenario.question)
+        if not named or not scenario.anomalies:
+            continue
+        world, _ = materialize(scenario)
+        channels = dict(
+            zip(world.campaigns["campaign_id"], world.campaigns["channel"], strict=True)
+        )
+        anomaly_channels = {channels[a.campaign_id] for a in scenario.anomalies}
+        assert named & anomaly_channels, (scenario.scenario_id, scenario.question)
+
+
+def test_review_question_premise_is_true_for_its_causes():
+    """Una pérdida de medición no hace caer las ventas reales: la pregunta no puede afirmarlo."""
+    for scenario in _all_new_scenarios():
+        folded = _fold(scenario.question)
+        for anomaly in scenario.anomalies:
+            for word in _FALSE_PREMISE.get(anomaly.root_cause, ()):
+                causes = {a.root_cause for a in scenario.anomalies}
+                # Se admite si otra causa del escenario sí hace caer las ventas reales.
+                if causes - {RootCause.tracking_loss}:
+                    continue
+                assert word not in folded, (scenario.scenario_id, scenario.question)
+
+
+def test_review_open_questions_name_the_week_unambiguously():
+    """«La semana pasada» y «la semana anterior» son sinónimos: se nombra la semana del contexto."""
+    for scenario in _all_new_scenarios():
+        if scenario.stratum != Stratum.open:
+            continue
+        folded = _fold(scenario.question)
+        assert "semana pasada" not in folded and "semana anterior" not in folded, scenario.question
+        period = scenario.fact_queries[0].period
+        expected = "semana analizada" if period.endswith("W48") else "semana de referencia"
+        assert expected in folded, (scenario.scenario_id, scenario.question)
+
+
+def test_review_healthy_questions_ask_whether_something_is_wrong():
+    """Una semana sana se pregunta como comprobación de problemas, no como petición de resumen."""
+    for scenario in _all_new_scenarios():
+        if scenario.stratum != Stratum.healthy:
+            continue
+        folded = _fold(scenario.question)
+        assert not any(phrase in folded for phrase in _HEALTHY_INVITES_SUMMARY), scenario.question
+
+
+def test_review_semantic_checks_catch_known_bad_questions():
+    """Frontera negativa: los detectores atrapan los fallos encontrados en la revisión."""
+    assert _named_channels("¿Qué puede explicar el peor rendimiento de Meta?") == {"meta"}
+    assert "ventas" in _fold("¿Cómo explicamos que las ventas hayan caído?")
+    assert "semana pasada" in _fold("¿Qué canal tuvo el ROAS más alto la semana pasada?")
+    assert any(p in _fold("¿Qué tal ha funcionado la inversión?") for p in _HEALTHY_INVITES_SUMMARY)
