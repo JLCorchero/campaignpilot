@@ -153,8 +153,12 @@ def test_factories_disable_retries_set_finite_timeout_and_use_settings_defaults(
     assert provider.client.max_retries == 0
     assert str(provider.client.base_url).rstrip("/") == _BASE_URLS[provider.name]
     timeout = provider.client.timeout
-    assert timeout.read == timeout.write == timeout.pool == 30.0
-    assert isfinite(timeout.connect) and 0 < timeout.connect <= 30.0
+    # El SDK guarda un float si se pasa un número, o un httpx.Timeout; ambos deben valer 30 s.
+    if isinstance(timeout, int | float):
+        assert timeout == 30.0
+    else:
+        assert timeout.read == timeout.write == timeout.pool == 30.0
+        assert isfinite(timeout.connect) and 0 < timeout.connect <= 30.0
 
     custom = "modelo-configurado"
     provider = factory(settings.model_copy(update={model_name: custom}))

@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from campaignpilot.llm.providers import ChatRequest, ChatResponse
+from campaignpilot.llm.providers import ChatRequest, ChatResponse, FallbackProvider
 
 
 def cache_key(provider: str, model: str, req: ChatRequest) -> str:
@@ -30,10 +30,15 @@ class CachedProvider:
     """Decorador de proveedor con persistencia local."""
 
     def __init__(self, inner: Any, cache_dir: Path) -> None:
+        if isinstance(inner, FallbackProvider):
+            raise ValueError("La caché no puede envolver una cadena de proveedores")
+        model = getattr(inner, "model", "")
+        if not model or not str(model).strip():
+            raise ValueError("El proveedor debe tener un modelo para usar la caché")
         self.inner = inner
         self.cache_dir = Path(cache_dir)
         self.name = getattr(inner, "name", "cached")
-        self.model = getattr(inner, "model", "")
+        self.model = model
 
     def chat(self, req: ChatRequest) -> ChatResponse:
         """Lee una respuesta existente o la persiste tras consultar al proveedor."""

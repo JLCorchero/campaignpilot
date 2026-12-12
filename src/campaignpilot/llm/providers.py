@@ -8,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from campaignpilot.config import Settings
 
+LLM_HTTP_TIMEOUT_S = 30.0
+
 
 class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -162,6 +164,8 @@ def _chat(
                 arguments = json.loads(raw_arguments)
             except (json.JSONDecodeError, TypeError):
                 arguments = {"__invalid_json__": str(raw_arguments)[:200]}
+            if not isinstance(arguments, dict):
+                arguments = {"__invalid_json__": str(raw_arguments)[:200]}
             tool_calls.append(
                 ToolCall(
                     id=call.id,
@@ -222,6 +226,7 @@ def make_groq(settings: Settings) -> GroqProvider | None:
     client = OpenAI(
         base_url="https://api.groq.com/openai/v1",
         api_key=settings.groq_api_key.get_secret_value(),
+        timeout=LLM_HTTP_TIMEOUT_S,
         max_retries=0,
     )
     return GroqProvider(client=client, model=settings.groq_model)
@@ -234,6 +239,7 @@ def make_openrouter(settings: Settings) -> OpenRouterProvider | None:
     client = OpenAI(
         base_url="https://openrouter.ai/api/v1",
         api_key=settings.openrouter_api_key.get_secret_value(),
+        timeout=LLM_HTTP_TIMEOUT_S,
         max_retries=0,
     )
     return OpenRouterProvider(client=client, model=settings.openrouter_model)

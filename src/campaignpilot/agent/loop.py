@@ -83,7 +83,7 @@ class AgentRun(BaseModel):
 
 
 def _trace_arguments(arguments: dict[str, Any]) -> dict[str, Any]:
-    """Redact secret-like arguments and malformed JSON from the execution trace."""
+    """Oculta argumentos sensibles y JSON malformado de la traza de ejecución."""
     sensitive_names = ("api_key", "apikey", "authorization", "secret", "token", "invalid_json")
 
     def redact(value: Any) -> Any:
@@ -101,9 +101,11 @@ def _trace_arguments(arguments: dict[str, Any]) -> dict[str, Any]:
     return redact(arguments)
 
 
-def _analysis_weeks(conn: object) -> tuple[str, str]:
+def _analysis_weeks(conn: object) -> tuple[str, str] | None:
     """Semana ISO más reciente con datos completos (lunes-domingo) y la anterior."""
     last_day = conn.execute("SELECT max(date) FROM ad_metrics_daily").fetchone()[0]
+    if last_day is None:
+        return None
     last_day = last_day if isinstance(last_day, date) else date.fromisoformat(str(last_day)[:10])
     sunday = last_day - timedelta(days=(last_day.isoweekday() % 7))
     current = sunday
@@ -128,7 +130,22 @@ def run_agent(
     t0 = clock()
     ledger = EvidenceLedger()
     trace: list[TraceStep] = []
-    analysis_week, reference_week = _analysis_weeks(conn)
+    weeks = _analysis_weeks(conn)
+    if weeks is None:
+        answer = AgentAnswer(
+            status=AnswerStatus.insufficient_data,
+            root_causes=[],
+            claims=[],
+            actions=[],
+        )
+        return AgentRun(
+            answer=answer,
+            rendered=render_answer(answer, ledger),
+            ledger=ledger,
+            trace=trace,
+            degraded_reason="sin_datos",
+        )
+    analysis_week, reference_week = weeks
     context = context_message(analysis_week, reference_week, campaign_channels)
     messages = [
         ChatMessage(role="system", content=SYSTEM_PROMPT),
