@@ -17,6 +17,8 @@ def cache_key(provider: str, model: str, req: ChatRequest, extra: Any = None) ->
         "model": model,
         "request": req.model_dump(mode="json"),
     }
+    if extra is not None:
+        payload["extra"] = extra
     canonical = json.dumps(
         payload,
         sort_keys=True,
@@ -43,7 +45,7 @@ class CachedProvider:
     def chat(self, req: ChatRequest) -> ChatResponse:
         """Lee una respuesta existente o la persiste tras consultar al proveedor."""
         self.cache_dir.mkdir(parents=True, exist_ok=True)
-        key = cache_key(self.name, self.model, req)
+        key = cache_key(self.name, self.model, req, extra=getattr(self.inner, "cache_extra", None))
         path = self.cache_dir / f"{key}.json"
         if path.is_file():
             data = json.loads(path.read_text(encoding="utf-8"))

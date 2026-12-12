@@ -107,6 +107,13 @@ def test_ca7_clave_de_evaluacion_fuera_del_despliegue(bundle):
     assert all("EVAL_LLM_API_KEY" not in t for t in textos)
 
 
+def test_t50a2_paquete_no_incluye_el_codigo_de_evaluacion_de_pago(bundle):
+    """El Space no lleva `campaignpilot.evaluation` (proveedor de pago, coste y clave)."""
+    paquete = bundle / "src" / "campaignpilot"
+    assert (paquete / "api").is_dir()  # el paquete sí contiene el runtime
+    assert not (paquete / "evaluation").exists()
+
+
 def test_ca6_short_description_del_space_cabe_en_60_caracteres(bundle):
     """HF rechaza la subida si `short_description` supera 60 caracteres."""
     front = (bundle / "README.md").read_text(encoding="utf-8").split("---\n")[1]

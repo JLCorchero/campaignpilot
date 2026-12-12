@@ -1,6 +1,7 @@
 """Adaptadores y composición de proveedores LLM."""
 
 import json
+from collections.abc import Callable
 from typing import Any, Literal, Protocol
 
 from openai import OpenAI
@@ -75,6 +76,15 @@ class Provider(Protocol):
     def chat(self, req: ChatRequest) -> ChatResponse: ...
 
 
+class _ChatProvider(Protocol):
+    """Campos comunes que necesita el adaptador de chat del SDK."""
+
+    name: str
+    model: str
+    temperature: float
+    client: Any
+
+
 class ProviderError(Exception):
     """Error saneado de proveedor, sin conservar el mensaje crudo del SDK."""
 
@@ -123,7 +133,12 @@ class OpenRouterProvider:
 
 
 def _chat(
-    provider: GroqProvider | OpenRouterProvider, req: ChatRequest, *, reasoning_effort: bool
+    provider: _ChatProvider,
+    req: ChatRequest,
+    *,
+    reasoning_effort: bool,
+    extra_body: dict[str, Any] | None = None,
+    inspect_completion: Callable[[Any], None] | None = None,
 ) -> ChatResponse:
     """Convierte una solicitud común al formato del SDK compatible con OpenAI."""
     kwargs: dict[str, Any] = {
@@ -134,6 +149,8 @@ def _chat(
     }
     if reasoning_effort:
         kwargs["reasoning_effort"] = "low"
+    if extra_body is not None:
+        kwargs["extra_body"] = extra_body
     if req.tools:
         kwargs["tools"] = [
             {
@@ -158,6 +175,8 @@ def _chat(
 
     try:
         completion = provider.client.chat.completions.create(**kwargs)
+        if inspect_completion is not None:
+            inspect_completion(completion)
         message = completion.choices[0].message
         tool_calls = []
         for call in message.tool_calls or []:
@@ -186,6 +205,8 @@ def _chat(
             provider=provider.name,
             model=provider.model,
         )
+    except ProviderError:
+        raise
     except Exception as exc:
         raise ProviderError(
             provider.name,

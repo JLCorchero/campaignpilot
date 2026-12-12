@@ -35,6 +35,8 @@ def build_bundle(dest: Path) -> None:
     shutil.copy2(ROOT / "pyproject.toml", dest / "pyproject.toml")
     shutil.copy2(ROOT / "uv.lock", dest / "uv.lock")
     shutil.copytree(ROOT / "src", dest / "src", ignore=_IGNORE)
+    # La evaluación de pago (proveedor, coste y clave) nunca viaja al Space: el runtime no la usa.
+    shutil.rmtree(dest / "src" / "campaignpilot" / "evaluation", ignore_errors=True)
     for part in ("scenarios", "precomputed"):
         shutil.copytree(ROOT / "eval" / part, dest / "eval" / part, ignore=_IGNORE)
 

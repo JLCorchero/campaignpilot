@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from campaignpilot.evaluation.cost import BudgetExceeded, CostLedger
+from campaignpilot.evaluation.cost import BudgetExceededError, CostLedger
 
 
 def test_cost_ledger_records_usd_and_persists_atomically(tmp_path):
@@ -28,7 +28,7 @@ def test_cost_ledger_checks_exact_stop_boundary(tmp_path, spent, raises):
     ledger.record(int(spent * 1_000_000), 0, 1.0, 0.0)
 
     if raises:
-        with pytest.raises(BudgetExceeded) as error:
+        with pytest.raises(BudgetExceededError) as error:
             ledger.check()
         assert (
             "presupuesto" in str(error.value).casefold() or "coste" in str(error.value).casefold()
