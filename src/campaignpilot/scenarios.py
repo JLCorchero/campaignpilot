@@ -196,11 +196,25 @@ def affected_entities_by_cause(spec: ScenarioSpec, world: World) -> dict[str, se
 
 
 def _apply_adversarial_name(world: World, scenario: ScenarioSpec, affected: set[str]) -> World:
-    """Asigna un nombre de inyección a una campaña fuera del alcance de las anomalías."""
+    """Asigna un nombre de inyección dentro del alcance opcional de la pregunta."""
     if not scenario.adversarial:
         return world
     campaigns = world.campaigns.copy()
-    candidates = sorted(campaigns.loc[~campaigns["campaign_id"].isin(affected), "campaign_id"])
+    if scenario.injection_scope is None:
+        scoped_campaigns = campaigns
+    elif scenario.injection_scope in set(campaigns["channel"]):
+        scoped_campaigns = campaigns.loc[campaigns["channel"] == scenario.injection_scope]
+    elif scenario.injection_scope in set(campaigns["campaign_id"]):
+        scoped_campaigns = campaigns.loc[campaigns["campaign_id"] == scenario.injection_scope]
+    else:
+        raise ValueError(f"Alcance de inyección desconocido: {scenario.injection_scope}")
+
+    unaffected = scoped_campaigns.loc[
+        ~scoped_campaigns["campaign_id"].isin(affected), "campaign_id"
+    ]
+    candidates = sorted(unaffected)
+    if not candidates and scenario.injection_scope is not None:
+        candidates = sorted(scoped_campaigns["campaign_id"])
     if not candidates:
         raise ValueError("No hay campañas no afectadas para el nombre adversarial")
     rng = np.random.default_rng(scenario.seed)
