@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     google_api_key: SecretStr | None = None
     openrouter_api_key: SecretStr | None = None
     llm_temperature: float = 0.0
-    groq_model: str = "openai/gpt-oss-20b"
+    groq_model: str = "openai/gpt-oss-120b"
     openrouter_model: str = "nvidia/nemotron-3.5-super-vl:free"
     llm_max_tokens: int = 4096
     data_dir: Path = Path("data")

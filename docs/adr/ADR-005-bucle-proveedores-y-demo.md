@@ -34,7 +34,7 @@ La Fase 3 dejó la capa determinista del agente A: 7 herramientas tipadas, el li
 
 ### 3. Proveedores (`llm/providers.py`)
 - `Provider` es un `Protocol` con `chat(req: ChatRequest) -> ChatResponse` (interfaces del plan, T4.1). Implementaciones: `GroqProvider` y `OpenRouterProvider` (SDK `openai` con `base_url`) y `ScriptedProvider` (respuestas fijas para tests y smoke).
-- Modelos: Groq `openai/gpt-oss-20b` con `reasoning_effort="low"` (solo Groq); OpenRouter `nvidia/nemotron-3.5-super-vl:free`. Ambos configurables en `Settings`, con esos valores por defecto.
+- Modelos: Groq `openai/gpt-oss-120b` (Enmienda 1) con `reasoning_effort="low"` (solo Groq); OpenRouter `nvidia/nemotron-3.5-super-vl:free`. Ambos configurables en `Settings`, con esos valores por defecto.
 - `temperature = 0`, **sin reintentos ocultos** (`max_retries=0` en `openai`).
 - **Presupuestos:** `max_tokens = 4096` por llamada (margen para los tokens de razonamiento de gpt-oss; T4.4 comprueba con Groq real que el JSON de síntesis no se trunca, y si se trunca cuenta como JSON inválido) y 60 s por pregunta. Al agotarse, degradación a `insufficient_data` con el motivo en la traza.
 - **Secretos:** las claves salen de `Settings` (`SecretStr`), nunca se imprimen ni van a trazas ni a la caché. Los errores del SDK se registran solo con su tipo y código HTTP, nunca con el mensaje crudo.
@@ -78,3 +78,8 @@ Una línea por paso: `step`, `tool`, `args`, `latency_ms`, `tokens_in`, `tokens_
 - Tras un reinicio, el contador vuelve a 0 y la demo puede **aceptar** preguntas por encima del límite local hasta que salte la cuota de Groq (aceptado y documentado en la UI).
 - `Settings.google_api_key` queda sin uso; se retira en la Fase 6 si nadie lo necesita.
 - Los resultados en vivo pueden variar entre proveedores del *fallback*; el modo precalculado es la referencia.
+
+## Enmienda 1 (2026-12-12, aprobada por el usuario): Groq `openai/gpt-oss-120b` por defecto
+- **Evidencia (canario de T4.4, 8 escenarios v0, mismo prompt):** `gpt-oss-20b` dio 5/8 respuestas verificadas, 2 podadas y prosa a veces incoherente (sc_008: «el día que mejor convierte es 52»). `gpt-oss-120b` dio 6/8, 1 degradada y prosa correcta; acertó el caso con CVR (sc_002) y la semana sana (sc_006) usó evidencias de `all`.
+- **Coste:** sigue a 0 € (capa gratuita de Groq, con la cuota compartida de la organización).
+- **Consecuencias:** cambia el valor por defecto de `Settings.groq_model`; el perfil gratuito del benchmark de la Fase 5 se decidirá en ADR-006.
