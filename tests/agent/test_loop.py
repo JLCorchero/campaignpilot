@@ -605,3 +605,38 @@ def test_prompt_and_tool_schemas_are_spanish_and_derived_from_registry():
     assert {schema.name for schema in schemas} == set(TOOL_REGISTRY)
     for schema in schemas:
         assert schema.parameters == TOOL_REGISTRY[schema.name].args_model.model_json_schema()
+
+
+# --- T4.4a: contexto de dominio para el modelo real ---
+
+
+def test_t44a_first_request_carries_analysis_context_without_campaign_names(agent_world):
+    """El primer turno incluye semana analizada, referencia, canales e ids, sin nombres."""
+    conn, channels = agent_world
+    names = [row[0] for row in conn.execute("SELECT name FROM campaigns").fetchall()]
+    result = _run(agent_world, [_synthesis(_answer(AnswerStatus.out_of_scope))])
+    first = _provider_for(result).requests[0]
+    context = " ".join(m.content or "" for m in first.messages if m.role != "system")
+
+    assert "2026-W48" in context
+    assert "2026-W47" in context
+    assert all(campaign_id in context for campaign_id in channels)
+    assert all(channel in context for channel in set(channels.values()))
+    assert not any(name in context for name in names if name not in channels)
+
+
+def test_t44a_synthesis_request_also_carries_analysis_context(agent_world):
+    """La síntesis recibe la misma semana analizada para construir referencias."""
+    result = _run(agent_world, [_synthesis(_answer(AnswerStatus.out_of_scope))])
+    synthesis = _synthesis_requests(_provider_for(result))[0]
+    text = " ".join(m.content or "" for m in synthesis.messages)
+    assert "2026-W48" in text
+
+
+@pytest.mark.parametrize(
+    "fragment",
+    ["cmp_06", "meta", "all", "|channel=", "YYYY-Www", "a/b", "metric", "entity", "period"],
+)
+def test_t44a_system_prompt_documents_entity_period_and_ref_grammar(fragment):
+    """El prompt explica la gramática de entidad, periodo y referencias que exige el verificador."""
+    assert fragment in SYSTEM_PROMPT
