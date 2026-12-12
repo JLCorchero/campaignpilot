@@ -123,7 +123,11 @@ function EvidenceCardView({ response, card, index, highlightedEvidenceId, pinned
   }
 
   return (
-    <article className="evidence-card" style={{ animationDelay: `${index * 45}ms` }} title={ids.join(' · ')}>
+    <article
+      className={`evidence-card${ids.includes(highlightedEvidenceId ?? '') ? ' is-linked' : ''}${ids.includes(pinnedEvidenceId ?? '') ? ' is-pinned' : ''}`}
+      style={{ animationDelay: `${index * 45}ms` }}
+      title={ids.join(' · ')}
+    >
       <header className="evidence-card-heading">
       <span className="evidence-card-mark" aria-hidden="true" />
         <h3>{title}</h3>
@@ -251,7 +255,7 @@ function Waterfall({ response, card, highlightedEvidenceId, pinnedEvidenceId, on
           return (
             <g key={rect.id}>
               {!rect.isCurrent && index < rects.length - 2 && <line x1={rect.x + barWidth} x2={rect.x + barWidth + gap} y1={y(normalized[index] ?? 0)} y2={y(normalized[index] ?? 0)} className="waterfall-connector" />}
-              <rect x={rect.x} y={rect.y} width={barWidth} height={rect.height} rx="5" className={`waterfall-bar ${fill}`} />
+              <rect x={rect.x} y={rect.y} width={barWidth} height={rect.height} rx="3" className={`waterfall-bar ${fill}`} />
               <text x={rect.x + barWidth / 2} y={rect.y - 4} textAnchor="middle" className="waterfall-value">{evidenceLabel(response, rect.id)}</text>
               <text x={rect.x + barWidth / 2} y="139" textAnchor="middle" className="waterfall-label">{rect.isReference ? 'Referencia' : rect.isCurrent ? 'Actual' : 'Contribución'}</text>
               <title>{`${rect.evidence.evidence_id} · ${rect.evidence.metric} · ${rect.evidence.entity} · ${rect.evidence.period}`}</title>
