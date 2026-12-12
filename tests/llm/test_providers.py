@@ -1,9 +1,11 @@
 """Pruebas de adaptadores, composición y errores de proveedores (T4.1)."""
 
 import json
+from math import isfinite
 from types import SimpleNamespace
 
 import pytest
+from openai import OpenAI
 from pydantic import SecretStr
 
 from campaignpilot.config import Settings
@@ -135,17 +137,10 @@ def test_provider_maps_tools_schema_usage_and_tool_calls(provider_type, name, re
         ),
     ],
 )
-def test_factories_disable_retries_and_use_settings_defaults(
-    monkeypatch, factory, key_name, model_name, default_model
+def test_factories_disable_retries_set_finite_timeout_and_use_settings_defaults(
+    factory, key_name, model_name, default_model
 ):
-    """Las fábricas crean clientes sin reintentos y respetan modelos de Settings."""
-    captured = []
-
-    class FakeOpenAI:
-        def __init__(self, **kwargs):
-            captured.append(kwargs)
-
-    monkeypatch.setattr("campaignpilot.llm.providers.OpenAI", FakeOpenAI)
+    """Las fábricas configuran el SDK real, sin reintentos y con timeout acotado."""
     key = "sk-falso-factory"
     settings = Settings(**{key_name: SecretStr(key)})
 
@@ -153,9 +148,13 @@ def test_factories_disable_retries_and_use_settings_defaults(
 
     assert provider is not None
     assert provider.model == default_model
-    assert captured[0]["api_key"] == key
-    assert captured[0]["max_retries"] == 0
-    assert captured[0]["base_url"] == _BASE_URLS[provider.name]
+    assert isinstance(provider.client, OpenAI)
+    assert provider.client.api_key == key
+    assert provider.client.max_retries == 0
+    assert str(provider.client.base_url).rstrip("/") == _BASE_URLS[provider.name]
+    timeout = provider.client.timeout
+    assert timeout.read == timeout.write == timeout.pool == 30.0
+    assert isfinite(timeout.connect) and 0 < timeout.connect <= 30.0
 
     custom = "modelo-configurado"
     provider = factory(settings.model_copy(update={model_name: custom}))
@@ -325,9 +324,19 @@ def test_provider_maps_tool_turn_messages_and_omits_response_format(provider_typ
     assert result.tool_calls == []
 
 
-def test_malformed_tool_arguments_are_returned_as_invalid_json_data():
-    """JSON malformado de una tool call vuelve al bucle truncado, no como ProviderError."""
-    raw_arguments = '{"entity":"cmp_06", "period":'
+@pytest.mark.parametrize(
+    "raw_arguments",
+    [
+        '{"entity":"cmp_06", "period":',
+        "[]",
+        "null",
+        "42",
+        '"texto"',
+        '"' + "x" * 250 + '"',
+    ],
+)
+def test_malformed_or_non_object_tool_arguments_are_returned_as_invalid_json_data(raw_arguments):
+    """JSON inválido o válido pero no-objeto vuelve al bucle como dato de error."""
     response = SimpleNamespace(
         choices=[
             SimpleNamespace(

@@ -112,3 +112,25 @@ def test_ca6_short_description_del_space_cabe_en_60_caracteres(bundle):
     front = (bundle / "README.md").read_text(encoding="utf-8").split("---\n")[1]
     match = re.search(r"^short_description: (.+)$", front, re.M)
     assert match and len(match.group(1)) <= 60
+
+
+def test_t48_dockerignore_excludes_secrets_data_and_development_files():
+    """El contexto Docker raíz excluye secretos, datos y contenido no desplegable."""
+    path = _ROOT / ".dockerignore"
+    assert path.is_file(), "debe existir .dockerignore en la raíz del repositorio"
+
+    lines = {
+        line.strip()
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+    assert {
+        ".env",
+        ".env.*",
+        "data/",
+        "web/",
+        "tests/",
+        ".worker_reports/",
+        "build/",
+        ".git/",
+    } <= lines

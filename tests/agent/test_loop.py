@@ -4,11 +4,12 @@ import ast
 import json
 from pathlib import Path
 
+import duckdb
 import pytest
 from pydantic import ValidationError
 
 from campaignpilot.agent.evidence import EvidenceLedger
-from campaignpilot.agent.loop import AgentConfig, AgentRun, run_agent
+from campaignpilot.agent.loop import AgentConfig, AgentRun, _trace_arguments, run_agent
 from campaignpilot.agent.prompts import (
     DATA_CLOSE,
     DATA_OPEN,
@@ -593,6 +594,30 @@ def test_config_defaults_and_is_immutable():
     }
     with pytest.raises(ValidationError):
         config.max_steps = 1
+
+
+def test_t48_empty_metrics_table_returns_insufficient_data_with_reason():
+    """Una tabla vacía produce abstención clara y no un error de conversión de fecha."""
+    conn = duckdb.connect(":memory:")
+    conn.execute("CREATE TABLE ad_metrics_daily (date DATE)")
+    provider = ScriptedProvider([])
+    try:
+        try:
+            result = run_agent("pregunta", conn, {}, provider)
+        except ValueError as error:
+            raise AssertionError(f"la tabla vacía debe degradar sin ValueError: {error}") from error
+
+        assert result.answer.status == AnswerStatus.insufficient_data
+        assert result.degraded_reason == "sin_datos"
+        assert provider.requests == []
+    finally:
+        conn.close()
+
+
+def test_t48_trace_arguments_docstring_is_in_spanish():
+    """El docstring de saneamiento de argumentos respeta el idioma del repositorio."""
+    assert _trace_arguments.__doc__ is not None
+    assert "Redact" not in _trace_arguments.__doc__
 
 
 def test_prompt_and_tool_schemas_are_spanish_and_derived_from_registry():
