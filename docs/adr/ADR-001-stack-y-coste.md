@@ -39,3 +39,8 @@ CampaignPilot es un proyecto de portfolio: tiene que costar 0 € de forma soste
 ## Alternativas descartadas
 - **0 € también en la evaluación, con ejecuciones de días:** poco poder estadístico (habría que bajar a ~60 escenarios) y un ciclo de iteración inviable.
 - **Modelo local con Ollama:** el Mac es Intel, así que sería muy lento, y los modelos pequeños fallan más en *tool calling*, lo que contaminaría la comparación A/B/C.
+
+## Enmienda 1 (2026-12-12, aprobada por el usuario): fuente display de la web
+- **Decisión:** se añade `@fontsource/instrument-serif` como dependencia de producción de `web/`, solo para la marca y los titulares (identidad propia frente a FinRAG y DemandCast, que usan Geist). La lectura sigue en Geist y los ids y trazas en `ui-monospace`.
+- **Coste y privacidad:** 0 €, licencia OFL. Va autoalojada en el bundle de Vercel, así que no hace peticiones a terceros (Google Fonts enviaría la IP del visitante a Google) y la build funciona sin red una vez instalada.
+- **Alternativa descartada:** IBM Plex Mono como tercera fuente; `ui-monospace` basta para ids y trazas.
