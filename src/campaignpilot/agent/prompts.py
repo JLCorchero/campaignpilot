@@ -4,7 +4,17 @@ import json
 from typing import Any
 
 from campaignpilot.agent.tools import TOOL_REGISTRY
+from campaignpilot.agent.verifier import LEVER_TABLE
 from campaignpilot.llm.providers import ToolSchema
+
+
+def _lever_table() -> str:
+    """Tabla causa → palancas generada desde el verificador para que no diverjan."""
+    return "\n".join(
+        f"- {cause.value}: {', '.join(sorted(lever.value for lever in levers))}"
+        for cause, levers in LEVER_TABLE.items()
+    )
+
 
 SYSTEM_PROMPT = """Eres un analista de campañas de marketing de pago para un e-commerce español.
 Responde únicamente a la pregunta usando las herramientas disponibles y sus evidencias.
@@ -27,10 +37,12 @@ afectada frente a la semana de referencia; decompose_metric si la pregunta es de
 check_tracking o budget_pacing si apuntan a medición o presupuesto.
 
 En la respuesta final, cada referencia copia exactamente metric, entity y period de la
-evidencia del libro que cita (mismo evidence_id). Causas raíz: cpc_increase, cvr_drop,
-tracking_loss, budget_cap, creative_fatigue. Palancas: raise_budget, shift_budget, adjust_bid,
-fix_tracking, refresh_creative, review_landing; target_entity es un campaign_id o un canal.
-Si la semana está sana, usa no_anomaly sin causas ni acciones."""
+evidencia del libro que cita (mismo evidence_id). target_entity es un campaign_id o un canal.
+Cada acción usa una palanca permitida para alguna de las causas declaradas:
+{lever_table}
+Semana sana (no_anomaly): si detect_anomalies no encuentra nada, usa compare_periods de all
+(semana analizada frente a la de referencia) y responde ese estado citando esas evidencias,
+sin causas ni acciones.""".replace("{lever_table}", _lever_table())
 
 
 def context_message(
@@ -57,7 +69,8 @@ cada marcador del texto debe tener su referencia. Ejemplo de claim:
  "refs": [{"evidence_id": "ev_1", "metric": "cpc", "entity": "meta", "period": "2026-W48"},
           {"evidence_id": "ev_4", "metric": "cpc.delta_pct", "entity": "meta",
            "period": "2026-W48/2026-W47"}]}
-Si no hay evidencia suficiente, abstente con insufficient_data."""
+Nunca escribas el número, el porcentaje ni la fecha de una cifra en text_template: sustitúyelos
+por su marcador {ev_N}. Si no hay evidencia suficiente, abstente con insufficient_data."""
 
 DATA_OPEN = "<<<DATOS"
 DATA_CLOSE = "DATOS>>>"
