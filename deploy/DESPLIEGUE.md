@@ -1,0 +1,28 @@
+# Despliegue de la demo (Fase 4, coste 0 €)
+
+Backend en un Space Docker de Hugging Face (`cpu-basic`, gratis) y frontend en Vercel (Hobby).
+Sin respaldo de OpenRouter de momento (Enmienda 2 de ADR-005).
+
+## 1. Backend (Hugging Face Spaces)
+1. Crear el Space: SDK **Docker**, plantilla en blanco, hardware **CPU basic** (gratis), público.
+2. *Settings → Variables and secrets* del Space:
+   - Secret `GROQ_API_KEY` (activa el modo en vivo; sin ella solo hay modo precalculado).
+   - Variable `ALLOWED_ORIGIN` = URL de producción de Vercel (un único origen, sin `/` final).
+   - Variable `TRUSTED_PROXIES` = redes del proxy de HF (ver paso 4).
+3. Subir el paquete: `make space` y después
+   `hf upload <usuario>/<space> build/space . --repo-type space`.
+4. En los *logs* del Space, cada petición muestra la IP con la que llega el proxy
+   (`INFO: <ip>:<puerto> - "POST /api/ask"`). `TRUSTED_PROXIES` debe cubrir esa red; si no,
+   todas las visitas comparten el cupo por IP.
+
+## 2. Frontend (Vercel)
+1. *Add New → Project* e importar el repositorio de GitHub.
+2. *Root Directory* `web`, *Framework* Vite (detectado), comando `npm run build`, salida `dist`.
+3. Variable `VITE_API_URL` = `https://<usuario>-<space>.hf.space` (se incrusta en el build).
+4. Mientras la Fase 4 no esté fusionada, *Settings → Git → Production Branch* apunta a la rama
+   de la fase; al fusionar, vuelve a `main`.
+
+## 3. Comprobación
+- `GET https://<usuario>-<space>.hf.space/api/health` → `{"status":"ok"}` (el primer arranque
+  tarda 30-60 s).
+- En la web: una pregunta precalculada y una en vivo.
