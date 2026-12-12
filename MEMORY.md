@@ -11,7 +11,7 @@
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado), con `main` y `fase-4-agente-mvp` subidas (commits locales desde `ddda5bd` sin subir).
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0.
-- **Siguiente acción:** cierre de la Fase 4 en curso: entregable `docs/phases/FASE_4_ENTREGABLE.md` y puerta 5A hechos (T4.7). Siguiente: auditoría de Neon `medium` en otro worker (`docs/phases/audits/FASE_4_auditoria.md`), YAGNI (p. ej. `google_api_key` sin uso), merge y push con visto bueno (Vercel vuelve a `main`). Después: rama corta de UI A + C (pre-plan `2026-12-12-ui-vida-preplan.md` + condiciones de Neon) y, luego, la Fase 5. MVP: `https://campaingpilot.vercel.app` y `JLCorchero/campaignpilot-api`.
+- **Siguiente acción:** Fase 4 cerrada a falta del merge: auditoría corregida (T4.8, T4.9a/b), producción actualizada. Pendiente del usuario: merge de `fase-4-agente-mvp` a `main` y push; después la rama de producción de Vercel vuelve a `main`. Luego: rama corta de UI A + C (pre-plan `2026-12-12-ui-vida-preplan.md` y condiciones de Neon: 4 patrones de evidencias, sin cifras reconstruidas, `make check-ui` con tests) y, después, la Fase 5 (ADR-006; antes de congelar A: quitar `pending_tool_turn` de la síntesis y resolver la semana sana `sc_006`).
 
 > Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.3); aquí no se duplican.
 
