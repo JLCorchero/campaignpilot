@@ -1,6 +1,6 @@
 # ADR-006 — Modelos, presupuesto y reglas de decisión del benchmark
 
-- **Estado:** propuesto, ronda 2 corregida (2026-12-12): Neon APROBADO CON CONDICIONES (`audits/FASE_5_prerevision_plan_r2.md`), condiciones aplicadas. Incorpora la pre-revisión de Neon (`audits/FASE_5_prerevision_plan.md`, BLOQUEADO con 3 P0) y las 4 decisiones del usuario sobre ella. Pendiente de la ronda 2 de Neon y de la aprobación final del usuario antes del primer gasto.
+- **Estado:** aceptado (2026-12-12, visto bueno del usuario tras 2 rondas de pre-revisión de Neon: `audits/FASE_5_prerevision_plan.md` y `_r2.md`).
 - **Decisores:** usuario y Opus 5.5 (pre-revisión de Gemini 4 Neon).
 - **Actualiza:** ADR-001 §3 (excepción de coste de la evaluación), ADR-002 («Rivales del benchmark»: concreta cómo cita B sus cifras) y ADR-003 §4-§5 (métricas y reglas de decisión, fijadas aquí antes de ver `test`).
 
