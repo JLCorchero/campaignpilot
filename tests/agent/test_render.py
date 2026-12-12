@@ -344,3 +344,41 @@ def test_render_answer_presenta_cada_palanca_en_espanol(lever: Lever, label: str
     assert len(rendered.actions) == 1
     assert label in rendered.actions[0]
     assert "requiere aprobación humana" in rendered.actions[0]
+
+
+# --- T4.5a: segmentos para resaltar cifras en la UI ---
+
+
+def test_t45a_segments_join_to_rendered_claim_and_mark_each_marker():
+    """Los segmentos reconstruyen exactamente el texto y marcan cada cifra con su evidencia."""
+    from campaignpilot.agent.render import render_segments
+
+    ledger = EvidenceLedger()
+    first = ledger.record("cpa", "cmp_06", "2026-W48", 32.29)
+    second = ledger.record("cpa.delta_pct", "cmp_06", "2026-W48/2026-W47", 0.317)
+    claim = Claim(
+        text_template=f"El CPA es {{{first.evidence_id}}} ({{{second.evidence_id}}}).",
+        refs=[
+            EvidenceRef(
+                evidence_id=e.evidence_id, metric=e.metric, entity=e.entity, period=e.period
+            )
+            for e in (first, second)
+        ],
+    )
+
+    segments = render_segments(claim, ledger)
+
+    assert "".join(s.text for s in segments) == render_claim(claim, ledger)
+    marked = [s for s in segments if s.evidence_id is not None]
+    assert [s.evidence_id for s in marked] == [first.evidence_id, second.evidence_id]
+    assert [s.text for s in marked] == ["32,29 €", "+31,7 %"]
+    assert all(s.evidence_id is None for s in segments if s not in marked)
+
+
+def test_t45a_segments_of_text_without_markers_is_one_plain_segment():
+    """Un claim sin marcadores es un único segmento sin evidencia (borde)."""
+    from campaignpilot.agent.render import render_segments
+
+    claim = Claim(text_template="Semana estable.", refs=[])
+    segments = render_segments(claim, EvidenceLedger())
+    assert [(s.text, s.evidence_id) for s in segments] == [("Semana estable.", None)]

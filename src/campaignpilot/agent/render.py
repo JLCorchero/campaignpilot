@@ -101,6 +101,19 @@ def render_claim(claim: Claim, ledger: EvidenceLedger) -> str:
     return _MARKER.sub(_replace, claim.text_template)
 
 
+@dataclass(frozen=True)
+class Segment:
+    """Trozo del texto renderizado; `evidence_id` marca las cifras que vienen del libro."""
+
+    text: str
+    evidence_id: str | None
+
+
+def render_segments(claim: Claim, ledger: EvidenceLedger) -> tuple[Segment, ...]:
+    """Divide el claim renderizado en texto y cifras (stub de Entrega 1)."""
+    return ()
+
+
 def render_answer(answer: AgentAnswer, ledger: EvidenceLedger) -> RenderedAnswer:
     """Renderiza una respuesta: una lÃ­nea por claim y una por acciÃ³n pendiente de aprobaciÃ³n."""
     text_lines = tuple(render_claim(claim, ledger) for claim in answer.claims)

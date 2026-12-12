@@ -54,6 +54,7 @@ class AskResponse(BaseModel):
     mode: Literal["precomputed", "live"]
     status: AnswerStatus
     text_lines: list[str]
+    segments: list[list[dict[str, str | None]]] = []
     actions: list[str]
     evidences: list[dict[str, Any]]
     trace: list[dict[str, Any]]

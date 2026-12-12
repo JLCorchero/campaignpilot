@@ -152,6 +152,7 @@ def _precomputed_payload(scenario_id: str = "sc_001") -> dict:
         "mode": "precomputed",
         "status": "answered",
         "text_lines": ["El CPA de cmp_06 sube un 12,3 %."],
+        "segments": [[{"text": "El CPA de cmp_06 sube un 12,3 %.", "evidence_id": None}]],
         "actions": [],
         "evidences": [],
         "trace": [],
@@ -320,6 +321,11 @@ def test_modo_en_vivo_devuelve_estado_render_y_evidencias_citadas(tmp_path, cpa_
     assert cited["entity"] == "cmp_06"
     assert cited["period"] == "2026-W48"
     assert any(step["tool"] == "compare_periods" for step in body["trace"])
+    assert len(body["segments"]) == len(body["text_lines"])
+    for line, segments in zip(body["text_lines"], body["segments"], strict=True):
+        assert "".join(segment["text"] for segment in segments) == line
+    marked = [seg["evidence_id"] for line in body["segments"] for seg in line if seg["evidence_id"]]
+    assert marked == [cpa_evidence.evidence_id]
     assert len(factory.created) == 1
     assert len(factory.created[0].requests) == 3
 
