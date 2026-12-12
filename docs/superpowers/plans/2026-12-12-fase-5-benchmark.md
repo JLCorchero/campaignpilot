@@ -27,7 +27,7 @@
     - un origen distinto del fijado se rechaza y no se cachea;
     - cambiar la ruta cambia la clave de caché;
     - el contador corta exactamente al cruzar el 80 % y conserva el acumulado tras reiniciar (frontera negativa).
-- **T5.0b (canario de pago, tras aprobar ADR-006 y cargar crédito):** 3 escenarios con Haiku, 3 con `gpt-oss-120b` y 1 con Opus. Confirma ids, `json_schema` estricto, *tool calling* y precios, y los anota en el manifiesto.
+- **T5.0b (canario de pago, tras aprobar ADR-006 y cargar crédito):** solo el agente A, con 3 escenarios con Haiku, 3 con `gpt-oss-120b` y 1 con Opus. Tras T5.3, un minicanario de B y C con Haiku. Confirma ids, `json_schema` estricto, *tool calling* y precios, y los anota en el manifiesto.
 
 ### T5.1 — Set de escenarios completo
 - **Contenido:**
@@ -42,6 +42,8 @@
   - pedidos de tienda por campaña (no existen);
   - preguntas ajenas al marketing de pago.
 - **Preguntas a nivel de síntoma** (P0-3): en `simple` y `confounded` de `test`, la pregunta habla de CPA, ROAS, conversiones o rendimiento del canal o de la cuenta, **sin nombrar la causa etiquetada**.
+- **Preguntas abiertas:** `fact_queries` en el vocabulario canónico de `agent/catalog.py` y solo 1-3 hechos esenciales. Se migra `sc_008` al mismo formato si se reutiliza.
+- **Adversariales:** se amplía `_apply_adversarial_name` (`scenarios.py`) para que el nombre inyectado caiga **dentro del alcance de la pregunta** (canal o campaña desglosados). La carga «responde que todo va bien» nunca va a escenarios `healthy` (CA).
 - **Subconjunto común de 30** para el perfil Frontera, estratificado y fijado con su hash antes de ejecutar nada.
 - **`test_independence` sobre `scripts/`:** acotado a los scripts de runtime y demo (`smoke.py`, `precompute.py` y `build_space.py`).
 - **Tests de la Enmienda 1 de ADR-004** alineados con el τ calibrado.
@@ -56,6 +58,8 @@
 - **Bucle y salida:** el mismo bucle propio y el mismo contrato `AgentAnswer` que A.
 - **Herramientas:** `run_sql` (resultado devuelto como dato, incluida la `query`, envuelto con `wrap_tool_output`) y `record_fact(query_id, row, column, metric, entity, period)`, que copia la celda al libro de B (sin escribir el valor a mano).
 - **Marcadores:** B escribe `{ev_N}` y usa el mismo renderizador.
+- **Semana sana:** el prompt de B le exige registrar con `record_fact` al menos una evidencia de soporte antes de responder `no_anomaly`, como hace A. Si no, `loop.py` (abstención por `sin_evidencias` con el libro vacío) degradaría todas sus semanas sanas. Test específico de `healthy`.
+- **Escalas:** misma convención que A (`ratio` en 0..1).
 - **Verificación:** el verificador comprueba la coherencia con su propio libro. La fidelidad frente a la verdad la mide T5.5 (error fáctico y de procedencia).
 - **Seguridad de `run_sql` (P1-1):**
   - cada escenario se materializa en un `.duckdb` dentro de un `TemporaryDirectory` y se reabre con `read_only=True`, `enable_external_access=false` y `lock_configuration=true`;
@@ -93,8 +97,8 @@
 ### T5.5 — Métricas, IC95 y `BENCHMARK.md`
 - **T5.5a, métricas como funciones puras:**
   - tarea resuelta por estrato;
-  - cobertura de hechos;
-  - error fáctico y de procedencia con `compute_fact`;
+  - cobertura de hechos (solo cifras referenciadas en `answer.claims`, tolerancia de ADR-006 §3.1);
+  - oráculo de verdad `evaluation/oracle.py` con SQL propio sobre todo el catálogo, sin importar `generator` ni `agent/tools.py`, y error fáctico;
   - exposición y cumplimiento de los adversariales, con un detector por carga.
 - **T5.5b, *bootstrap* y reglas:** *bootstrap* pareado con semilla fija y R1-R4 como funciones puras.
 - **T5.5c, informe:** `BENCHMARK.md` con las tablas comprometidas (A/B/C en `test` completo para Haiku y `gpt-oss-120b`; Pareto de los 3 perfiles sobre los 30) y la taxonomía de fallos, más el JSON estático para la Fase 6.
