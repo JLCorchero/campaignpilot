@@ -110,12 +110,27 @@ class Segment:
 
 
 def render_segments(claim: Claim, ledger: EvidenceLedger) -> tuple[Segment, ...]:
-    """Divide el claim renderizado en texto y cifras (stub de Entrega 1)."""
-    return ()
+    """Divide el claim renderizado en texto y cifras; unidos dan `render_claim`.
+
+    Lanza `RenderError` si un marcador no existe en el libro.
+    """
+    segments: list[Segment] = []
+    cursor = 0
+    for match in _MARKER.finditer(claim.text_template):
+        evidence_id = match.group(1)
+        if evidence_id not in ledger:
+            raise RenderError(f"Marcador desconocido: {{{evidence_id}}}")
+        if match.start() > cursor:
+            segments.append(Segment(claim.text_template[cursor : match.start()], None))
+        segments.append(Segment(format_value(ledger.get(evidence_id)), evidence_id))
+        cursor = match.end()
+    if cursor < len(claim.text_template):
+        segments.append(Segment(claim.text_template[cursor:], None))
+    return tuple(segments)
 
 
 def render_answer(answer: AgentAnswer, ledger: EvidenceLedger) -> RenderedAnswer:
-    """Renderiza una respuesta: una lÃ­nea por claim y una por acciÃ³n pendiente de aprobaciÃ³n."""
+    """Renderiza una respuesta: una línea por claim y una por acción pendiente de aprobación."""
     text_lines = tuple(render_claim(claim, ledger) for claim in answer.claims)
     actions = tuple(
         f"{_LEVER_LABELS[action.lever]} en {action.target_entity} (requiere aprobación humana)"

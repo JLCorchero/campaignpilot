@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
 from campaignpilot.agent.loop import run_agent
+from campaignpilot.agent.render import render_segments
 from campaignpilot.api.limits import LiveLimiter, client_ip
 from campaignpilot.contracts import AnswerStatus
 from campaignpilot.llm.providers import Provider
@@ -83,6 +84,13 @@ def response_from_run(scenario_id: str, mode: str, run: Any) -> AskResponse:
         mode=mode,
         status=run.answer.status,
         text_lines=list(run.rendered.text_lines),
+        segments=[
+            [
+                {"text": segment.text, "evidence_id": segment.evidence_id}
+                for segment in render_segments(claim, run.ledger)
+            ]
+            for claim in run.answer.claims
+        ],
         actions=list(run.rendered.actions),
         evidences=evidences,
         trace=[step.model_dump(mode="json") for step in run.trace],
