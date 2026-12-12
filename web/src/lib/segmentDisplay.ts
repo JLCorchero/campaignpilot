@@ -1,5 +1,6 @@
 import type { Segment } from './types'
 
-export function segmentDisplay(_segment: Segment, _showMarkers: boolean): string {
-  return ''
+export function segmentDisplay(segment: Segment, showMarkers: boolean): string {
+  if (!showMarkers || !segment.evidence_id) return segment.text
+  return `{${segment.evidence_id}}`
 }

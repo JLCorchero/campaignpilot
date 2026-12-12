@@ -1,3 +1,3 @@
-export function actionClipboardText(_action: string): string {
-  return ''
+export function actionClipboardText(action: string): string {
+  return `${action}\nRequiere decisión humana: el agente no ejecuta cambios.`
 }

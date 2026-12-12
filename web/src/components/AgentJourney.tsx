@@ -7,7 +7,9 @@ interface AgentJourneyProps {
   response: AskResponse
   question: string
   highlightedEvidenceId: string | null
+  pinnedEvidenceId: string | null
   onEvidenceHover: (evidenceId: string | null) => void
+  onEvidenceClick: (evidenceId: string) => void
 }
 
 function Latency({ label }: { label: string }) {
@@ -30,7 +32,7 @@ function TechnicalDetails({ response, traceIndex }: { response: AskResponse; tra
   )
 }
 
-export function AgentJourney({ response, question, highlightedEvidenceId, onEvidenceHover }: AgentJourneyProps) {
+export function AgentJourney({ response, question, highlightedEvidenceId, pinnedEvidenceId, onEvidenceHover, onEvidenceClick }: AgentJourneyProps) {
   const journey = buildJourney(response)
   const toolTrace = response.trace.map((step, index) => ({ step, index })).filter(({ step }) => step.kind === 'tool')
   const synthesisTrace = response.trace.map((step, index) => ({ step, index })).filter(({ step }) => step.kind === 'synthesis')
@@ -87,17 +89,19 @@ export function AgentJourney({ response, question, highlightedEvidenceId, onEvid
             {journey.evidence.evidenceIds.length === 0 ? <p className="journey-muted">La respuesta no cita evidencias.</p> : (
               <div className="journey-evidence-chips" aria-label="Evidencias citadas, sin atribución a una herramienta">
                 {journey.evidence.evidenceIds.map((id) => (
-                  <span
-                    className={`journey-evidence-chip${highlightedEvidenceId === id ? ' is-linked' : ''}`}
+                  <button
+                    type="button"
+                    className={`journey-evidence-chip${highlightedEvidenceId === id ? ' is-linked' : ''}${pinnedEvidenceId === id ? ' is-pinned' : ''}`}
                     key={id}
-                    tabIndex={0}
                     title={id}
-                    aria-label={`Evidencia citada ${id}`}
+                    aria-label={`Evidencia citada ${id}. ${pinnedEvidenceId === id ? 'Fijada; pulsa para soltar.' : 'Pulsa para fijar.'}`}
+                    aria-pressed={pinnedEvidenceId === id}
                     onMouseEnter={() => onEvidenceHover(id)}
                     onMouseLeave={() => onEvidenceHover(null)}
                     onFocus={() => onEvidenceHover(id)}
                     onBlur={() => onEvidenceHover(null)}
-                  >{id}</span>
+                    onClick={() => onEvidenceClick(id)}
+                  >{id}</button>
                 ))}
               </div>
             )}
