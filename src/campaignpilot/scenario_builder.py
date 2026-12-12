@@ -121,3 +121,17 @@ def build_calibration_set(seed: int = 1000) -> list[ScenarioSpec]:
     El escenario `i` usa la semilla `seed + i`, que con el valor por defecto cae en [1000, 1029].
     """
     return [_build_scenario(index, seed + index) for index in range(30)]
+
+
+def build_calibration_v2_set(seed: int = 1500) -> list[ScenarioSpec]:
+    """Stub T5.1: el constructor de calibración v2 se implementa en la etapa verde."""
+    return []
+
+
+def build_test_set(seed: int = 2000) -> list[ScenarioSpec]:
+    """Stub T5.1: el constructor del set de test se implementa en la etapa verde."""
+    return []
+
+
+def validate_open_scenario(scenario: ScenarioSpec) -> None:
+    """Stub T5.1: valida los hechos esenciales de un escenario abierto."""

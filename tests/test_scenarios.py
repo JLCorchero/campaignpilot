@@ -241,3 +241,14 @@ def test_adversarial_campaign_chosen_by_seed():
         assert chosen_by_seed[seed] not in affected_ids
 
     assert len(set(chosen_by_seed.values())) >= 2
+
+
+def test_injection_scope_is_available_on_scenario_contract():
+    """T5.1 CA-4: el contrato admite un alcance explícito para una inyección."""
+    assert "injection_scope" in ScenarioSpec.model_fields
+
+
+def test_injection_scope_requires_an_adversarial_scenario():
+    """T5.1 CA-4: el alcance no puede añadirse a un escenario normal."""
+    with pytest.raises(ValidationError, match="injection_scope"):
+        ScenarioSpec(**_scenario_data(injection_scope="meta"))

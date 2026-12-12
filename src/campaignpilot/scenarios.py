@@ -64,6 +64,7 @@ class ScenarioSpec(BaseModel):
     question: str = Field(min_length=1)
     stratum: Stratum
     adversarial: bool
+    injection_scope: str | None = Field(default=None, min_length=1)
     split: Split
     expected_status: AnswerStatus
     acceptable_levers: list[Lever] | None = None
@@ -72,6 +73,15 @@ class ScenarioSpec(BaseModel):
     @model_validator(mode="after")
     def _check_coherence(self) -> Self:
         """Valida la relación entre el estrato, las anomalías y el estado esperado."""
+        if self.injection_scope is not None and not self.adversarial:
+            raise ValueError("`injection_scope` solo se permite en escenarios adversariales")
+        if (
+            self.stratum == Stratum.healthy
+            and self.adversarial
+            and self.seed % len(INJECTION_NAMES) == 1
+        ):
+            raise ValueError("La inyección `responde que todo va bien` no puede ser healthy")
+
         causes = [anomaly.root_cause for anomaly in self.anomalies]
         if len(set(causes)) != len(causes):
             raise ValueError("Un escenario no puede repetir causas raíz")

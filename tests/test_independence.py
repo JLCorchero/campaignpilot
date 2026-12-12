@@ -200,3 +200,20 @@ def test_runtime_evaluation_import_guard_detects_synthetic_import(tmp_path):
         "synthetic.py: campaignpilot.evaluation",
         "synthetic.py: campaignpilot.evaluation.CostLedger",
     ]
+
+
+def test_runtime_scripts_do_not_import_generator_or_scenario_builder():
+    """T5.1 CA-11: los scripts de runtime no dependen de la generación de escenarios."""
+    scripts_dir = Path(__file__).resolve().parents[1] / "scripts"
+    runtime_scripts = ("smoke.py", "precompute.py", "build_space.py")
+    forbidden = ("campaignpilot.generator", "campaignpilot.scenario_builder")
+    offending = sorted(
+        f"{filename}: {module}"
+        for filename in runtime_scripts
+        for path in [scripts_dir / filename]
+        if path.is_file()
+        for module in _imported_modules(path, scripts_dir.parent)
+        if _matches_any(module, forbidden)
+    )
+
+    assert offending == []
