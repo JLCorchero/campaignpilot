@@ -653,3 +653,21 @@ def test_t44a_synthesis_prompt_shows_markers_inside_text_template():
     assert "text_template" in SYNTHESIS_PROMPT
     assert "{ev_1}" in SYNTHESIS_PROMPT
     assert "cada evidence_id" in SYNTHESIS_PROMPT.lower()
+
+
+def test_t44a_system_prompt_lists_every_cause_lever_pair_from_verifier_table():
+    """La tabla causa→palancas del prompt sale de la del verificador (no puede divergir)."""
+    from campaignpilot.agent.verifier import LEVER_TABLE
+
+    for cause, levers in LEVER_TABLE.items():
+        line = next(
+            row for row in SYSTEM_PROMPT.splitlines() if row.strip().startswith(f"- {cause.value}:")
+        )
+        assert all(lever.value in line for lever in levers)
+
+
+def test_t44a_prompts_forbid_literal_numbers_and_explain_healthy_week():
+    """Sin números literales en el texto y cómo confirmar una semana sana con evidencia."""
+    assert "nunca escribas el número" in SYNTHESIS_PROMPT.lower()
+    healthy = next(row for row in SYSTEM_PROMPT.splitlines() if "no_anomaly" in row)
+    assert "compare_periods" in healthy and "all" in healthy
