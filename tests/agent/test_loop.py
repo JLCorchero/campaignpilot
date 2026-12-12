@@ -696,3 +696,91 @@ def test_t44a_prompts_forbid_literal_numbers_and_explain_healthy_week():
     assert "nunca escribas el número" in SYNTHESIS_PROMPT.lower()
     healthy = next(row for row in SYSTEM_PROMPT.splitlines() if "no_anomaly" in row)
     assert "compare_periods" in healthy and "all" in healthy
+
+
+# --- T5.0a1: síntesis sin turnos de herramienta, semana sana en prompts y convenciones comunes ---
+
+
+def _no_tool_traffic(request: ChatRequest) -> bool:
+    """Una petición de síntesis no lleva mensajes `tool` ni `assistant` con `tool_calls`."""
+    return all(
+        message.role != "tool" and not (message.role == "assistant" and message.tool_calls)
+        for message in request.messages
+    )
+
+
+@pytest.mark.parametrize(
+    ("script_name", "config"),
+    [
+        ("normal", AgentConfig()),
+        ("cortado_por_pasos", AgentConfig(max_steps=1)),
+        ("cortado_por_llamadas", AgentConfig(max_tool_calls=1)),
+    ],
+)
+def test_t50a1_synthesis_never_carries_tool_turns(agent_world, script_name, config):
+    """Proveedores de pago dan 400 con mensajes `tool` sin `tools`: la síntesis no los lleva."""
+    evidence = _first_cpa_evidence(agent_world)
+    tool_turns = [_response(tool_calls=[_compare_cpa_call("a"), _compare_cpa_call("b")])]
+    if script_name == "normal":
+        tool_turns.append(_response(content="Listo."))
+    result = _run(
+        agent_world, [*tool_turns, _synthesis(_valid_answer_for(evidence))], config=config
+    )
+    synthesis = _synthesis_requests(_provider_for(result))
+    assert synthesis, "debe haber al menos una petición de síntesis"
+    assert all(_no_tool_traffic(request) for request in synthesis)
+
+
+def test_t50a1_synthesis_still_receives_results_and_ledger_as_data(agent_world):
+    """Sin el turno de herramienta, la síntesis recibe resultados y evidencias como datos."""
+    evidence = _first_cpa_evidence(agent_world)
+    result = _run(
+        agent_world,
+        [
+            _response(tool_calls=[_compare_cpa_call()]),
+            _response(content="Listo."),
+            _synthesis(_valid_answer_for(evidence)),
+        ],
+    )
+    request = _synthesis_requests(_provider_for(result))[0]
+    data_messages = [m for m in request.messages if m.role == "user" and DATA_OPEN in m.content]
+    assert len(data_messages) == 1
+    payload = _unwrap_data(data_messages[0].content.split("\n", 1)[1])
+    ledger_ids = [evidence.evidence_id for evidence in result.ledger.entries()]
+    assert len(ledger_ids) >= 2  # compare_periods registra valor, referencia y derivadas
+    assert [e["evidence_id"] for e in payload["evidencias"]] == ledger_ids
+    assert payload["resultados"], "los resultados de herramientas deben seguir presentes"
+    assert result.answer.status == AnswerStatus.answered
+
+
+def test_t50a1_shared_conventions_live_in_both_prompts():
+    """La convención de causa principal y de escalas se comparte literal con B y C (ADR-006 §3)."""
+    import campaignpilot.agent.prompts as prompts
+
+    assert hasattr(prompts, "ROOT_CAUSE_CONVENTION"), "falta la convención de causa principal"
+    assert hasattr(prompts, "SCALE_CONVENTION"), "falta la convención de escalas"
+    root_cause = prompts.ROOT_CAUSE_CONVENTION
+    scale = prompts.SCALE_CONVENTION
+    assert "margen" in root_cause and "conversion_value" in root_cause
+    assert "0..1" in scale and "EUR" in scale
+    for prompt in (SYSTEM_PROMPT, SYNTHESIS_PROMPT):
+        assert root_cause in prompt
+        assert scale in prompt
+
+
+def test_t50a1_synthesis_prompt_distinguishes_healthy_open_and_cvr():
+    """La síntesis sabe cuándo es `no_anomaly` y cuándo no (sin regla determinista, ADR-006)."""
+    text = SYNTHESIS_PROMPT
+    assert "no_anomaly" in text
+    assert "pregunta abierta" in text.casefold()
+    assert "cvr" in text.casefold()
+    assert "root_causes" in text
+
+
+def test_t50a1_loop_has_no_deterministic_healthy_shortcut():
+    """P0-3 de Neon: el bucle no convierte un detect_anomalies vacío en `no_anomaly`."""
+    source = (Path(__file__).resolve().parents[2] / "src/campaignpilot/agent/loop.py").read_text(
+        encoding="utf-8"
+    )
+    assert "pending_tool_turn" not in source
+    assert "detect_anomalies" not in source
