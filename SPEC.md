@@ -49,7 +49,7 @@
 - Medido en HF Spaces (CPU basic, 2026-12-12): precalculado ≈ 0,19 s de mediana (máx. 0,42 s en 10 peticiones); en vivo, 1,3-2,5 s por pregunta con Groq `gpt-oss-120b` (presupuesto del bucle: 60 s). Arranque en frío del Space: 30-60 s. **SLO aprobado por el usuario:** precalculado p95 < 1 s; en vivo p95 < 15 s (corte duro del bucle en 60 s); arranque en frío < 90 s, avisado en la UI.
 
 ## Configuración servida
-- **Settings:** `groq_api_key`, `google_api_key`, `openrouter_api_key`, `llm_temperature`, `groq_model`, `openrouter_model`, `llm_max_tokens`, `data_dir`, `allowed_origin`, `trusted_proxies`, `scenarios_path`, `precomputed_dir`, `counter_path` (pydantic-settings, .env o entorno; claves opcionales como SecretStr; google_api_key sin uso desde ADR-005).
+- **Settings:** `groq_api_key`, `openrouter_api_key`, `llm_temperature`, `groq_model`, `openrouter_model`, `llm_max_tokens`, `data_dir`, `allowed_origin`, `trusted_proxies`, `scenarios_path`, `precomputed_dir`, `counter_path` (pydantic-settings, .env o entorno; claves opcionales como SecretStr; llm_temperature fija a 0 por el invariante 1).
 
 ## Estado por fase
 - Fuente única del estado vivo: `MEMORY.md`.

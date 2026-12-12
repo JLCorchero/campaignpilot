@@ -97,9 +97,10 @@ class GroqProvider:
 
     name = "groq"
 
-    def __init__(self, client: OpenAI, model: str) -> None:
+    def __init__(self, client: OpenAI, model: str, temperature: float = 0.0) -> None:
         self.client = client
         self.model = model
+        self.temperature = temperature
 
     def chat(self, req: ChatRequest) -> ChatResponse:
         """Envía una solicitud normalizada a Groq y sanea errores del SDK."""
@@ -111,9 +112,10 @@ class OpenRouterProvider:
 
     name = "openrouter"
 
-    def __init__(self, client: OpenAI, model: str) -> None:
+    def __init__(self, client: OpenAI, model: str, temperature: float = 0.0) -> None:
         self.client = client
         self.model = model
+        self.temperature = temperature
 
     def chat(self, req: ChatRequest) -> ChatResponse:
         """Envía una solicitud normalizada a OpenRouter y sanea errores del SDK."""
@@ -127,7 +129,7 @@ def _chat(
     kwargs: dict[str, Any] = {
         "model": provider.model,
         "messages": [_message_to_sdk(message) for message in req.messages],
-        "temperature": 0,
+        "temperature": provider.temperature,
         "max_tokens": req.max_tokens,
     }
     if reasoning_effort:
@@ -229,7 +231,9 @@ def make_groq(settings: Settings) -> GroqProvider | None:
         timeout=LLM_HTTP_TIMEOUT_S,
         max_retries=0,
     )
-    return GroqProvider(client=client, model=settings.groq_model)
+    return GroqProvider(
+        client=client, model=settings.groq_model, temperature=settings.llm_temperature
+    )
 
 
 def make_openrouter(settings: Settings) -> OpenRouterProvider | None:
@@ -242,7 +246,9 @@ def make_openrouter(settings: Settings) -> OpenRouterProvider | None:
         timeout=LLM_HTTP_TIMEOUT_S,
         max_retries=0,
     )
-    return OpenRouterProvider(client=client, model=settings.openrouter_model)
+    return OpenRouterProvider(
+        client=client, model=settings.openrouter_model, temperature=settings.llm_temperature
+    )
 
 
 class ScriptedProvider:
@@ -318,8 +324,8 @@ def build_provider_chain(
             return None
         model = getattr(settings, f"{name}_model")
         if name == "groq":
-            return GroqProvider(client, model)
-        return OpenRouterProvider(client, model)
+            return GroqProvider(client, model, settings.llm_temperature)
+        return OpenRouterProvider(client, model, settings.llm_temperature)
 
     groq = provider("groq")
     if groq is not None:
