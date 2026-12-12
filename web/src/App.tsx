@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, AlertCircle, ArrowUpRight, Check, ChevronDown, CircleHelp, LoaderCircle, Radio, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
+import { Activity, AlertCircle, ArrowUpRight, Check, CircleHelp, LoaderCircle, Radio, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
 import { ApiError, getScenarios, postAsk, waitForHealth } from '@/lib/api'
-import { findEvidence, formatTraceValue, getStatusLabel, getStatusTone } from '@/lib/format'
+import { findEvidence, getStatusLabel, getStatusTone } from '@/lib/format'
 import type { AnswerStatus, AskMode, AskResponse, Scenario, Segment } from '@/lib/types'
+import { AgentJourney } from '@/components/AgentJourney'
+import { EvidencePanel } from '@/components/EvidencePanel'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -30,10 +31,12 @@ function evidenceDescription(evidence: NonNullable<ReturnType<typeof findEvidenc
   return `${evidence.metric} · ${evidence.entity} · ${evidence.period} · ${evidence.evidence_id}`
 }
 
-function EvidenceText({ text, evidenceId, evidences }: {
+function EvidenceText({ text, evidenceId, evidences, highlightedEvidenceId, onEvidenceHover }: {
   text: string
   evidenceId: string | null
   evidences: AskResponse['evidences']
+  highlightedEvidenceId: string | null
+  onEvidenceHover: (evidenceId: string | null) => void
 }) {
   const evidence = findEvidence(evidences, evidenceId)
   if (!evidence) return <>{text}</>
@@ -41,7 +44,15 @@ function EvidenceText({ text, evidenceId, evidences }: {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="evidence-highlight" tabIndex={0} aria-label={`${text}. Evidencia: ${evidenceDescription(evidence)}`}>
+        <span
+          className={`evidence-highlight${highlightedEvidenceId === evidence.evidence_id ? ' is-linked' : ''}`}
+          tabIndex={0}
+          aria-label={`${text}. Evidencia: ${evidenceDescription(evidence)}`}
+          onMouseEnter={() => onEvidenceHover(evidence.evidence_id)}
+          onMouseLeave={() => onEvidenceHover(null)}
+          onFocus={() => onEvidenceHover(evidence.evidence_id)}
+          onBlur={() => onEvidenceHover(null)}
+        >
           {text}
         </span>
       </TooltipTrigger>
@@ -55,7 +66,11 @@ function EvidenceText({ text, evidenceId, evidences }: {
   )
 }
 
-function AnswerLines({ response }: { response: AskResponse }) {
+function AnswerLines({ response, highlightedEvidenceId, onEvidenceHover }: {
+  response: AskResponse
+  highlightedEvidenceId: string | null
+  onEvidenceHover: (evidenceId: string | null) => void
+}) {
   const segmentLines = response.segments ?? []
   const hasSegments = segmentLines.some((line) => line.length > 0)
 
@@ -77,60 +92,13 @@ function AnswerLines({ response }: { response: AskResponse }) {
               text={segment.text}
               evidenceId={segment.evidence_id}
               evidences={response.evidences}
+              highlightedEvidenceId={highlightedEvidenceId}
+              onEvidenceHover={onEvidenceHover}
             />
           ))}
         </p>
       ))}
     </div>
-  )
-}
-
-function TracePanel({ trace }: { trace: AskResponse['trace'] }) {
-  return (
-    <Collapsible className="trace-panel">
-      <CollapsibleTrigger className="trace-trigger">
-        <span className="trace-trigger-label"><Activity size={17} aria-hidden="true" /> Traza del agente</span>
-        <span className="trace-trigger-meta">{trace.length} pasos <ChevronDown size={16} aria-hidden="true" /></span>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        {trace.length === 0 ? (
-          <p className="trace-empty">No hay pasos de traza para esta respuesta.</p>
-        ) : (
-          <div className="trace-table-wrap">
-            <table className="trace-table">
-              <thead>
-                <tr>
-                  <th scope="col">Paso</th>
-                  <th scope="col">Tipo</th>
-                  <th scope="col">Herramienta</th>
-                  <th scope="col">Veredicto</th>
-                  <th scope="col">Latencia</th>
-                  <th scope="col">Tokens</th>
-                </tr>
-              </thead>
-              <tbody>
-                {trace.map((step, index) => {
-                  const hasError = Boolean(step.error_type) || step.verdict === 'error' || (step.http_status !== null && step.http_status >= 400)
-                  return (
-                    <tr className={hasError ? 'trace-error' : undefined} key={`${step.step}-${step.tool ?? step.kind}-${index}`}>
-                      <td>{step.step}</td>
-                      <td>{step.kind}</td>
-                      <td>
-                        <span className="trace-tool">{step.tool ?? '—'}</span>
-                        {step.args !== null && <span className="trace-args">{formatTraceValue(step.args)}</span>}
-                      </td>
-                      <td>{step.verdict ?? step.error_type ?? '—'}</td>
-                      <td>{step.latency_ms === null ? '—' : `${step.latency_ms.toFixed(0)} ms`}</td>
-                      <td>{step.tokens_in ?? '—'} / {step.tokens_out ?? '—'}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </CollapsibleContent>
-    </Collapsible>
   )
 }
 
@@ -155,9 +123,11 @@ function App() {
   const [question, setQuestion] = useState('')
   const [mode, setMode] = useState<AskMode>('precomputed')
   const [response, setResponse] = useState<AskResponse | null>(null)
+  const [submittedQuestion, setSubmittedQuestion] = useState('')
   const [requestError, setRequestError] = useState('')
   const [suggestPrecomputed, setSuggestPrecomputed] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [highlightedEvidenceId, setHighlightedEvidenceId] = useState<string | null>(null)
 
   const connect = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -192,6 +162,8 @@ function App() {
     const nextScenario = scenarios.find((scenario) => scenario.scenario_id === value)
     if (nextScenario) setQuestion(nextScenario.question)
     setResponse(null)
+    setHighlightedEvidenceId(null)
+    setSubmittedQuestion('')
     setRequestError('')
   }
 
@@ -203,6 +175,7 @@ function App() {
     setRequestError('')
     setSuggestPrecomputed(false)
     setResponse(null)
+    setSubmittedQuestion(question)
     try {
       setResponse(await postAsk({ scenario_id: scenarioId, question, mode }))
     } catch (error) {
@@ -352,7 +325,7 @@ function App() {
                     </CardHeader>
                     <CardContent>
                       {response.degraded_reason && <div className="degraded-note"><AlertCircle size={16} /><span>{response.degraded_reason}</span></div>}
-                      <AnswerLines response={response} />
+                      <AnswerLines response={response} highlightedEvidenceId={highlightedEvidenceId} onEvidenceHover={setHighlightedEvidenceId} />
                       {response.actions.length > 0 && (
                         <div className="actions-block">
                           <p className="subsection-label">ACCIONES RECOMENDADAS</p>
@@ -365,7 +338,8 @@ function App() {
                       )}
                     </CardContent>
                   </Card>
-                  <TracePanel trace={response.trace} />
+                  <EvidencePanel response={response} highlightedEvidenceId={highlightedEvidenceId} onEvidenceHover={setHighlightedEvidenceId} />
+                  <AgentJourney response={response} question={submittedQuestion || question} highlightedEvidenceId={highlightedEvidenceId} onEvidenceHover={setHighlightedEvidenceId} />
                 </div>
               )}
             </section>

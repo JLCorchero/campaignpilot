@@ -11,7 +11,7 @@
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado), con `main` y `fase-4-agente-mvp` subidas (commits locales desde `ddda5bd` sin subir).
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0.
-- **Siguiente acción:** Fase 4 cerrada a falta del merge: auditoría corregida (T4.8, T4.9a/b), producción actualizada. Pendiente del usuario: merge de `fase-4-agente-mvp` a `main` y push; después la rama de producción de Vercel vuelve a `main`. Luego: rama corta de UI A + C (pre-plan `2026-12-12-ui-vida-preplan.md` y condiciones de Neon: 4 patrones de evidencias, sin cifras reconstruidas, `make check-ui` con tests) y, después, la Fase 5 (ADR-006; antes de congelar A: quitar `pending_tool_turn` de la síntesis y resolver la semana sana `sc_006`).
+- **Siguiente acción:** rama `ui-evidencias-recorrido` terminada (TU.1: `074162f` rojo → `2747187` verde; `make check-ui` = tsc + oxlint + `node --test`, sin dependencias nuevas). Pendiente del usuario: merge a `main` y push (Vercel publica desde `main`). Después: Fase 5 (ADR-006; antes de congelar A, quitar `pending_tool_turn` de la síntesis y resolver `sc_006`).
 
 > Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.3); aquí no se duplican.
 
