@@ -108,7 +108,7 @@ def test_ca3_con_clave_de_groq_la_fabrica_crea_la_cadena_de_la_demo(tmp_path):
     assert factory is not None
     provider = factory()
     assert isinstance(provider, FallbackProvider)
-    assert [p.name for p in provider.providers] == ["groq"]
+    assert [p.name for p in provider.chain] == ["groq"]
 
 
 # --- CA-4: aplicación de producción ---

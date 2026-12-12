@@ -1,5 +1,6 @@
 """Límites del modo en vivo y resolución de la IP cliente (T4.3)."""
 
+import ipaddress
 import json
 import os
 import threading
@@ -84,11 +85,34 @@ class LiveLimiter:
             return True
 
 
+def _is_trusted(host: str, trusted_proxies: frozenset[str]) -> bool:
+    """Indica si `host` es una IP exacta de confianza o pertenece a una red de confianza."""
+    if host in trusted_proxies:
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    for entry in trusted_proxies:
+        if "/" not in entry:
+            continue
+        try:
+            network = ipaddress.ip_network(entry, strict=False)
+        except ValueError:
+            continue
+        if address.version == network.version and address in network:
+            return True
+    return False
+
+
 def client_ip(request: Request, trusted_proxies: frozenset[str]) -> str:
-    """IP del cliente: el primer valor de X-Forwarded-For solo si llega de un proxy de confianza."""
+    """IP del cliente: el primer valor de X-Forwarded-For solo si llega de un proxy de confianza.
+
+    Los proxies de confianza son IP exactas o redes en notación CIDR (`10.0.0.0/8`).
+    """
     host = request.client.host if request.client else "desconocida"
     forwarded = request.headers.get("x-forwarded-for")
-    if host in trusted_proxies and forwarded:
+    if _is_trusted(host, trusted_proxies) and forwarded:
         first = forwarded.split(",")[0].strip()
         if first:
             return first

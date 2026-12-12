@@ -10,3 +10,6 @@ data/
 # UI
 web/node_modules/
 web/dist/
+
+# Paquete del Space de HF
+build/

@@ -25,6 +25,12 @@ class Settings(BaseSettings):
     openrouter_model: str = "nvidia/nemotron-3.5-super-vl:free"
     llm_max_tokens: int = 4096
     data_dir: Path = Path("data")
+    # Despliegue de la demo (ADR-005): sin secretos; se sobrescriben con variables de entorno.
+    allowed_origin: str = "http://localhost:5173"
+    trusted_proxies: str = ""
+    scenarios_path: Path = Path("eval/scenarios/scenarios_v0.yaml")
+    precomputed_dir: Path = Path("eval/precomputed")
+    counter_path: Path = Path("data/live_counter.json")
 
 
 @lru_cache(maxsize=1)
