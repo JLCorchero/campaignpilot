@@ -1,0 +1,7 @@
+# Solo se sube la web a Vercel (Root Directory = web); nunca .env, datos ni el backend.
+/*
+!/web
+/web/node_modules
+/web/dist
+/web/.env*
+/web/.vercel

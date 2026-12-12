@@ -10,6 +10,8 @@
   - `docs/adr/ADR-001-stack-y-coste.md`: stack, proveedores LLM y excepción de coste de la evaluación.
   - `docs/adr/ADR-002-arquitectura-agente.md`: agente A, libro de evidencias, verificador y rivales B y C.
   - `docs/adr/ADR-003-protocolo-evaluacion.md`: escenarios, split, métricas y reproducibilidad.
+  - `docs/adr/ADR-004-baseline-detector.md`: reglas del detector, τ y limitaciones del baseline.
+  - `docs/adr/ADR-005-bucle-proveedores-y-demo.md`: bucle A, proveedores, caché, límites y despliegue de la demo (Enmiendas 1 y 2).
 - **Planes por fase:** `docs/superpowers/plans/`
 
 ## Contrato público (fuente de verdad: `src/campaignpilot/contracts.py`, desde T0.2)
@@ -28,7 +30,13 @@
   - `answered` ⇒ al menos 1 claim.
   - Cualquier otro estado ⇒ sin causas ni acciones.
   - «No hacer nada» se expresa como `actions=[]`.
-- **API HTTP** (Fase 4): `/api/ask`, `/api/scenarios`, `/api/eval/summary`, `/api/health`. Su esquema se fijará en la Fase 4.
+
+## API HTTP de la demo (desde la Fase 4; fuente de verdad: `src/campaignpilot/api/`)
+- **Rutas:** `GET /api/health`, `GET /api/scenarios`, `POST /api/ask`. (la ruta /api/eval/summary se aplaza a la Fase 5/6).
+- **AskRequest:** `scenario_id`, `question`, `mode` (question de 1 a 500 caracteres; mode = precomputed | live; scenario_id de la lista cerrada).
+- **AskResponse:** `scenario_id`, `mode`, `status`, `text_lines`, `segments`, `actions`, `evidences`, `trace`, `degraded_reason` (evidences = solo las citadas; segments = texto troceado con el evidence_id de cada cifra).
+- **Códigos de error:** `404`, `422`, `429`, `503` (escenario fuera de lista o sin precalculado; validación; límite diario o por IP; modo en vivo sin clave de Groq). Cuerpo: un JSON con detail y el mensaje en español.
+- **Arranque:** `uvicorn --factory campaignpilot.api.main:create_production_app`; paquete del Space con `make space` (ver `deploy/DESPLIEGUE.md`).
 
 ## Contrato de datos y evidencias (desde la Fase 1)
 - **Periodo:** semana ISO `YYYY-Www` o día `YYYY-MM-DD`. La semana analizada es `2026-W48`.
@@ -38,10 +46,10 @@
 - **Escenarios:** `ScenarioSpec` y `GroundTruth` en `src/campaignpilot/scenarios.py`; los ejemplos están en `eval/scenarios/scenarios_v0.yaml`.
 
 ## SLO de la demo
-- Se fija en la Fase 4, tras medir en HF Spaces.
+- Medido en HF Spaces (CPU basic, 2026-12-12): precalculado ≈ 0,19 s de mediana (máx. 0,42 s en 10 peticiones); en vivo, 1,3-2,5 s por pregunta con Groq `gpt-oss-120b` (presupuesto del bucle: 60 s). Arranque en frío del Space: 30-60 s. **SLO aprobado por el usuario:** precalculado p95 < 1 s; en vivo p95 < 15 s (corte duro del bucle en 60 s); arranque en frío < 90 s, avisado en la UI.
 
 ## Configuración servida
-- `Settings` (pydantic-settings, `.env`): `groq_api_key`, `google_api_key`, `openrouter_api_key` (todas opcionales), `llm_temperature = 0.0` y `data_dir = data`.
+- **Settings:** `groq_api_key`, `openrouter_api_key`, `llm_temperature`, `groq_model`, `openrouter_model`, `llm_max_tokens`, `data_dir`, `allowed_origin`, `trusted_proxies`, `scenarios_path`, `precomputed_dir`, `counter_path` (pydantic-settings, .env o entorno; claves opcionales como SecretStr; llm_temperature fija a 0 por el invariante 1).
 
 ## Estado por fase
 - Fuente única del estado vivo: `MEMORY.md`.

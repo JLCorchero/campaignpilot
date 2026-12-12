@@ -1,0 +1,337 @@
+"""Adaptadores y composición de proveedores LLM."""
+
+import json
+from typing import Any, Literal, Protocol
+
+from openai import OpenAI
+from pydantic import BaseModel, ConfigDict, Field
+
+from campaignpilot.config import Settings
+
+LLM_HTTP_TIMEOUT_S = 30.0
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class ToolCall(_Model):
+    """Llamada a una herramienta emitida por el modelo."""
+
+    id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+class Usage(_Model):
+    """Consumo de tokens informado por el proveedor."""
+
+    tokens_in: int = 0
+    tokens_out: int = 0
+
+
+class ChatMessage(_Model):
+    """Mensaje compatible con un turno de chat y sus herramientas."""
+
+    role: str
+    content: str | None = None
+    tool_calls: list[ToolCall] = Field(default_factory=list)
+    tool_call_id: str | None = None
+
+
+class ToolSchema(_Model):
+    """Definición JSON de una herramienta disponible para el modelo."""
+
+    name: str
+    description: str
+    parameters: dict[str, Any]
+
+
+class ChatRequest(_Model):
+    """Solicitud común independiente del SDK del proveedor."""
+
+    messages: list[ChatMessage]
+    tools: list[ToolSchema] | None = None
+    response_schema: dict[str, Any] | None = None
+    max_tokens: int
+
+
+class ChatResponse(_Model):
+    """Respuesta normalizada de un proveedor."""
+
+    content: str | None = None
+    tool_calls: list[ToolCall] = Field(default_factory=list)
+    usage: Usage = Field(default_factory=Usage)
+    provider: str
+    model: str
+
+
+class Provider(Protocol):
+    """Contrato común de proveedor."""
+
+    name: str
+    model: str
+
+    def chat(self, req: ChatRequest) -> ChatResponse: ...
+
+
+class ProviderError(Exception):
+    """Error saneado de proveedor, sin conservar el mensaje crudo del SDK."""
+
+    def __init__(self, provider: str, error_type: str, http_status: int | None = None) -> None:
+        self.provider = provider
+        self.error_type = error_type
+        self.http_status = http_status
+        super().__init__(f"Error de {provider}: {error_type} (HTTP {http_status})")
+
+
+def is_retryable(error: ProviderError) -> bool:
+    """Indica si el error permite intentar el siguiente proveedor."""
+    return error.http_status == 429 or (
+        error.http_status is not None and 500 <= error.http_status <= 599
+    )
+
+
+class GroqProvider:
+    """Adaptador Groq sobre el cliente compatible con OpenAI."""
+
+    name = "groq"
+
+    def __init__(self, client: OpenAI, model: str, temperature: float = 0.0) -> None:
+        self.client = client
+        self.model = model
+        self.temperature = temperature
+
+    def chat(self, req: ChatRequest) -> ChatResponse:
+        """Envía una solicitud normalizada a Groq y sanea errores del SDK."""
+        return _chat(self, req, reasoning_effort=True)
+
+
+class OpenRouterProvider:
+    """Adaptador OpenRouter sobre el cliente compatible con OpenAI."""
+
+    name = "openrouter"
+
+    def __init__(self, client: OpenAI, model: str, temperature: float = 0.0) -> None:
+        self.client = client
+        self.model = model
+        self.temperature = temperature
+
+    def chat(self, req: ChatRequest) -> ChatResponse:
+        """Envía una solicitud normalizada a OpenRouter y sanea errores del SDK."""
+        return _chat(self, req, reasoning_effort=False)
+
+
+def _chat(
+    provider: GroqProvider | OpenRouterProvider, req: ChatRequest, *, reasoning_effort: bool
+) -> ChatResponse:
+    """Convierte una solicitud común al formato del SDK compatible con OpenAI."""
+    kwargs: dict[str, Any] = {
+        "model": provider.model,
+        "messages": [_message_to_sdk(message) for message in req.messages],
+        "temperature": provider.temperature,
+        "max_tokens": req.max_tokens,
+    }
+    if reasoning_effort:
+        kwargs["reasoning_effort"] = "low"
+    if req.tools:
+        kwargs["tools"] = [
+            {
+                "type": "function",
+                "function": {
+                    "name": tool.name,
+                    "description": tool.description,
+                    "parameters": tool.parameters,
+                },
+            }
+            for tool in req.tools
+        ]
+    if req.response_schema is not None:
+        kwargs["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "agent_answer",
+                "strict": True,
+                "schema": req.response_schema,
+            },
+        }
+
+    try:
+        completion = provider.client.chat.completions.create(**kwargs)
+        message = completion.choices[0].message
+        tool_calls = []
+        for call in message.tool_calls or []:
+            raw_arguments = call.function.arguments
+            try:
+                arguments = json.loads(raw_arguments)
+            except (json.JSONDecodeError, TypeError):
+                arguments = {"__invalid_json__": str(raw_arguments)[:200]}
+            if not isinstance(arguments, dict):
+                arguments = {"__invalid_json__": str(raw_arguments)[:200]}
+            tool_calls.append(
+                ToolCall(
+                    id=call.id,
+                    name=call.function.name,
+                    arguments=arguments,
+                )
+            )
+        usage = completion.usage
+        return ChatResponse(
+            content=message.content,
+            tool_calls=tool_calls,
+            usage=Usage(
+                tokens_in=getattr(usage, "prompt_tokens", 0) or 0,
+                tokens_out=getattr(usage, "completion_tokens", 0) or 0,
+            ),
+            provider=provider.name,
+            model=provider.model,
+        )
+    except Exception as exc:
+        raise ProviderError(
+            provider.name,
+            type(exc).__name__,
+            getattr(exc, "status_code", None),
+        ) from None
+
+
+def _message_to_sdk(message: ChatMessage) -> dict[str, Any]:
+    """Serializa mensajes y turnos de herramientas al formato OpenAI."""
+    result: dict[str, Any] = {"role": message.role}
+    if message.content is not None:
+        result["content"] = message.content
+    if message.tool_calls:
+        result["tool_calls"] = [
+            {
+                "id": call.id,
+                "type": "function",
+                "function": {
+                    "name": call.name,
+                    "arguments": json.dumps(
+                        call.arguments,
+                        sort_keys=True,
+                        separators=(",", ":"),
+                        ensure_ascii=False,
+                    ),
+                },
+            }
+            for call in message.tool_calls
+        ]
+    if message.tool_call_id is not None:
+        result["tool_call_id"] = message.tool_call_id
+    return result
+
+
+def make_groq(settings: Settings) -> GroqProvider | None:
+    """Construye el cliente Groq si hay una clave configurada."""
+    if settings.groq_api_key is None:
+        return None
+    client = OpenAI(
+        base_url="https://api.groq.com/openai/v1",
+        api_key=settings.groq_api_key.get_secret_value(),
+        timeout=LLM_HTTP_TIMEOUT_S,
+        max_retries=0,
+    )
+    return GroqProvider(
+        client=client, model=settings.groq_model, temperature=settings.llm_temperature
+    )
+
+
+def make_openrouter(settings: Settings) -> OpenRouterProvider | None:
+    """Construye el cliente OpenRouter si hay una clave configurada."""
+    if settings.openrouter_api_key is None:
+        return None
+    client = OpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=settings.openrouter_api_key.get_secret_value(),
+        timeout=LLM_HTTP_TIMEOUT_S,
+        max_retries=0,
+    )
+    return OpenRouterProvider(
+        client=client, model=settings.openrouter_model, temperature=settings.llm_temperature
+    )
+
+
+class ScriptedProvider:
+    """Proveedor de respuestas fijas para pruebas y ejecución offline."""
+
+    def __init__(self, script: list[ChatResponse]) -> None:
+        self.name = "scripted"
+        self.model = "scripted-model"
+        self.script = list(script)
+        self.requests: list[ChatRequest] = []
+
+    def chat(self, req: ChatRequest) -> ChatResponse:
+        """Devuelve la respuesta siguiente del guion."""
+        self.requests.append(req)
+        if not self.script:
+            raise RuntimeError("Se agotó el guion de respuestas")
+        return self.script.pop(0)
+
+
+class FallbackProvider:
+    """Cadena ordenada de proveedores con registro de cambios."""
+
+    def __init__(self, chain: list[Provider], trace: list[dict[str, Any]]) -> None:
+        self.chain = chain
+        self.trace = trace
+        self.name = "fallback"
+        self.model = ""
+
+    def chat(self, req: ChatRequest) -> ChatResponse:
+        """Prueba proveedores en orden y registra los errores reintentables."""
+        if not self.chain:
+            raise ProviderError("none", "NoProviderConfigured", None)
+
+        last_error: ProviderError | None = None
+        for provider in self.chain:
+            try:
+                return provider.chat(req)
+            except ProviderError as error:
+                if not is_retryable(error):
+                    raise
+                self.trace.append(
+                    {
+                        "provider": error.provider,
+                        "error_type": error.error_type,
+                        "http_status": error.http_status,
+                    }
+                )
+                last_error = error
+
+        assert last_error is not None
+        raise last_error
+
+
+def build_provider_chain(
+    settings: Settings,
+    mode: Literal["demo", "benchmark"],
+    clients: dict[str, OpenAI] | None = None,
+) -> FallbackProvider:
+    """Construye la cadena permitida para el modo solicitado."""
+    chain: list[Provider] = []
+    client_map = clients
+
+    def provider(name: Literal["groq", "openrouter"]) -> Provider | None:
+        key = getattr(settings, f"{name}_api_key")
+        if key is None:
+            return None
+        if client_map is None:
+            if name == "groq":
+                return make_groq(settings)
+            return make_openrouter(settings)
+        client = client_map.get(name)
+        if client is None:
+            return None
+        model = getattr(settings, f"{name}_model")
+        if name == "groq":
+            return GroqProvider(client, model, settings.llm_temperature)
+        return OpenRouterProvider(client, model, settings.llm_temperature)
+
+    groq = provider("groq")
+    if groq is not None:
+        chain.append(groq)
+    if mode == "demo":
+        openrouter = provider("openrouter")
+        if openrouter is not None:
+            chain.append(openrouter)
+    return FallbackProvider(chain=chain, trace=[])

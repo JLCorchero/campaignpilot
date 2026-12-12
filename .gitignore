@@ -6,3 +6,12 @@ __pycache__/
 docs/DIARIO_TECNICO.md
 data/
 .worker_reports/
+
+# UI
+web/node_modules/
+web/dist/
+
+# Paquete del Space de HF
+build/
+.vercel/
+.env*.local

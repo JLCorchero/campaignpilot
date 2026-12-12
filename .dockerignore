@@ -1,0 +1,8 @@
+.env
+.env.*
+data/
+web/
+tests/
+.worker_reports/
+build/
+.git/

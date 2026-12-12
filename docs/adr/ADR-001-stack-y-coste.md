@@ -9,7 +9,7 @@ CampaignPilot es un proyecto de portfolio: tiene que costar 0 € de forma soste
 ## Decisión
 1. **Backend:** Python 3.12, uv, Pydantic v2, pydantic-settings, DuckDB (embebido), FastAPI, pytest y ruff.
 2. **LLM del producto y de la demo, a 0 €:**
-   - Groq es el principal; Google AI Studio (Gemini Flash) y OpenRouter `:free` son los *fallback*.
+   - Groq es el principal; Google AI Studio (Gemini Flash) y OpenRouter `:free` son los *fallback*. *(Modificado por ADR-005: el respaldo de la demo es solo OpenRouter.)*
    - Siempre con `temperature=0`, salida estructurada, los SDK oficiales y sin reintentos ocultos.
    - Hay caché local de respuestas.
    - El modelo concreto de cada proveedor se elige y se consulta con el usuario en la Fase 4.

@@ -34,7 +34,6 @@ def test_settings_without_env_file(tmp_path, monkeypatch):
     s = Settings()
 
     assert s.groq_api_key is None
-    assert s.google_api_key is None
     assert s.openrouter_api_key is None
     assert s.llm_temperature == 0.0
     assert s.data_dir == Path("data")
@@ -67,3 +66,23 @@ def test_settings_are_immutable(tmp_path, monkeypatch):
     s = get_settings()
     with pytest.raises(ValidationError):
         s.llm_temperature = 0.7
+
+
+# --- T4.9b: llm_temperature conectada y fija a 0 (invariante 1); google_api_key retirada ---
+
+
+def test_t49b_google_api_key_ya_no_existe():
+    """YAGNI: sin Gemini desde ADR-005, el ajuste desaparece."""
+    assert "google_api_key" not in Settings.model_fields
+
+
+@pytest.mark.parametrize("valor", [0.7, 0.01, -0.1, 1.0])
+def test_t49b_temperatura_distinta_de_cero_se_rechaza(valor, monkeypatch):
+    """Invariante 1 de AGENTS.md: temperature=0 siempre; Settings no admite otro valor."""
+    monkeypatch.delenv("LLM_TEMPERATURE", raising=False)
+    with pytest.raises(ValidationError, match="temperature"):
+        Settings(_env_file=None, llm_temperature=valor)
+
+
+def test_t49b_temperatura_cero_explicita_se_acepta():
+    assert Settings(_env_file=None, llm_temperature=0.0).llm_temperature == 0.0
