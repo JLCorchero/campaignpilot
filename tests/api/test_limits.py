@@ -157,3 +157,36 @@ def test_sin_proxy_de_confianza_la_cabecera_xff_falsificada_se_ignora():
 def test_host_que_no_es_proxy_de_confianza_ignora_xff():
     request = _request("203.0.113.7", {"X-Forwarded-For": "1.2.3.4"})
     assert client_ip(request, frozenset({"10.0.0.1"})) == "203.0.113.7"
+
+
+# --- T4.6a CA-5: proxies de confianza por red (CIDR), necesarios tras el proxy de HF Spaces ---
+
+
+@pytest.mark.parametrize(
+    ("host", "esperada"),
+    [
+        ("10.1.2.3", "1.2.3.4"),  # dentro de 10.0.0.0/8: se usa XFF
+        ("10.255.255.255", "1.2.3.4"),  # último de la red
+        ("11.0.0.1", "11.0.0.1"),  # frontera negativa: fuera de la red
+        ("9.255.255.255", "9.255.255.255"),  # frontera negativa: justo antes de la red
+    ],
+)
+def test_t46a_red_cidr_de_confianza_usa_xff_solo_dentro_de_la_red(host, esperada):
+    request = _request(host, {"X-Forwarded-For": "1.2.3.4, 10.0.0.9"})
+    assert client_ip(request, frozenset({"10.0.0.0/8"})) == esperada
+
+
+def test_t46a_ip_exacta_sigue_funcionando_junto_a_redes():
+    request = _request("192.0.2.10", {"X-Forwarded-For": "1.2.3.4"})
+    assert client_ip(request, frozenset({"10.0.0.0/8", "192.0.2.10"})) == "1.2.3.4"
+
+
+@pytest.mark.parametrize("host", ["testclient", "desconocida", ""])
+def test_t46a_host_que_no_es_ip_nunca_es_de_confianza_ni_rompe(host):
+    request = _request(host, {"X-Forwarded-For": "1.2.3.4"})
+    assert client_ip(request, frozenset({"0.0.0.0/0"})) == host
+
+
+def test_t46a_red_ipv6_de_confianza():
+    request = _request("fd00::5", {"X-Forwarded-For": "1.2.3.4"})
+    assert client_ip(request, frozenset({"fd00::/8"})) == "1.2.3.4"
