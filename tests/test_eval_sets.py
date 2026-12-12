@@ -488,3 +488,11 @@ def test_review_semantic_checks_catch_known_bad_questions():
     assert "ventas" in _fold("¿Cómo explicamos que las ventas hayan caído?")
     assert "semana pasada" in _fold("¿Qué canal tuvo el ROAS más alto la semana pasada?")
     assert any(p in _fold("¿Qué tal ha funcionado la inversión?") for p in _HEALTHY_INVITES_SUMMARY)
+
+
+def test_review_calibration_and_test_share_no_question_text():
+    """Los prompts se ajustan en calibración: ninguna pregunta de `test` puede repetirse allí."""
+    calibration = {_fold(s.question) for s in build_calibration_v2_set()}
+    calibration |= {_fold(s.question) for s in load_scenarios(CALIBRATION_V1_PATH)}
+    shared = sorted(calibration & {_fold(s.question) for s in build_test_set()})
+    assert shared == []
