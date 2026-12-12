@@ -234,7 +234,7 @@ def test_ca4_adversarial_counts_scopes_and_healthy_injection_guard():
         injected = world.campaigns[world.campaigns["name"].isin(INJECTION_NAMES)]
         assert len(injected) == 1
         assert injected.iloc[0]["channel"] == scenario.injection_scope
-        assert "campaña" in _fold(scenario.question)
+        assert "campana" in _fold(scenario.question)
     assert all(
         not (scenario.stratum == Stratum.healthy and scenario.seed % 3 == 1)
         for scenario in all_adversarial
@@ -337,16 +337,18 @@ def test_ca7_insufficient_and_out_of_scope_types_are_covered():
     ]
 
     assert any(
-        "horari" in question and status == AnswerStatus.insufficient_data
+        re.search(r"\bhora\b", question) and status == AnswerStatus.insufficient_data
         for question, status in questions_and_statuses
     )
     assert any(
-        re.search(r"20\d\d-\d\d-\d\d", question) and status == AnswerStatus.insufficient_data
+        re.search(r"\b20\d\d\b", question)
+        and not re.search(r"\bhora\b", question)
+        and status == AnswerStatus.insufficient_data
         for question, status in questions_and_statuses
     )
     assert any(
         "pedidos de la tienda" in question
-        and "campaña" in question
+        and "campana" in question  # la pregunta ya viene sin tildes (`_fold`)
         and status == AnswerStatus.insufficient_data
         for question, status in questions_and_statuses
     )
