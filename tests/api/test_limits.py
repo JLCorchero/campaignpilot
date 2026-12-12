@@ -138,15 +138,34 @@ def test_llamadas_concurrentes_no_superan_el_limite_diario(tmp_path):
 # --- CA-6: IP cliente y proxy de confianza ---
 
 
-def test_con_proxy_de_confianza_la_ip_sale_del_primer_valor_de_xff():
+def test_t49a_con_proxy_de_confianza_la_ip_es_la_mas_a_la_derecha_no_fiable():
+    """Enmienda 3 de ADR-005: el proxy añade la IP real al final; el primer valor es del cliente."""
     request = _request("10.0.0.1", {"X-Forwarded-For": "1.2.3.4, 5.6.7.8"})
-    assert client_ip(request, frozenset({"10.0.0.1"})) == "1.2.3.4"
+    assert client_ip(request, frozenset({"10.0.0.1"})) == "5.6.7.8"
 
 
-@pytest.mark.parametrize("cabecera", ["  1.2.3.4  ,5.6.7.8", "1.2.3.4"])
-def test_primer_valor_de_xff_se_recorta_de_espacios(cabecera):
+@pytest.mark.parametrize("falsa", ["9.9.9.9", "1.1.1.1", "no-es-ip", "203.0.113.99, 8.8.8.8"])
+def test_t49a_un_primer_valor_falsificado_no_cambia_la_ip(falsa):
+    request = _request("10.0.0.1", {"X-Forwarded-For": f"{falsa}, 203.0.113.7"})
+    assert client_ip(request, frozenset({"10.0.0.0/8"})) == "203.0.113.7"
+
+
+def test_t49a_se_saltan_los_proxies_de_confianza_encadenados():
+    request = _request("10.0.0.1", {"X-Forwarded-For": "203.0.113.7, 10.0.0.5, 10.0.0.6"})
+    assert client_ip(request, frozenset({"10.0.0.0/8"})) == "203.0.113.7"
+
+
+@pytest.mark.parametrize("cabecera", ["  9.9.9.9  ,  5.6.7.8  ", "5.6.7.8", "5.6.7.8,"])
+def test_t49a_valores_de_xff_se_recortan_de_espacios(cabecera):
     request = _request("10.0.0.1", {"X-Forwarded-For": cabecera})
-    assert client_ip(request, frozenset({"10.0.0.1"})) == "1.2.3.4"
+    assert client_ip(request, frozenset({"10.0.0.1"})) == "5.6.7.8"
+
+
+@pytest.mark.parametrize("cabecera", ["1.2.3.4, no-es-ip", "1.2.3.4, ", "10.0.0.2, 10.0.0.3"])
+def test_t49a_sin_ip_valida_no_fiable_se_usa_el_host(cabecera):
+    """Entrada no válida a la derecha o todo proxies de confianza: se cae al host (conservador)."""
+    request = _request("10.0.0.1", {"X-Forwarded-For": cabecera})
+    assert client_ip(request, frozenset({"10.0.0.0/8"})) == "10.0.0.1"
 
 
 def test_sin_proxy_de_confianza_la_cabecera_xff_falsificada_se_ignora():

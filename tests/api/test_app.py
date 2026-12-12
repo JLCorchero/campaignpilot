@@ -380,15 +380,42 @@ def test_modo_fuera_del_literal_da_422(tmp_path):
 # --- CA-6: IP por proxy de confianza a través de la API ---
 
 
-def test_con_proxy_de_confianza_el_limite_por_ip_usa_el_primer_valor_de_xff(tmp_path, cpa_evidence):
+def test_t49a_falsificar_el_primer_valor_de_xff_no_salta_el_limite_por_ip(tmp_path, cpa_evidence):
+    """Enmienda 3 de ADR-005: la IP es la más a la derecha no fiable."""
     config = _config(tmp_path, trusted_proxies=frozenset({"testclient"}), per_ip_limit=1)
     client = _client(config, _Factory(cpa_evidence))
     assert (
         _ask(client, mode="live", headers={"X-Forwarded-For": "1.2.3.4, 5.6.7.8"}).status_code
         == 200
     )
-    assert _ask(client, mode="live", headers={"X-Forwarded-For": "5.6.7.8"}).status_code == 200
-    assert _ask(client, mode="live", headers={"X-Forwarded-For": "1.2.3.4"}).status_code == 429
+    assert (
+        _ask(client, mode="live", headers={"X-Forwarded-For": "9.9.9.9, 5.6.7.8"}).status_code
+        == 429
+    )
+    assert (
+        _ask(client, mode="live", headers={"X-Forwarded-For": "5.6.7.8, 1.2.3.4"}).status_code
+        == 200
+    )
+
+
+@pytest.mark.parametrize("pregunta", ["   ", "\t\n ", ""])
+def test_t49a_pregunta_vacia_o_de_espacios_da_422_y_no_gasta_cupo(tmp_path, cpa_evidence, pregunta):
+    config = _config(tmp_path, per_ip_limit=1)
+    client = _client(config, _Factory(cpa_evidence))
+    body = {"scenario_id": "sc_001", "question": pregunta, "mode": "live"}
+    assert client.post("/api/ask", json=body).status_code == 422
+    assert _ask(client, mode="live").status_code == 200
+
+
+def test_t49a_pregunta_se_recorta_y_el_limite_de_500_cuenta_tras_recortar(tmp_path):
+    config = _config(tmp_path)
+    _write_precomputed(config)
+    client = _client(config)
+    larga = "  " + "x" * 500 + "  "
+    body = {"scenario_id": "sc_001", "question": larga, "mode": "precomputed"}
+    assert client.post("/api/ask", json=body).status_code == 200
+    body["question"] = "x" * 501
+    assert client.post("/api/ask", json=body).status_code == 422
 
 
 def test_sin_proxy_de_confianza_la_cabecera_xff_falsificada_se_ignora(tmp_path, cpa_evidence):
