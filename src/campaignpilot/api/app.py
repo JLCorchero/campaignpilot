@@ -71,6 +71,24 @@ def _cited_evidence_ids(answer: Any) -> list[str]:
     return ordered
 
 
+def response_from_run(scenario_id: str, mode: str, run: Any) -> AskResponse:
+    """Construye la respuesta pública a partir de una ejecución del agente."""
+    evidences = [
+        run.ledger.get(evidence_id).model_dump(mode="json")
+        for evidence_id in _cited_evidence_ids(run.answer)
+    ]
+    return AskResponse(
+        scenario_id=scenario_id,
+        mode=mode,
+        status=run.answer.status,
+        text_lines=list(run.rendered.text_lines),
+        actions=list(run.rendered.actions),
+        evidences=evidences,
+        trace=[step.model_dump(mode="json") for step in run.trace],
+        degraded_reason=run.degraded_reason,
+    )
+
+
 def create_app(
     config: ApiConfig,
     provider_factory: Callable[[], Provider] | None,
@@ -136,19 +154,6 @@ def create_app(
             run = run_agent(body.question, conn, channels, provider_factory())
         finally:
             conn.close()
-        evidences = [
-            run.ledger.get(evidence_id).model_dump(mode="json")
-            for evidence_id in _cited_evidence_ids(run.answer)
-        ]
-        return AskResponse(
-            scenario_id=body.scenario_id,
-            mode="live",
-            status=run.answer.status,
-            text_lines=list(run.rendered.text_lines),
-            actions=list(run.rendered.actions),
-            evidences=evidences,
-            trace=[step.model_dump(mode="json") for step in run.trace],
-            degraded_reason=run.degraded_reason,
-        )
+        return response_from_run(body.scenario_id, "live", run)
 
     return app
