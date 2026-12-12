@@ -11,7 +11,7 @@
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado). `main` subida en `2641e66`; ramas `docs-memoria-ui` y `fase-5-benchmark` sin subir.
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0.
-- **Siguiente acción:** T5.0b, el canario de pago (ADR-006, Enmienda 1). T5.0a1-a3 están cerrados (`eea0360`, `ea5aaf4`, T5.0a3). Requisito del usuario: `EVAL_ANTHROPIC_API_KEY` (consola de Claude, en un espacio de trabajo con límite de gasto) y `EVAL_OPENROUTER_API_KEY` (OpenRouter con 5 € de crédito) en `.env`. Topes: 15 $ en Anthropic, 5 € en OpenRouter y uno global, con corte al 80 %. El canario lleva A con Haiku ×3 y Opus ×1 por Anthropic y `gpt-oss` ×3 por OpenRouter; mide el razonamiento oculto, `finish_reason`, la latencia y si el esquema estricto se acepta en la capa de Anthropic.
+- **Siguiente acción:** T5.1 (set de escenarios). Cerrados: T5.0a1-a3, T5.0b (canario de pago: 7/7 ejecuciones y 0,22 $ gastados en `data/bench/cost.json`) y T5.0c (reintento con detalle del esquema; la API de Claude no aplica `maxItems` del esquema estricto). Proyección de Opus: ~0,18 $/escenario solo en A; con B, 30 escenarios ≈ 15 $ frente a los 7,20 $ disponibles, así que en la puerta antes de Opus el usuario decide entre recargar o reducir. Las claves de evaluación están en `.env`; ejecutar con `uv run --env-file .env python scripts/bench_canary.py`.
 
 > Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.3); aquí no se duplican.
 
