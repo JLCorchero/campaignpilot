@@ -161,7 +161,8 @@ Excepción autorizada de escritura fuera del repo (solo el Orquestador, nunca lo
 - Cada ticket nombra las skills que el worker lee antes de la Entrega 1 (`.agents/skills/<x>/SKILL.md`).
 - `AGENTS.md` y `SPEC.md` prevalecen sobre la skill. Una skill nunca justifica una dependencia nueva: las de producción requieren ADR; las de desarrollo/test, aprobación del usuario y registro en `MEMORY.md`.
 - Se excluyen las skills que envían código o datos a servicios externos.
-- Las skills de diseño de UI se valorarán en las Fases 4 y 6.
 - **Skills instaladas y cuándo se cargan (obligatorio en el prompt de cada worker):**
   - `python-testing-patterns`: **en todos los tickets con código**, antes de la Entrega 1. Prevalecen nuestras reglas: no se usan mocks que sustituyan la lógica bajo test, y `hypothesis`, `freezegun` o `pytest-cov` solo entran con una dependencia aprobada.
   - `pydantic`: en todo ticket que toque modelos, configuración, contratos, esquemas JSON o la API. Se leen solo las secciones que apliquen (Validators, Settings Management, Serialization, JSON Schema Generation, Custom Errors, Testing Strategies). Se ignoran las de v1, Django y SQLAlchemy.
+  - `fastapi`: tickets de `src/campaignpilot/api/`. Rutas síncronas mientras el trabajo sea bloqueante; sin Asyncer, OpenTelemetry, `fastapi run` ni `app.frontend()`.
+  - `accessibility` (WCAG 2.2 AA), `frontend-design` y `seo`: solo en tickets de UI. `frontend-design` queda subordinada a la identidad de TU.3 (tokens, validador de paleta) y `seo` se limita a `web/index.html` y `web/public/` (Open Graph y Twitter Card). Se ignoran sus herramientas externas y MCP de navegador: la verificación visual la hace el Orquestador.
