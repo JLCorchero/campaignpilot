@@ -51,6 +51,12 @@ def context_message(
 
 SYNTHESIS_PROMPT = """Redacta la respuesta final como JSON que cumpla el esquema de AgentAnswer.
 Las cifras solo pueden aparecer como marcadores {ev_N} con referencias del libro de evidencias.
+Cada evidence_id de refs debe aparecer como marcador entre llaves dentro de text_template, y
+cada marcador del texto debe tener su referencia. Ejemplo de claim:
+{"text_template": "El CPC de meta en 2026-W48 es {ev_1}, {ev_4} frente a 2026-W47.",
+ "refs": [{"evidence_id": "ev_1", "metric": "cpc", "entity": "meta", "period": "2026-W48"},
+          {"evidence_id": "ev_4", "metric": "cpc.delta_pct", "entity": "meta",
+           "period": "2026-W48/2026-W47"}]}
 Si no hay evidencia suficiente, abstente con insufficient_data."""
 
 DATA_OPEN = "<<<DATOS"

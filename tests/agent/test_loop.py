@@ -646,3 +646,10 @@ def test_t44a_synthesis_request_also_carries_analysis_context(agent_world):
 def test_t44a_system_prompt_documents_entity_period_and_ref_grammar(fragment):
     """El prompt explica la gramática de entidad, periodo y referencias que exige el verificador."""
     assert fragment in SYSTEM_PROMPT
+
+
+def test_t44a_synthesis_prompt_shows_markers_inside_text_template():
+    """El prompt de síntesis enseña que cada referencia aparece como {ev_N} en el texto."""
+    assert "text_template" in SYNTHESIS_PROMPT
+    assert "{ev_1}" in SYNTHESIS_PROMPT
+    assert "cada evidence_id" in SYNTHESIS_PROMPT.lower()
