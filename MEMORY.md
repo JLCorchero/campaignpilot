@@ -32,6 +32,8 @@
   - tabla A/B/C sobre el `test` completo para los 2 modelos completos; frontera de Pareto de los 3 solo sobre el subconjunto común de ~30;
   - modelos, precios del día, reglas «iguala o supera» y tope, con el usuario.
   - Infraestructura: HF Spaces 0 € en la Fase 4; Fly.io o un subdominio compartido se valoran en la Fase 6.
+  - Condiciones de ADR-006 (revisión del plan de modelos, 2026-12-12): la hipótesis «A con modelo barato ≥ B con *frontier*» se pre-registra antes de ver `test` (puede refutarse); métricas de valor = verificadas a la primera, tasa de abstención y acierto de causa raíz (no «0 % de cifras inventadas», que es por construcción); precios verificados con documentación vigente al redactarlo.
+  - Demo de pago (~2 €/mes, rompe el invariante 1): solo en la Fase 6 y con ADR, si las métricas reales de 429 y fallos en vivo lo justifican.
 
 ## 4. Fases
 | Fase | Estado |
