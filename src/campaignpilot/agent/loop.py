@@ -2,6 +2,7 @@
 
 import json
 import time
+from datetime import date, timedelta
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -10,6 +11,7 @@ from campaignpilot.agent.evidence import EvidenceLedger
 from campaignpilot.agent.prompts import (
     SYNTHESIS_PROMPT,
     SYSTEM_PROMPT,
+    context_message,
     tool_schemas,
     wrap_tool_output,
 )
@@ -99,6 +101,21 @@ def _trace_arguments(arguments: dict[str, Any]) -> dict[str, Any]:
     return redact(arguments)
 
 
+def _analysis_weeks(conn: object) -> tuple[str, str]:
+    """Semana ISO más reciente con datos completos (lunes-domingo) y la anterior."""
+    last_day = conn.execute("SELECT max(date) FROM ad_metrics_daily").fetchone()[0]
+    last_day = last_day if isinstance(last_day, date) else date.fromisoformat(str(last_day)[:10])
+    sunday = last_day - timedelta(days=(last_day.isoweekday() % 7))
+    current = sunday
+    previous = sunday - timedelta(days=7)
+    return _iso_week(current), _iso_week(previous)
+
+
+def _iso_week(day: date) -> str:
+    year, week, _ = day.isocalendar()
+    return f"{year}-W{week:02d}"
+
+
 def run_agent(
     question: str,
     conn: object,
@@ -111,8 +128,11 @@ def run_agent(
     t0 = clock()
     ledger = EvidenceLedger()
     trace: list[TraceStep] = []
+    analysis_week, reference_week = _analysis_weeks(conn)
+    context = context_message(analysis_week, reference_week, campaign_channels)
     messages = [
         ChatMessage(role="system", content=SYSTEM_PROMPT),
+        ChatMessage(role="user", content=context),
         ChatMessage(role="user", content=question),
     ]
     schemas = tool_schemas()
@@ -304,6 +324,7 @@ def run_agent(
     # Riesgo a comprobar en T4.4 con Groq real: el último turno assistant/tool viaja sin `tools`.
     synthesis_messages = [
         ChatMessage(role="system", content=f"{SYSTEM_PROMPT}\n\n{SYNTHESIS_PROMPT}"),
+        ChatMessage(role="user", content=context),
         ChatMessage(role="user", content=question),
         *pending_tool_turn,
     ]

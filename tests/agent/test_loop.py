@@ -614,7 +614,10 @@ def test_t44a_first_request_carries_analysis_context_without_campaign_names(agen
     """El primer turno incluye semana analizada, referencia, canales e ids, sin nombres."""
     conn, channels = agent_world
     names = [row[0] for row in conn.execute("SELECT name FROM campaigns").fetchall()]
-    result = _run(agent_world, [_synthesis(_answer(AnswerStatus.out_of_scope))])
+    result = _run(
+        agent_world,
+        [_response(content="sin herramientas"), _synthesis(_answer(AnswerStatus.out_of_scope))],
+    )
     first = _provider_for(result).requests[0]
     context = " ".join(m.content or "" for m in first.messages if m.role != "system")
 
@@ -627,7 +630,10 @@ def test_t44a_first_request_carries_analysis_context_without_campaign_names(agen
 
 def test_t44a_synthesis_request_also_carries_analysis_context(agent_world):
     """La síntesis recibe la misma semana analizada para construir referencias."""
-    result = _run(agent_world, [_synthesis(_answer(AnswerStatus.out_of_scope))])
+    result = _run(
+        agent_world,
+        [_response(content="sin herramientas"), _synthesis(_answer(AnswerStatus.out_of_scope))],
+    )
     synthesis = _synthesis_requests(_provider_for(result))[0]
     text = " ".join(m.content or "" for m in synthesis.messages)
     assert "2026-W48" in text
