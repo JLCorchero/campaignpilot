@@ -11,7 +11,7 @@
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado), con `main` y `fase-4-agente-mvp` subidas (commits locales desde `ddda5bd` sin subir).
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0.
-- **Siguiente acción:** rama `ui-evidencias-recorrido` terminada (TU.1: `074162f` rojo → `2747187` verde; `make check-ui` = tsc + oxlint + `node --test`, sin dependencias nuevas). Pendiente del usuario: merge a `main` y push (Vercel publica desde `main`). Después: Fase 5 (ADR-006; antes de congelar A, quitar `pending_tool_turn` de la síntesis y resolver `sc_006`).
+- **Siguiente acción:** UI cerrada por ahora y en `main` (`2641e66`): TU.1 (evidencias y recorrido), TU.2 (tema, layout app-first, inspector {ev_N}) y TU.3 (identidad «Editorial Growth Desk»: obsidiana cálida + bermellón `#FF5A1F`/`#C93B0B`, Instrument Serif solo en titulares por la Enmienda 1 de ADR-001, geometría seca). Paleta validada con el validador de dataviz; caución `#7C6A0A`/`#EAB308` y error `#A21CAF`/`#E11D74` para no confundirse con el acento. `make check-ui`: 28 tests. Pendiente de la Fase 6: la etapa «Respuesta» del recorrido lleva un check aunque haya abstención. Siguiente: Fase 5 (ADR-006; antes de congelar A, quitar `pending_tool_turn` de la síntesis y resolver `sc_006`).
 
 > Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.3); aquí no se duplican.
 
