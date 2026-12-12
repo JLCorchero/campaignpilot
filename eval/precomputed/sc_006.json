@@ -7,6 +7,98 @@
     "El CPA medio en 2026-W48 es 12,54 €, lo que representa un aumento absoluto de +0,31 € y un aumento porcentual de +2,5 % respecto a 2026-W47.",
     "El ROAS en 2026-W48 es 4,91, con una disminución absoluta de −0,13 y una disminución porcentual de −2,5 % frente a 2026-W47."
   ],
+  "segments": [
+    [
+      {
+        "text": "El gasto total en 2026-W48 es ",
+        "evidence_id": null
+      },
+      {
+        "text": "19.843,65 €",
+        "evidence_id": "ev_1"
+      },
+      {
+        "text": ", con un incremento absoluto de ",
+        "evidence_id": null
+      },
+      {
+        "text": "+87,33 €",
+        "evidence_id": "ev_3"
+      },
+      {
+        "text": " y un incremento porcentual de ",
+        "evidence_id": null
+      },
+      {
+        "text": "+0,4 %",
+        "evidence_id": "ev_4"
+      },
+      {
+        "text": " frente a 2026-W47.",
+        "evidence_id": null
+      }
+    ],
+    [
+      {
+        "text": "El CPA medio en 2026-W48 es ",
+        "evidence_id": null
+      },
+      {
+        "text": "12,54 €",
+        "evidence_id": "ev_5"
+      },
+      {
+        "text": ", lo que representa un aumento absoluto de ",
+        "evidence_id": null
+      },
+      {
+        "text": "+0,31 €",
+        "evidence_id": "ev_7"
+      },
+      {
+        "text": " y un aumento porcentual de ",
+        "evidence_id": null
+      },
+      {
+        "text": "+2,5 %",
+        "evidence_id": "ev_8"
+      },
+      {
+        "text": " respecto a 2026-W47.",
+        "evidence_id": null
+      }
+    ],
+    [
+      {
+        "text": "El ROAS en 2026-W48 es ",
+        "evidence_id": null
+      },
+      {
+        "text": "4,91",
+        "evidence_id": "ev_9"
+      },
+      {
+        "text": ", con una disminución absoluta de ",
+        "evidence_id": null
+      },
+      {
+        "text": "−0,13",
+        "evidence_id": "ev_11"
+      },
+      {
+        "text": " y una disminución porcentual de ",
+        "evidence_id": null
+      },
+      {
+        "text": "−2,5 %",
+        "evidence_id": "ev_12"
+      },
+      {
+        "text": " frente a 2026-W47.",
+        "evidence_id": null
+      }
+    ]
+  ],
   "actions": [],
   "evidences": [
     {
@@ -90,7 +182,7 @@
       "args": {
         "week": "2026-W48"
       },
-      "latency_ms": 2.2962740040384233,
+      "latency_ms": 1.8480689905118197,
       "tokens_in": 1347,
       "tokens_out": 47,
       "verdict": "ok",
@@ -113,7 +205,7 @@
         ],
         "reference": "2026-W47"
       },
-      "latency_ms": 3.809778005233966,
+      "latency_ms": 0.9219720086548477,
       "tokens_in": 1397,
       "tokens_out": 92,
       "verdict": "ok",
@@ -127,7 +219,7 @@
       "kind": "synthesis",
       "tool": null,
       "args": null,
-      "latency_ms": 1.1062010016757995,
+      "latency_ms": 0.7490709976991639,
       "tokens_in": 2249,
       "tokens_out": 847,
       "verdict": "verificado",

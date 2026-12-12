@@ -5,6 +5,30 @@
   "text_lines": [
     "El CPA de Meta ha subido porque el número de conversiones cayó −58,9 % y la razón de tracking disminuyó −62,2 %."
   ],
+  "segments": [
+    [
+      {
+        "text": "El CPA de Meta ha subido porque el número de conversiones cayó ",
+        "evidence_id": null
+      },
+      {
+        "text": "−58,9 %",
+        "evidence_id": "ev_3"
+      },
+      {
+        "text": " y la razón de tracking disminuyó ",
+        "evidence_id": null
+      },
+      {
+        "text": "−62,2 %",
+        "evidence_id": "ev_9"
+      },
+      {
+        "text": ".",
+        "evidence_id": null
+      }
+    ]
+  ],
   "actions": [
     "Revisar el tracking en meta (requiere aprobación humana)"
   ],
@@ -34,7 +58,7 @@
       "args": {
         "week": "2026-W48"
       },
-      "latency_ms": 1.7857999919215217,
+      "latency_ms": 1.4023880066815764,
       "tokens_in": 1348,
       "tokens_out": 56,
       "verdict": "ok",
@@ -52,7 +76,7 @@
         "current": "2026-W48",
         "reference": "2026-W47"
       },
-      "latency_ms": 1.3520790089387447,
+      "latency_ms": 0.8071400079643354,
       "tokens_in": 1555,
       "tokens_out": 52,
       "verdict": "ok",
@@ -66,7 +90,7 @@
       "kind": "synthesis",
       "tool": null,
       "args": null,
-      "latency_ms": 0.794075007434003,
+      "latency_ms": 0.9377999958815053,
       "tokens_in": 2175,
       "tokens_out": 313,
       "verdict": "verificado",

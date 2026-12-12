@@ -5,6 +5,30 @@
   "text_lines": [
     "El CPC de Meta en 2026-W48 es 0,41 €, lo que representa un aumento del +8,2 % respecto a 2026-W47."
   ],
+  "segments": [
+    [
+      {
+        "text": "El CPC de Meta en 2026-W48 es ",
+        "evidence_id": null
+      },
+      {
+        "text": "0,41 €",
+        "evidence_id": "ev_1"
+      },
+      {
+        "text": ", lo que representa un aumento del ",
+        "evidence_id": null
+      },
+      {
+        "text": "+8,2 %",
+        "evidence_id": "ev_4"
+      },
+      {
+        "text": " respecto a 2026-W47.",
+        "evidence_id": null
+      }
+    ]
+  ],
   "actions": [
     "Ajustar puja en meta (requiere aprobación humana)"
   ],
@@ -34,7 +58,7 @@
       "args": {
         "week": "2026-W48"
       },
-      "latency_ms": 1.336175002506934,
+      "latency_ms": 1.2505830090958625,
       "tokens_in": 1348,
       "tokens_out": 56,
       "verdict": "ok",
@@ -55,7 +79,7 @@
         ],
         "reference": "2026-W47"
       },
-      "latency_ms": 1.3224470021668822,
+      "latency_ms": 1.000028001726605,
       "tokens_in": 1426,
       "tokens_out": 66,
       "verdict": "ok",
@@ -72,7 +96,7 @@
         "campaign_id": "cmp_06",
         "period": "2026-W48"
       },
-      "latency_ms": 1.0555269982432947,
+      "latency_ms": 0.9797519887797534,
       "tokens_in": 1593,
       "tokens_out": 99,
       "verdict": "ok",
@@ -86,7 +110,7 @@
       "kind": "synthesis",
       "tool": null,
       "args": null,
-      "latency_ms": 0.7332440000027418,
+      "latency_ms": 0.9465839975746349,
       "tokens_in": 1967,
       "tokens_out": 275,
       "verdict": "verificado",

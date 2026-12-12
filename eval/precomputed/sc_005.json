@@ -3,6 +3,7 @@
   "mode": "precomputed",
   "status": "insufficient_data",
   "text_lines": [],
+  "segments": [],
   "actions": [],
   "evidences": [],
   "trace": [
@@ -13,7 +14,7 @@
       "args": {
         "week": "2026-W48"
       },
-      "latency_ms": 1.5974319976521656,
+      "latency_ms": 0.9608569962438196,
       "tokens_in": 1348,
       "tokens_out": 53,
       "verdict": "ok",
@@ -27,7 +28,7 @@
       "kind": "synthesis",
       "tool": null,
       "args": null,
-      "latency_ms": 1.618497000890784,
+      "latency_ms": 0.7878879987401888,
       "tokens_in": 1452,
       "tokens_out": 93,
       "verdict": "no_verificado",
@@ -41,7 +42,7 @@
       "kind": "synthesis",
       "tool": null,
       "args": null,
-      "latency_ms": 3.818917990429327,
+      "latency_ms": 0.8194080000976101,
       "tokens_in": 1517,
       "tokens_out": 91,
       "verdict": "verificado",

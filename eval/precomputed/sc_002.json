@@ -5,6 +5,46 @@
   "text_lines": [
     "El CPA de la campaña cmp_07 en 2026-W48 es 41,20 €, frente a 16,58 € en 2026-W47, lo que representa un aumento absoluto de +24,61 €. Este empeoramiento se debe principalmente a la contribución del CVR (+24,61 €)."
   ],
+  "segments": [
+    [
+      {
+        "text": "El CPA de la campaña cmp_07 en 2026-W48 es ",
+        "evidence_id": null
+      },
+      {
+        "text": "41,20 €",
+        "evidence_id": "ev_1"
+      },
+      {
+        "text": ", frente a ",
+        "evidence_id": null
+      },
+      {
+        "text": "16,58 €",
+        "evidence_id": "ev_2"
+      },
+      {
+        "text": " en 2026-W47, lo que representa un aumento absoluto de ",
+        "evidence_id": null
+      },
+      {
+        "text": "+24,61 €",
+        "evidence_id": "ev_3"
+      },
+      {
+        "text": ". Este empeoramiento se debe principalmente a la contribución del CVR (",
+        "evidence_id": null
+      },
+      {
+        "text": "+24,61 €",
+        "evidence_id": "ev_5"
+      },
+      {
+        "text": ").",
+        "evidence_id": null
+      }
+    ]
+  ],
   "actions": [
     "Revisar la landing en cmp_07 (requiere aprobación humana)"
   ],
@@ -50,7 +90,7 @@
       "args": {
         "week": "2026-W48"
       },
-      "latency_ms": 1.8332229956286028,
+      "latency_ms": 1.8253179878229275,
       "tokens_in": 1350,
       "tokens_out": 73,
       "verdict": "ok",
@@ -69,7 +109,7 @@
         "metric": "cpa",
         "reference": "2026-W47"
       },
-      "latency_ms": 1.192708994494751,
+      "latency_ms": 1.2708930007647723,
       "tokens_in": 1428,
       "tokens_out": 74,
       "verdict": "ok",
@@ -83,7 +123,7 @@
       "kind": "synthesis",
       "tool": null,
       "args": null,
-      "latency_ms": 1.3319379941094667,
+      "latency_ms": 1.0722449951572344,
       "tokens_in": 1862,
       "tokens_out": 462,
       "verdict": "verificado",

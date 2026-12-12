@@ -5,6 +5,30 @@
   "text_lines": [
     "El día viernes es el que mejor convierte Meta en 2026-W48 con 52 conversiones (17,6 % de participación)."
   ],
+  "segments": [
+    [
+      {
+        "text": "El día viernes es el que mejor convierte Meta en 2026-W48 con ",
+        "evidence_id": null
+      },
+      {
+        "text": "52",
+        "evidence_id": "ev_1"
+      },
+      {
+        "text": " conversiones (",
+        "evidence_id": null
+      },
+      {
+        "text": "17,6 %",
+        "evidence_id": "ev_2"
+      },
+      {
+        "text": " de participación).",
+        "evidence_id": null
+      }
+    ]
+  ],
   "actions": [],
   "evidences": [
     {
@@ -35,7 +59,7 @@
         "period": "2026-W48",
         "scope_entity": "meta"
       },
-      "latency_ms": 1.4814300084253773,
+      "latency_ms": 1.323898002738133,
       "tokens_in": 1347,
       "tokens_out": 85,
       "verdict": "ok",
@@ -49,7 +73,7 @@
       "kind": "synthesis",
       "tool": null,
       "args": null,
-      "latency_ms": 1.167412003269419,
+      "latency_ms": 1.0951330041280016,
       "tokens_in": 2425,
       "tokens_out": 291,
       "verdict": "verificado",
