@@ -1,4 +1,4 @@
-.PHONY: install lint test check smoke canary precompute calibrate space
+.PHONY: install lint test check check-ui smoke canary precompute calibrate space
 
 install:
 	uv sync --all-groups
@@ -11,6 +11,10 @@ test:
 	uv run pytest
 
 check: lint test
+
+# UI: tipos, lint y tests con node --test (sin dependencias nuevas; offline).
+check-ui:
+	cd web && npm run typecheck && npm run lint && npm run test
 
 smoke:
 	uv run python scripts/smoke.py

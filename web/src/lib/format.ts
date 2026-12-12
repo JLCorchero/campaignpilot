@@ -1,4 +1,5 @@
 import type { AnswerStatus, Evidence } from './types'
+import type { AskResponse } from './types'
 
 const STATUS_LABELS: Record<AnswerStatus, string> = {
   answered: 'Diagnóstico',
@@ -29,4 +30,12 @@ export function formatTraceValue(value: unknown): string {
   if (value === null || value === undefined) return '—'
   if (typeof value === 'object') return JSON.stringify(value)
   return String(value)
+}
+
+export function formatEvidence(_evidence: Evidence): string {
+  return ''
+}
+
+export function evidenceLabel(_response: AskResponse, _evidenceId: string): string {
+  return ''
 }
