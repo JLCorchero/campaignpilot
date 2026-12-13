@@ -1,6 +1,7 @@
 """Contrato de la copia aislada y del validador de consultas de B (T5.2, rojo)."""
 
 import json
+from pathlib import Path
 
 import duckdb
 import pytest
@@ -123,3 +124,16 @@ def test_ca4_limits_are_fixed_by_the_ticket():
     """Los límites públicos del motor coinciden con el presupuesto aprobado."""
     assert MAX_ROWS == 100
     assert TIMEOUT_S == 5.0
+
+
+def test_ca2_readonly_copy_lives_outside_the_repository(source_conn):
+    """La copia temporal no se escribe en el árbol del repositorio."""
+    repo_root = Path(__file__).resolve().parents[2]
+    with open_readonly_copy(source_conn) as copied:
+        database_file = Path(
+            copied.execute(
+                "SELECT path FROM duckdb_databases() WHERE NOT internal AND path IS NOT NULL"
+            ).fetchone()[0]
+        ).resolve()
+    assert repo_root not in database_file.parents
+    assert not database_file.exists()

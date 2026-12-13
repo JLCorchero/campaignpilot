@@ -1,6 +1,7 @@
 """Prompts en español y envoltorio de salidas de herramientas como datos."""
 
 import json
+from collections.abc import Mapping
 from typing import Any
 
 from campaignpilot.agent.tools import TOOL_REGISTRY
@@ -142,13 +143,14 @@ def wrap_tool_output(payload: dict) -> str:
     return f"{DATA_OPEN}{serialized}{DATA_CLOSE}"
 
 
-def tool_schemas() -> list[ToolSchema]:
-    """Deriva los esquemas de entrada del registro tipado de herramientas."""
+def tool_schemas(registry: Mapping[str, Any] | None = None) -> list[ToolSchema]:
+    """Deriva los esquemas de entrada del registro tipado de herramientas indicado."""
+    selected_registry = TOOL_REGISTRY if registry is None else registry
     return [
         ToolSchema(
             name=spec.name,
             description=spec.description_es,
             parameters=spec.args_model.model_json_schema(),
         )
-        for spec in TOOL_REGISTRY.values()
+        for spec in selected_registry.values()
     ]

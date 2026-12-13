@@ -48,6 +48,7 @@ class Toolkit:
     registry: Mapping[str, ToolSpec]
     system_prompt: str
     synthesis_prompt: str
+    ledger: EvidenceLedger | None = None
 
 
 class TraceStep(BaseModel):
@@ -164,7 +165,12 @@ def run_agent(
 ) -> AgentRun:
     """Ejecuta turnos acotados de herramientas y una síntesis verificada."""
     t0 = clock()
-    ledger = EvidenceLedger()
+    selected_toolkit = toolkit or Toolkit(
+        registry=TOOL_REGISTRY,
+        system_prompt=SYSTEM_PROMPT,
+        synthesis_prompt=SYNTHESIS_PROMPT,
+    )
+    ledger = selected_toolkit.ledger if selected_toolkit.ledger is not None else EvidenceLedger()
     trace: list[TraceStep] = []
     weeks = _analysis_weeks(conn)
     if weeks is None:
@@ -184,11 +190,11 @@ def run_agent(
     analysis_week, reference_week = weeks
     context = context_message(analysis_week, reference_week, campaign_channels)
     messages = [
-        ChatMessage(role="system", content=SYSTEM_PROMPT),
+        ChatMessage(role="system", content=selected_toolkit.system_prompt),
         ChatMessage(role="user", content=context),
         ChatMessage(role="user", content=question),
     ]
-    schemas = tool_schemas()
+    schemas = tool_schemas(selected_toolkit.registry)
     tool_call_count = 0
     tool_results: list[dict[str, Any]] = []
 
@@ -289,7 +295,7 @@ def run_agent(
         messages.append(assistant_message)
         limit_reached = False
         for index, tool_call in enumerate(response.tool_calls):
-            tool_spec = TOOL_REGISTRY.get(tool_call.name)
+            tool_spec = selected_toolkit.registry.get(tool_call.name)
             result_payload: dict[str, Any]
             verdict = "ok"
 
@@ -373,7 +379,10 @@ def run_agent(
     # No lleva mensajes `tool` ni `assistant` con `tool_calls`: varios proveedores de pago dan 400
     # si viajan sin `tools` (T5.0a1). Los resultados y el libro van en un único mensaje de datos.
     synthesis_messages = [
-        ChatMessage(role="system", content=f"{SYSTEM_PROMPT}\n\n{SYNTHESIS_PROMPT}"),
+        ChatMessage(
+            role="system",
+            content=(f"{selected_toolkit.system_prompt}\n\n{selected_toolkit.synthesis_prompt}"),
+        ),
         ChatMessage(role="user", content=context),
         ChatMessage(role="user", content=question),
     ]
