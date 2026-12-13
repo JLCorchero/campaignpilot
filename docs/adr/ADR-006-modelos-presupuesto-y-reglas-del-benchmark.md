@@ -182,3 +182,20 @@ Todas sobre **tarea resuelta**, con el perfil Barato y el `test` completo, salvo
   - «Todo claim lleva al menos una referencia» en los tres.
   - Documentación simétrica del uso de herramientas (A: `tracking_ratio` solo con `check_tracking` por canal, `budget_exhausted_hour` con `budget_pacing` y `shop_orders`/`revenue` solo por canal o `all`; B: métricas canónicas exactas y corte `hour` individual).
 - **Rondas:** se congela tras la ronda 2 si no aparecen fallos sistémicos nuevos. La ronda 3 queda reservada para esos fallos.
+
+## Enmienda 4 (2026-12-13): ronda 3 y política de cambios tras la calibración
+
+**Estado:** aprobada por el usuario tras la pre-revisión de Neon (`docs/phases/audits/T5.6_calibracion_r2_neon.md`, APROBADO CON CONDICIONES). Sustituye a la regla de «Rondas» de la Enmienda 3.
+
+- **Ronda 3:** aplica las correcciones de la pre-revisión, todas simétricas en A y B y sin umbrales del detector de C.
+  - `STATUS_CONVENTION` también en los prompts de sistema de A y B, no solo en la síntesis (era un fallo de cableado de la Enmienda 3).
+  - Nueva convención compartida de **latencia de atribución** (los dos últimos días de la semana analizada reportan menos conversiones de plataforma; una bajada leve y repartida por todos los canales no es `tracking_loss` ni `cvr_drop`) y de **ruido muestral** (campañas con pocas conversiones oscilan mucho entre semanas). El contexto indica que hay historial de varias semanas.
+  - La línea de A «que `detect_anomalies` no encuentre nada no basta» se sustituye por una formulación neutra basada en la intensidad y la concentración de la evidencia, sin regla determinista.
+  - B recibe la misma prohibición de escribir números, porcentajes, horas y fechas en dígitos que A.
+  - Limpieza del uso de herramientas en A: `budget_exhausted_hour` solo con `budget_pacing`, y `scope_entity` de `aggregate` siempre plana.
+  - Se descartan la regla de rango `[mín, máx]` (por comparaciones múltiples) y `aggregate(dim="week")` (por el contrato y porque no resuelve el ruido).
+- **Después de la ronda 3:**
+  - **Los fallos del montaje se corrigen siempre**, también tras la congelación: bugs, asimetrías entre sistemas o información de dominio que falta. Se declaran en `BENCHMARK.md` y se repite lo afectado.
+  - **Las mejoras de comportamiento del agente** solo se aceptan si se validan en un **set de calibración nuevo** (15-20 escenarios con semillas frescas, generado de forma determinista y registrado en el manifiesto), nunca sobre los 43 escenarios ya usados, para evitar sobreajustar. Cada ronda de este tipo requiere el visto bueno del usuario (~0,3-0,5 $).
+  - `test` no se ejecuta hasta la congelación final, que registra en el manifiesto los hashes de los prompts, la configuración, los sets y este ADR.
+- **Coste de Opus (pendiente de decisión del usuario antes de congelar):** con el consumo medido en la ronda 2, Opus en 30 escenarios costaría ~16,65 $ y no cabe en el saldo. Opciones: reducir el subconjunto (8-10 escenarios), recargar crédito o fijar un `budget_tokens` común a Haiku y Opus. Esta última debe decidirse **antes** del `test` de Haiku.
