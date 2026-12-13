@@ -112,6 +112,7 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 - **Lint antes de todo commit:** ningún commit sin `ruff check` y `ruff format --check` en verde, también los `test(T<N>)` en rojo. Salvo esos, todo commit (incluidos `chore` y `docs` con código) pasa `make check` completo.
 - **Commits por ruta explícita:** el Orquestador hace `git add <rutas del ticket>`. Nunca usa `git commit -a` ni `git add .` mientras haya trabajo sin commitear de otro worker.
 - No se envían mensajes adicionales a un worker ocupado.
+- Los workers nunca usan preguntas interactivas (Orca no deja que otro agente las conteste): escriben el `ask` en su informe y paran.
 - **Cortafuegos:** tras 2 rondas fallidas se cambia de A a B (o al revés) y se trocea la tarea. Si vuelve a fallar, se consulta al usuario.
 
 ### Consulta obligatoria al usuario
@@ -133,6 +134,7 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
    - **frontera negativa:** todo límite, tope o valor derivado lleva un caso negativo de frontera que caería si se quitara el límite o se escribiera el literal (se comprueba por mutación barata);
    - **bordes por rama de código:** cada denominador que pueda ser 0, cada campo validado (p. ej. `entity.base` y cada corte) y cada tipo de entrada tienen su caso, parametrizado; no se exige el producto cartesiano de dimensiones;
    - **fixtures con señal:** los datos de los casos positivos producen variación real (nada de métricas constantes que hacen pasar un stub).
+   - **coherencia cruzada:** el montaje y las entradas de cada test cumplen las reglas de los demás CA del mismo ticket (p. ej. no usar una función que otro CA prohíbe, crear los datos antes del objeto que los fija, normalizar el texto igual en el test y en la búsqueda). El Orquestador ejecuta cada test de forma aislada y lee su montaje antes del commit `test(...)`.
 
    Si los aprueba, commit `test(T<N>): tests en rojo (Entrega 1)`.
 3. **Verde (y refactor).** Implementación mínima. Si un test se cae por una regla de la spec (no por la implementación), el worker para y hace un `ask`; el Orquestador decide si cambia la spec (con el usuario) o el test. Se permite refactorizar en verde sin alterar contratos ni tests; cambiar un test exige un `ask`. Los cambios que solo son de formato del linter se declaran.
