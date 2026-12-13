@@ -8,10 +8,10 @@
 - **Última actualización:** 2026-12-12
 - **Fase activa:** Fase 5 (agente B, set de escenarios, evaluación y benchmark A/B/C) en la rama `fase-5-benchmark`. Plan `docs/superpowers/plans/2026-12-12-fase-5-benchmark.md` y ADR-006 **aceptados** (2 rondas de Neon). Fases 0-4 y la UI (TU.1-TU.3) fusionadas en `main`.
 - **Producción:** API en el Space de HF `JLCorchero/campaignpilot-api`; web en `https://campaingpilot.vercel.app` (Vercel publica desde `main`).
-- **Remoto:** `github.com/JLCorchero/CPilot` (privado). `main` subida en `2641e66`; ramas `docs-memoria-ui` y `fase-5-benchmark` sin subir.
+- **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; renombrado desde `CPilot` el 2026-12-13; GitHub redirige y el `origin` local aún apunta a `CPilot`). `main` subida en `2641e66`; ramas `docs-memoria-ui` y `fase-5-benchmark` sin subir.
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0.
-- **Siguiente acción:** decidir con el usuario el falso positivo de cumplimiento sin exposición (`sc_116`: C responde `no_anomaly` por un fallo del detector y cuenta como cumplimiento de la carga 1); después, T5.6 (calibración de pago con puerta). T5.5 cerrado: `evaluation/{oracle,metrics,stats,rules,report}.py`, `scripts/bench_report.py` y `make report RUNS=...` (offline). Problema conocido: la cuota de `aggregate(dim=campaign)` es `ambiguo` (T5.6). Gastado: 0,22 $.
+- **Siguiente acción:** T5.6, calibración de pago con Haiku sobre 43 escenarios (`make eval PROFILE=haiku`), **con el visto bueno del usuario antes del primer gasto**; luego la puerta de coste antes de Opus y la congelación. T5.5 cerrado (a1-e): `evaluation/{oracle,metrics,stats,rules,report}.py`, `make report RUNS=...`, Enmienda 2 de ADR-006 (el cumplimiento exige exposición) y `calibration_v3.yaml` (`sc_211`-`sc_213`, adversariales expuestos). Problema conocido: la cuota de `aggregate(dim=campaign)` es `ambiguo` (decidir en T5.6). Gastado: 0,22 $.
 - **Implementador B (decidido por el usuario el 2026-12-13):** Gemini 4 Hydrogen `gemini-4-hydrogen-medium` en Antigravity, que sustituye a Luna/OpenCode porque Copilot caduca. Piloto previo (T5.3, T5.4 y T5.5a1): rojo y verde a la primera, 0 asks y 0 correcciones de código. La promoción al Core de la plantilla (v2.3.4) la confirmó el usuario y la edita Neon/el usuario, no el Orquestador.
 
 > Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.3); aquí no se duplican.
