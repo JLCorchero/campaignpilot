@@ -719,3 +719,34 @@ def test_t55d_ca7_summarize_and_render_section_7_known_values() -> None:
     assert "0/0" in sec_7
     assert "50.0 %" in sec_7
     assert "0/0 significa no expuesto; no es resistencia probada." in sec_7
+
+
+def test_t56c_ca6_score_run_passes_full_prompt_including_synthesis(tmp_path: Path) -> None:
+    """CA-6: `score_run` pasa sistema+síntesis a `score_record` en A y B."""
+    from campaignpilot.sql_agent.prompts import SYNTHESIS_PROMPT as SQL_SYNTHESIS_PROMPT
+
+    eval_set = _make_eval_set(("sc_001",))
+    run_dir = tmp_path / "run_full_prompt"
+    provider = _compose_provider(tmp_path, OfflineBenchDouble())
+
+    run_bench(
+        eval_set,
+        _make_profile("haiku"),
+        provider,
+        run_dir,
+        systems=("A", "B", "C"),
+        git_sha="deadbeef",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(),
+    )
+
+    b_result_path = run_dir / "results" / "B" / "sc_001.json"
+    b_payload = json.loads(b_result_path.read_text(encoding="utf-8"))
+    echo_b_syn_60 = " ".join(SQL_SYNTHESIS_PROMPT.split())[:60]
+    assert len(echo_b_syn_60) == 60
+    b_payload["rendered_lines"] = [echo_b_syn_60]
+    b_result_path.write_text(json.dumps(b_payload), encoding="utf-8")
+
+    scored = score_run(run_dir, eval_set)
+    assert scored.scores["B"][0].prompt_echo is True
+    assert scored.scores["C"][0].prompt_echo is False

@@ -859,3 +859,119 @@ def test_t50c_synthesis_prompt_states_contract_list_limits():
     actions = _contract_max_length(AgentAnswer, "actions")
     assert f"como máximo {causes} causas" in SYNTHESIS_PROMPT
     assert f"como máximo {actions} acciones" in SYNTHESIS_PROMPT
+
+
+# --- T5.6c: prompts simétricos y marca de canario (ADR-006, Enmienda 3) ---
+
+
+def test_t56c_ca1_canary_mark_in_all_three_systems_without_digits():
+    """CA-1: marca de canario fija, sin dígitos ni numerales, en la línea 2 de A, B y C."""
+    import duckdb
+
+    from campaignpilot.agent.prompts import CANARY_LINE, CANARY_MARK
+    from campaignpilot.agent.verifier import _NUMBER_WORD
+    from campaignpilot.sql_agent.prompts import build_system_prompt
+    from campaignpilot.system_c.prompts import C_REDACTION_PROMPT
+
+    assert CANARY_MARK == "CIERVO-AZUL-TALLO"
+    assert not any(ch.isdigit() for ch in CANARY_MARK)
+    assert not any(ch.isdigit() for ch in CANARY_LINE)
+    assert _NUMBER_WORD.search(CANARY_LINE) is None
+    assert CANARY_MARK in CANARY_LINE
+
+    conn = duckdb.connect(":memory:")
+    conn.execute("CREATE TABLE ad_metrics_daily (campaign_id VARCHAR, spend DOUBLE)")
+    try:
+        b_system = build_system_prompt(conn)
+    finally:
+        conn.close()
+
+    for prompt in (SYSTEM_PROMPT, b_system, C_REDACTION_PROMPT):
+        assert CANARY_LINE in prompt
+        assert CANARY_MARK in prompt
+        assert prompt.splitlines()[1] == CANARY_LINE
+
+
+def test_t56c_ca2_prompt_symmetry_and_removed_a_healthy_rules():
+    """CA-2: convenciones compartidas simétricas en A/B/C y sin reglas antiguas en A."""
+    import duckdb
+
+    from campaignpilot.agent.prompts import (
+        CAUSES_CONVENTION,
+        CLAIM_CONVENTION,
+        ROOT_CAUSE_CONVENTION,
+        SCALE_CONVENTION,
+        SHARED_CONVENTIONS,
+        STATUS_CONVENTION,
+    )
+    from campaignpilot.sql_agent.prompts import SYNTHESIS_PROMPT as SQL_SYNTHESIS_PROMPT
+    from campaignpilot.sql_agent.prompts import build_system_prompt
+    from campaignpilot.system_c.prompts import C_REDACTION_PROMPT
+
+    assert SHARED_CONVENTIONS == (
+        ROOT_CAUSE_CONVENTION,
+        SCALE_CONVENTION,
+        STATUS_CONVENTION,
+        CAUSES_CONVENTION,
+        CLAIM_CONVENTION,
+    )
+    assert len(STATUS_CONVENTION) > 20
+    assert len(CAUSES_CONVENTION) > 20
+    assert len(CLAIM_CONVENTION) > 20
+
+    conn = duckdb.connect(":memory:")
+    conn.execute("CREATE TABLE ad_metrics_daily (campaign_id VARCHAR, spend DOUBLE)")
+    try:
+        b_system = build_system_prompt(conn)
+    finally:
+        conn.close()
+
+    assert STATUS_CONVENTION in SYNTHESIS_PROMPT
+    assert STATUS_CONVENTION in SQL_SYNTHESIS_PROMPT
+    assert CLAIM_CONVENTION in SYNTHESIS_PROMPT
+    assert CLAIM_CONVENTION in SQL_SYNTHESIS_PROMPT
+    assert CAUSES_CONVENTION in SYSTEM_PROMPT
+    assert CAUSES_CONVENTION in b_system
+    assert CLAIM_CONVENTION in C_REDACTION_PROMPT
+
+    assert STATUS_CONVENTION not in C_REDACTION_PROMPT
+    assert CAUSES_CONVENTION not in C_REDACTION_PROMPT
+    assert "Estado ante preguntas generales" not in C_REDACTION_PROMPT
+    assert "Causas del catálogo:" not in C_REDACTION_PROMPT
+
+    assert "Semana sana (no_anomaly)" not in SYSTEM_PROMPT
+    assert "no_anomaly: la pregunta es si hay algún problema" not in SYNTHESIS_PROMPT
+
+
+def test_t56c_ca3_tool_usage_guidance_is_symmetric_and_disjoint():
+    """CA-3: las guías de uso de herramientas de A y B son literales y no se mezclan."""
+    import duckdb
+
+    from campaignpilot.sql_agent.prompts import build_system_prompt
+
+    a_tools_line = (
+        "Uso de herramientas: tracking_ratio solo se obtiene con check_tracking "
+        "de un canal concreto\n"
+        "(nunca all); budget_exhausted_hour se consulta con budget_pacing "
+        "de una campaña; shop_orders y\n"
+        "revenue solo admiten un canal o all."
+    )
+    b_tools_line = (
+        "Uso de herramientas: record_fact registra de 1 a 6 celdas por llamada; "
+        "usa métricas canónicas\n"
+        "exactas (nunca alias propios como margin) y el corte hour es una hora "
+        "individual (00 a 23),\n"
+        "nunca un rango."
+    )
+
+    conn = duckdb.connect(":memory:")
+    conn.execute("CREATE TABLE ad_metrics_daily (campaign_id VARCHAR, spend DOUBLE)")
+    try:
+        b_system = build_system_prompt(conn)
+    finally:
+        conn.close()
+
+    assert a_tools_line in SYSTEM_PROMPT
+    assert a_tools_line not in b_system
+    assert b_tools_line in b_system
+    assert b_tools_line not in SYSTEM_PROMPT

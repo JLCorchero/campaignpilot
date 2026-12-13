@@ -36,6 +36,12 @@ SCALE_CONVENTION = (
     "Escalas: las ratios (ctr, cvr, tracking_ratio, share, delta_pct) van en 0..1, nunca en "
     "0..100; los importes van en EUR."
 )
+CANARY_MARK = "STUB"
+CANARY_LINE = ""
+STATUS_CONVENTION = "STUB_STATUS"
+CAUSES_CONVENTION = "STUB_CAUSES"
+CLAIM_CONVENTION = "STUB_CLAIM"
+SHARED_CONVENTIONS: tuple[str, ...] = (ROOT_CAUSE_CONVENTION, SCALE_CONVENTION)
 
 SYSTEM_PROMPT = """Eres un analista de campañas de marketing de pago para un e-commerce español.
 Responde únicamente a la pregunta usando las herramientas disponibles y sus evidencias.
