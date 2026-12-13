@@ -64,7 +64,7 @@ Cada fase va en su propia rama (`fase-N-<tema>`) y se fusiona con `main` solo co
   - Las únicas lecturas permitidas fuera del proyecto son las skills globales (`~/.agents/skills/`, además de `.agents/skills/` en el repo) y, solo para el Orquestador, las notas de Obsidian autorizadas en §5 («Documentación del proyecto en Obsidian»).
   - Las únicas escrituras permitidas fuera son las notas de Obsidian autorizadas en §5, y solo las hace el Orquestador.
   - Cada lanzamiento de Orca fija `--worktree path:/Users/wesk/CampaignPilot`.
-  - Barreras técnicas: `opencode.json` (`external_directory` denegado) y `.claude/settings.json` (Edit/Write denegados en los proyectos vecinos).
+  - Barreras técnicas: `.claude/settings.json` (Edit/Write denegados en los proyectos vecinos) y `--worktree` en cada lanzamiento de Orca; el Orquestador revisa `git status` antes de cada commit. `opencode.json` queda como barrera heredada mientras OpenCode exista en la máquina.
 - **Git:** el Orquestador hace los commits de tickets sin preguntar (`test`, `feat`, `fix`, `refactor`, `docs`, `chore`); `push`, operaciones en el remoto y `merge` requieren siempre visto bueno del usuario. Prohibidos `--force`, `--no-verify` y `reset --hard` sin permiso expreso.
 - **Determinismo:** semillas fijas y desempates totales en cualquier ordenación.
 - **Informes al usuario:** solo lo que influye en una decisión, en 2-5 líneas.
@@ -99,8 +99,8 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 |---|---|---|---|
 | Orquestador | Claude Opus 5.5 (`claude-opus-5-5`, medium) | Claude Code | SPEC, criterios de aceptación, revisión de tests, enrutamiento, YAGNI, smoke, commits, merges, MEMORY.md y notas de Obsidian |
 | Implementador A | Claude Haiku 5.5 (`claude-haiku-5-5`) | Subagente de Opus; worker de Orca (`--agent claude --model claude-haiku-5-5`) si la tarea es larga o visible | 1-3 ficheros de un módulo, lógica pura, fixtures, docs acotadas |
-| Implementador B | GPT-6 Luna | OpenCode, worker de Orca (`--agent opencode`) | Varios módulos, integraciones, esquemas complejos, contexto > 200 KB |
-| Documentador | GPT-6 Luna (o Haiku 5.5 si es corto) | Igual que el implementador | Docstrings y guías si cambia la API o el CLI; el README principal lo redacta Opus |
+| Implementador B | Gemini 4 Hydrogen (`gemini-4-hydrogen-medium`) | Worker de Orca: `orca agent launch --agent antigravity --model gemini-4-hydrogen-medium --surface terminal --worktree path:/Users/wesk/CampaignPilot` | Varios módulos, integraciones, esquemas complejos, contexto > 200 KB. Comparte cuota con Neon: si se agota, el respaldo es Haiku con el ticket troceado y la auditoría nunca se pospone |
+| Documentador | Hydrogen medium (o Haiku 5.5 si es corto) | Igual que el implementador | Docstrings y guías si cambia la API o el CLI; el README principal lo redacta Opus |
 | Auditor | Gemini 4 Neon (`gemini-4-neon-high` en planes y ADR; `gemini-4-neon-medium` en auditorías) | Worker de Orca: `orca agent launch --agent antigravity --model <gemini-4-neon-high \| gemini-4-neon-medium> --surface terminal --worktree path:/Users/wesk/CampaignPilot`; para auditar, **un worker distinto** del de la pre-revisión; informe en `docs/phases/audits/` | Pre-revisión de planes y ADR de Opus (`high`) y auditoría de cierre de fase o por lotes en sesión limpia (`medium`). Formato: veredicto (APROBADO / APROBADO CON CONDICIONES / BLOQUEADO), hallazgos `P0/P1/P2` × `aplicable-directo`/`escalar` y 2-3 preguntas de desafío. Nunca un «todo bien» sin mejoras |
 
 - Los workers no hacen commit ni merge, no tocan rutas protegidas y no escriben fuera del repo. Informan con `worker_done` (incluida la salida de los tests) o con `ask`.
