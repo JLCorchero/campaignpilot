@@ -1114,9 +1114,10 @@ def test_t56a_ca4_run_bench_isolates_cache_by_scenario_id_and_restores_scope(tmp
     assert summary.stopped_reason is None
     assert getattr(provider, "scope", "MISSING") == "previo"
     # Sin aislamiento por scenario_id, el turno 1 de A, B y C de spec_2 haría hit en caché.
-    # Cada escenario completo con OfflineBenchDouble realiza 2 (A) + 2 (B) + 1 (C) = 5 llamadas.
-    assert double.calls == 10
-    assert summary.billed_calls == 10
+    # Cada escenario completo con OfflineBenchDouble realiza 2 (A) + 2 (B) + 2 (C: el doble no
+    # redacta un JSON válido y el redactor reintenta una vez) = 6 llamadas; sin aislamiento serían menos.
+    assert double.calls == 12
+    assert summary.billed_calls == 12
 
     # Reanudar el mismo escenario tras borrar su resultado hace 0 llamadas nuevas.
     (out_dir / "results" / "A" / f"{spec_1.scenario_id}.json").unlink()

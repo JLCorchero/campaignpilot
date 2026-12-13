@@ -226,6 +226,9 @@ def test_t56a_ca4_cached_provider_defaults_scope_to_none_and_keeps_legacy_key(
     """T5.6a CA-4: `scope` por defecto es `None` y conserva la clave literal de la demo."""
     response = ChatResponse(content="ok", provider="groq", model="modelo-test")
     inner = ScriptedProvider([response])
+    # La clave literal de la demo se calculó con proveedor «groq» y modelo «modelo-test».
+    inner.name = "groq"
+    inner.model = "modelo-test"
     cached = CachedProvider(inner, tmp_path)
 
     assert getattr(cached, "scope", "MISSING") is None
@@ -260,6 +263,8 @@ def test_t56a_ca4_restoring_scope_to_none_uses_legacy_key(tmp_path, request_samp
         ChatResponse(content="legacy", provider="groq", model="modelo-test"),
     ]
     inner = ScriptedProvider(responses)
+    inner.name = "groq"
+    inner.model = "modelo-test"
     cached = CachedProvider(inner, tmp_path)
 
     cached.scope = "sc_001"

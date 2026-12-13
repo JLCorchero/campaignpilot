@@ -120,11 +120,10 @@ def test_canary_cost_caps_match_effective_amended_adr_values():
     assert CANARY_GLOBAL_CAP_USD == 14.0
 
 
-def test_benchmark_agent_config_only_extends_time_budget():
-    """El canario conserva el max_tokens de la demo y solo amplía el tiempo."""
-    assert AgentConfig(time_budget_s=300.0) == BENCH_AGENT_CONFIG
-    assert BENCH_AGENT_CONFIG.max_tokens == AgentConfig().max_tokens
-    assert BENCH_AGENT_CONFIG.time_budget_s == 300.0
+def test_benchmark_agent_config_only_extends_time_budget_and_max_tokens():
+    """El benchmark amplía tiempo y max_tokens (ADR-006, Enmienda 3); el resto es el de la demo."""
+    assert AgentConfig(time_budget_s=300.0, max_tokens=8192) == BENCH_AGENT_CONFIG
+    assert AgentConfig().max_tokens == 4096
 
 
 class _SequenceProvider:
