@@ -1,4 +1,4 @@
-.PHONY: install lint test check check-ui smoke canary precompute calibrate space eval bench
+.PHONY: install lint test check check-ui smoke canary precompute calibrate space eval bench report
 
 install:
 	uv sync --all-groups
@@ -41,3 +41,6 @@ eval:
 
 bench:
 	uv run --env-file .env python scripts/bench_run.py --profile $(PROFILE) --set test --systems $(SYSTEMS) $(if $(SUBSET),--subset $(SUBSET),)
+
+report:
+	uv run python scripts/bench_report.py --runs $(RUNS)
