@@ -1,6 +1,7 @@
 """Copia aislada y validación estructural de consultas SQL del agente B."""
 
 import json
+import re
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
@@ -9,12 +10,24 @@ from typing import Any
 
 import duckdb
 
+from campaignpilot.agent.tools import ToolError
+
 MAX_ROWS = 100
 TIMEOUT_S = 5.0
 
+_LOCAL_PATH_RE = re.compile(r"(?:/(?:Users|tmp|var|home|private)[^\s'\"]*|[A-Za-z]:\\[^\s'\"]*)")
 
-class ToolError(Exception):
-    """Error de herramienta que puede mostrarse como dato al modelo."""
+
+def format_duckdb_error(error_message: str, max_chars: int = 200) -> str:
+    """Extrae la primera línea no vacía de un error de DuckDB, oculta rutas locales y recorta."""
+    first_line = next(
+        (line.strip() for line in error_message.splitlines() if line.strip()),
+        "",
+    )
+    sanitized = _LOCAL_PATH_RE.sub("<ruta>", first_line).replace("\\", "/")
+    if len(sanitized) > max_chars:
+        return sanitized[:max_chars]
+    return sanitized
 
 
 def _quote_identifier(identifier: str) -> str:
@@ -122,7 +135,13 @@ def validate_select(conn: Any, sql: str, allowed_tables: set[str]) -> bool:
     except Exception as error:
         raise ToolError("No se pudo analizar la consulta SQL.") from error
 
-    if not isinstance(ast, dict) or ast.get("error") is True:
+    if not isinstance(ast, dict):
+        raise ToolError("DuckDB rechazó la consulta: solo se admiten consultas SELECT.")
+    if ast.get("error") is True:
+        if ast.get("error_type") == "parser":
+            detail = format_duckdb_error(str(ast.get("error_message") or ""))
+            if detail:
+                raise ToolError(detail)
         raise ToolError("DuckDB rechazó la consulta: solo se admiten consultas SELECT.")
     statements = ast.get("statements")
     if not isinstance(statements, list) or len(statements) != 1:

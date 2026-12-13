@@ -11,7 +11,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from campaignpilot.agent.catalog import unit_for
 from campaignpilot.agent.evidence import EvidenceLedger
 from campaignpilot.agent.tools import ToolSpec
-from campaignpilot.sql_agent.engine import MAX_ROWS, TIMEOUT_S, ToolError, validate_select
+from campaignpilot.sql_agent.engine import (
+    MAX_ROWS,
+    TIMEOUT_S,
+    ToolError,
+    format_duckdb_error,
+    validate_select,
+)
 
 
 class SqlToolModel(BaseModel):
@@ -111,7 +117,8 @@ def run_sql(session: SqlSession, sql: str) -> SqlResult:
             raise ToolError("La consulta superó el tiempo máximo permitido.") from error
         if isinstance(error, ToolError):
             raise
-        raise ToolError("No se pudo ejecutar la consulta SQL.") from error
+        detail = format_duckdb_error(str(error))
+        raise ToolError(detail or "No se pudo ejecutar la consulta SQL.") from error
     finally:
         timer.cancel()
         if timer.is_alive():

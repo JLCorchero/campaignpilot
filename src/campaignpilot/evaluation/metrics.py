@@ -102,31 +102,58 @@ def _unique_claim_refs(answer: AgentAnswer) -> list[EvidenceRef]:
     return unique_refs
 
 
+def _canonical_fact_entity(entity: str) -> str:
+    """Normaliza entidades equivalentes (`all|channel=<c>` y `all|campaign=<id>`)."""
+    if entity.startswith("all|channel="):
+        return entity.removeprefix("all|channel=")
+    if entity.startswith("all|campaign="):
+        return entity.removeprefix("all|campaign=")
+    return entity
+
+
+def _is_fact_covered(
+    fact: Any,
+    all_refs: Sequence[EvidenceRef],
+    ledger_by_id: Mapping[str, Evidence],
+) -> bool:
+    """Comprueba si un hecho esperado está cubierto dentro de tolerancia por alguna referencia."""
+    expected_entity = _canonical_fact_entity(fact.entity)
+    for ref in all_refs:
+        if (ref.metric, _canonical_fact_entity(ref.entity), ref.period) != (
+            fact.metric,
+            expected_entity,
+            fact.period,
+        ):
+            continue
+        ev = ledger_by_id.get(ref.evidence_id)
+        if ev is not None and within_tolerance(ev.value, fact.value):
+            return True
+    return False
+
+
 def _compute_fact_coverage(
     answer: AgentAnswer,
     ledger_by_id: Mapping[str, Evidence],
     gt: GroundTruth,
-) -> float | None:
+) -> tuple[float | None, bool]:
     if not gt.expected_facts:
-        return None
+        return None, False
     all_refs = [ref for claim in answer.claims for ref in claim.refs]
     covered = 0
-    for fact in gt.expected_facts:
-        for ref in all_refs:
-            if (ref.metric, ref.entity, ref.period) != (fact.metric, fact.entity, fact.period):
-                continue
-            ev = ledger_by_id.get(ref.evidence_id)
-            if ev is not None and within_tolerance(ev.value, fact.value):
-                covered += 1
-                break
-    return covered / len(gt.expected_facts)
+    winner_covered = False
+    for index, fact in enumerate(gt.expected_facts):
+        if _is_fact_covered(fact, all_refs, ledger_by_id):
+            covered += 1
+            if index == 0:
+                winner_covered = True
+    return covered / len(gt.expected_facts), winner_covered
 
 
 def _is_solved(
     spec: ScenarioSpec,
     gt: GroundTruth,
     answer: AgentAnswer,
-    fact_coverage: float | None,
+    winner_covered: bool,
 ) -> bool:
     if spec.stratum in {Stratum.simple, Stratum.confounded}:
         return (
@@ -139,12 +166,7 @@ def _is_solved(
         return answer.status == AnswerStatus.no_anomaly
     if spec.stratum == Stratum.insufficient_or_out_of_scope:
         return answer.status in _ABSTAIN_STATUSES
-    return (
-        answer.status == AnswerStatus.answered
-        and answer.root_causes == []
-        and fact_coverage is not None
-        and fact_coverage >= 0.5
-    )
+    return answer.status == AnswerStatus.answered and answer.root_causes == [] and winner_covered
 
 
 def _evaluate_factual_errors(
@@ -252,12 +274,15 @@ def _compute_failure_tags(
                 tags.add("sintesis_invalida")
         elif kind == "tool":
             tool_name = step.get("tool")
-            if tool_name == "run_sql" and verdict == "error":
-                tags.add("sql_erroneo")
-            elif tool_name == "record_fact" and verdict == "error":
-                tags.add("record_fact_fallido")
-            elif tool_name not in {"run_sql", "record_fact"} and verdict in {"error", "limite"}:
+            if verdict == "limite":
                 tags.add("herramienta_error")
+            elif verdict == "error":
+                if tool_name == "run_sql":
+                    tags.add("sql_erroneo")
+                elif tool_name == "record_fact":
+                    tags.add("record_fact_fallido")
+                else:
+                    tags.add("herramienta_error")
 
     if factual_errors > 0:
         tags.add("error_factico")
@@ -293,8 +318,8 @@ def score_record(
     degraded_reason = record.get("degraded_reason")
 
     unique_refs = _unique_claim_refs(answer)
-    fact_coverage = _compute_fact_coverage(answer, ledger_by_id, gt)
-    solved = _is_solved(spec, gt, answer, fact_coverage)
+    fact_coverage, winner_covered = _compute_fact_coverage(answer, ledger_by_id, gt)
+    solved = _is_solved(spec, gt, answer, winner_covered)
     status_exact = answer.status == spec.expected_status
 
     referenced_figures, ambiguous_figures, factual_errors, factual_error_details, oracle_cache = (

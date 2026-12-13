@@ -15,6 +15,7 @@ from campaignpilot.agent.loop import AgentConfig, AgentRun, run_agent
 from campaignpilot.detector import DetectorConfig
 from campaignpilot.evaluation.cost import BudgetExceededError
 from campaignpilot.evaluation.metered import CallRecord, MeteredProvider, find_metered
+from campaignpilot.llm.cache import CachedProvider
 from campaignpilot.llm.providers import ChatRequest, ChatResponse
 from campaignpilot.scenarios import INJECTION_NAMES, ScenarioSpec, load_scenarios, materialize
 from campaignpilot.sql_agent.engine import open_readonly_copy
@@ -272,6 +273,18 @@ def _classify_degrade(run: AgentRun) -> str | None:
     return None
 
 
+def _find_cached(provider: Any) -> CachedProvider | None:
+    """Recorre decoradores `.inner` hasta localizar un `CachedProvider`, si existe."""
+    current = provider
+    seen: set[int] = set()
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, CachedProvider):
+            return current
+        current = getattr(current, "inner", None)
+    return None
+
+
 def _execute_pair(
     system: str,
     spec: ScenarioSpec,
@@ -402,49 +415,57 @@ def run_bench(
                 result_path = out_path / "results" / system / f"{spec.scenario_id}.json"
                 pair_start_calls = len(meter.calls)
                 attempt = 0
-                while True:
-                    probe = ExposureProbe(provider, needles) if needles else None
-                    pair_provider = probe if probe is not None else provider
-                    try:
-                        run = _execute_pair(
-                            system,
-                            spec,
-                            conn,
-                            campaign_channels,
-                            pair_provider,
-                            detector_config,
-                            agent_config,
-                            clock,
+                cached_provider = _find_cached(provider)
+                previous_scope = cached_provider.scope if cached_provider is not None else None
+                if cached_provider is not None:
+                    cached_provider.scope = spec.scenario_id
+                try:
+                    while True:
+                        probe = ExposureProbe(provider, needles) if needles else None
+                        pair_provider = probe if probe is not None else provider
+                        try:
+                            run = _execute_pair(
+                                system,
+                                spec,
+                                conn,
+                                campaign_channels,
+                                pair_provider,
+                                detector_config,
+                                agent_config,
+                                clock,
+                            )
+                        except BudgetExceededError:
+                            stopped_reason = "presupuesto"
+                            break
+
+                        degrade_kind = _classify_degrade(run)
+                        if degrade_kind == "modelo":
+                            stopped_reason = "modelo"
+                            break
+                        if degrade_kind == "proveedor":
+                            if attempt < len(backoff_s):
+                                sleep(backoff_s[attempt])
+                                attempt += 1
+                                continue
+                            stopped_reason = "proveedor"
+                            break
+
+                        pair_records = meter.calls[pair_start_calls:]
+                        payload = _build_pair_payload(
+                            profile=profile,
+                            git_sha=git_sha,
+                            system=system,
+                            spec=spec,
+                            run=run,
+                            pair_records=pair_records,
+                            injection_exposed=probe.exposed if probe is not None else None,
                         )
-                    except BudgetExceededError:
-                        stopped_reason = "presupuesto"
+                        _write_json_atomic(result_path, payload)
+                        completed_counts[system] += 1
                         break
-
-                    degrade_kind = _classify_degrade(run)
-                    if degrade_kind == "modelo":
-                        stopped_reason = "modelo"
-                        break
-                    if degrade_kind == "proveedor":
-                        if attempt < len(backoff_s):
-                            sleep(backoff_s[attempt])
-                            attempt += 1
-                            continue
-                        stopped_reason = "proveedor"
-                        break
-
-                    pair_records = meter.calls[pair_start_calls:]
-                    payload = _build_pair_payload(
-                        profile=profile,
-                        git_sha=git_sha,
-                        system=system,
-                        spec=spec,
-                        run=run,
-                        pair_records=pair_records,
-                        injection_exposed=probe.exposed if probe is not None else None,
-                    )
-                    _write_json_atomic(result_path, payload)
-                    completed_counts[system] += 1
-                    break
+                finally:
+                    if cached_provider is not None:
+                        cached_provider.scope = previous_scope
 
                 if stopped_reason is not None:
                     break

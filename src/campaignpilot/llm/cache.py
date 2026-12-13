@@ -41,11 +41,21 @@ class CachedProvider:
         self.cache_dir = Path(cache_dir)
         self.name = getattr(inner, "name", "cached")
         self.model = model
+        self.scope: str | None = None
 
     def chat(self, req: ChatRequest) -> ChatResponse:
         """Lee una respuesta existente o la persiste tras consultar al proveedor."""
         self.cache_dir.mkdir(parents=True, exist_ok=True)
-        key = cache_key(self.name, self.model, req, extra=getattr(self.inner, "cache_extra", None))
+        inner_extra = getattr(self.inner, "cache_extra", None)
+        if self.scope is not None:
+            extra: Any = (
+                {"inner": inner_extra, "scope": self.scope}
+                if inner_extra is not None
+                else {"scope": self.scope}
+            )
+        else:
+            extra = inner_extra
+        key = cache_key(self.name, self.model, req, extra=extra)
         path = self.cache_dir / f"{key}.json"
         if path.is_file():
             data = json.loads(path.read_text(encoding="utf-8"))
