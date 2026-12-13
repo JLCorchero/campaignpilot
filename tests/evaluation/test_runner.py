@@ -1,0 +1,850 @@
+"""Pruebas offline del doble, carga de sets y runner de evaluación T5.4 (Entrega 1: rojo)."""
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from campaignpilot.agent.loop import AgentConfig
+from campaignpilot.contracts import AgentAnswer, AnswerStatus
+from campaignpilot.detector import load_detector_config
+from campaignpilot.evaluation.cost import CostLedger
+from campaignpilot.evaluation.metered import MeteredProvider, find_metered
+from campaignpilot.evaluation.offline_double import OfflineBenchDouble
+from campaignpilot.evaluation.runner import (
+    BenchProfile,
+    BenchSummary,
+    EvalSet,
+    EvalSetError,
+    RunMismatchError,
+    load_eval_set,
+    run_bench,
+)
+from campaignpilot.llm.cache import CachedProvider
+from campaignpilot.llm.providers import (
+    ChatMessage,
+    ChatRequest,
+    ProviderError,
+    ToolSchema,
+)
+from campaignpilot.scenarios import load_scenarios
+
+ROOT = Path(__file__).resolve().parents[2]
+SCENARIOS_DIR = ROOT / "eval" / "scenarios"
+MANIFEST_PATH = SCENARIOS_DIR / "manifest_v1.json"
+SCENARIOS_V0_PATH = SCENARIOS_DIR / "scenarios_v0.yaml"
+
+_PAIR_COST_USD = (2 * 100 * 1.0 + 2 * 10 * 2.0) / 1_000_000
+
+
+def _make_profile(name: str = "haiku", model: str = "offline-model") -> BenchProfile:
+    return BenchProfile(
+        name=name,
+        model=model,
+        provider_name="offline_double",
+        route=None,
+        price_in=1.0,
+        price_out=2.0,
+    )
+
+
+def _make_eval_set(
+    scenario_ids: tuple[str, ...] = ("sc_001", "sc_006"),
+    *,
+    name: str = "calibration",
+    sha256: str = "sha256-prueba-v0",
+    subset: str | None = None,
+) -> EvalSet:
+    by_id = {spec.scenario_id: spec for spec in load_scenarios(SCENARIOS_V0_PATH)}
+    return EvalSet(
+        name=name,
+        specs=[by_id[scenario_id] for scenario_id in scenario_ids],
+        sha256=sha256,
+        subset=subset,
+    )
+
+
+def _compose_provider(
+    tmp_path: Path,
+    double: Any,
+    *,
+    cap_usd: float = 10.0,
+) -> CachedProvider:
+    ledger = CostLedger(
+        tmp_path / "cost.json",
+        {double.name: cap_usd},
+        global_cap_usd=cap_usd,
+    )
+    metered = MeteredProvider(double, ledger)
+    return CachedProvider(metered, tmp_path / "cache")
+
+
+class _SystemOrderSpy:
+    """Envuelve OfflineBenchDouble para registrar qué sistema realizó cada llamada."""
+
+    def __init__(self, inner: OfflineBenchDouble) -> None:
+        self.inner = inner
+        self.observed_systems: list[str] = []
+
+    @property
+    def name(self) -> str:
+        return self.inner.name
+
+    @property
+    def model(self) -> str:
+        return self.inner.model
+
+    @property
+    def price_in_usd_per_mtok(self) -> float:
+        return self.inner.price_in_usd_per_mtok
+
+    @property
+    def price_out_usd_per_mtok(self) -> float:
+        return self.inner.price_out_usd_per_mtok
+
+    @property
+    def calls(self) -> int:
+        return self.inner.calls
+
+    def chat(self, request: ChatRequest):
+        if request.tools:
+            tool_names = {tool.name for tool in request.tools}
+            system = "B" if "run_sql" in tool_names else "A"
+        elif request.response_schema is not None and "status" not in request.response_schema.get(
+            "properties", {}
+        ):
+            system = "C"
+        else:
+            system = "synthesis"
+        self.observed_systems.append(system)
+        return self.inner.chat(request)
+
+
+def _strip_latency(trace: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{k: v for k, v in step.items() if k != "latency_ms"} for step in trace]
+
+
+# ---------------------------------------------------------------------------
+# CA-1 · Doble offline
+# ---------------------------------------------------------------------------
+
+
+def test_offline_double_exposes_expected_metadata_and_responses():
+    """El doble expone precios, contador y distingue tools, redactor de C y síntesis."""
+    double = OfflineBenchDouble()
+    assert double.name == "offline_double"
+    assert double.model == "offline-model"
+    assert double.price_in_usd_per_mtok == 1.0
+    assert double.price_out_usd_per_mtok == 2.0
+    assert double.calls == 0
+
+    tool_req = ChatRequest(
+        messages=[ChatMessage(role="user", content="hola")],
+        tools=[ToolSchema(name="compare_periods", description="d", parameters={"type": "object"})],
+        max_tokens=128,
+    )
+    tool_resp = double.chat(tool_req)
+    assert tool_resp.content == "sin más consultas"
+    assert tool_resp.usage.tokens_in == 100
+    assert tool_resp.usage.tokens_out == 10
+    assert double.calls == 1
+
+    redactor_req = ChatRequest(
+        messages=[ChatMessage(role="user", content="redacta")],
+        response_schema={"type": "object", "properties": {"claims": {"type": "array"}}},
+        max_tokens=128,
+    )
+    redactor_resp = double.chat(redactor_req)
+    assert redactor_resp.content == "{}"
+    assert redactor_resp.usage.tokens_in == 100
+    assert redactor_resp.usage.tokens_out == 10
+    assert double.calls == 2
+
+    synthesis_req = ChatRequest(
+        messages=[ChatMessage(role="user", content="sintetiza")],
+        response_schema={
+            "type": "object",
+            "properties": {"status": {"type": "string"}, "claims": {"type": "array"}},
+        },
+        max_tokens=128,
+    )
+    synthesis_resp = double.chat(synthesis_req)
+    parsed = AgentAnswer.model_validate_json(synthesis_resp.content or "")
+    assert parsed == AgentAnswer(
+        status=AnswerStatus.insufficient_data,
+        root_causes=[],
+        claims=[],
+        actions=[],
+    )
+    assert synthesis_resp.usage.tokens_in == 100
+    assert synthesis_resp.usage.tokens_out == 10
+    assert double.calls == 3
+
+
+def test_offline_double_fail_first_and_fail_with_behavior():
+    """`fail_first` falla exactamente N veces con 429 y `fail_with` falla siempre."""
+    req = ChatRequest(messages=[ChatMessage(role="user", content="hola")], max_tokens=64)
+    transient_double = OfflineBenchDouble(fail_first=2)
+
+    for expected_calls in (1, 2):
+        with pytest.raises(ProviderError) as exc_info:
+            transient_double.chat(req)
+        assert exc_info.value.provider == "offline_double"
+        assert exc_info.value.error_type == "RateLimitError"
+        assert exc_info.value.http_status == 429
+        assert transient_double.calls == expected_calls
+
+    ok_resp = transient_double.chat(req)
+    assert ok_resp.usage.tokens_in == 100
+    assert transient_double.calls == 3
+
+    forced_error = ProviderError("offline_double", "BadRequestError", 400)
+    always_fail = OfflineBenchDouble(fail_with=forced_error)
+    for expected_calls in (1, 2):
+        with pytest.raises(ProviderError) as exc_info:
+            always_fail.chat(req)
+        assert exc_info.value is forced_error
+        assert always_fail.calls == expected_calls
+
+
+# ---------------------------------------------------------------------------
+# CA-2 · Carga del set
+# ---------------------------------------------------------------------------
+
+
+def test_load_eval_set_counts_and_order_for_calibration_test_and_frontier():
+    """Carga 40 en calibration, 70 en test y 30 en test+frontier preservando el orden."""
+    cal_set = load_eval_set(MANIFEST_PATH, "calibration")
+    assert cal_set.name == "calibration"
+    assert cal_set.subset is None
+    assert len(cal_set.specs) == 40
+    assert len(cal_set.sha256) == 64
+    cal_v1 = load_scenarios(SCENARIOS_DIR / "calibration_v1.yaml")
+    cal_v2 = load_scenarios(SCENARIOS_DIR / "calibration_v2.yaml")
+    assert [s.scenario_id for s in cal_set.specs] == [
+        *[s.scenario_id for s in cal_v1],
+        *[s.scenario_id for s in cal_v2],
+    ]
+
+    test_set = load_eval_set(MANIFEST_PATH, "test")
+    assert test_set.name == "test"
+    assert test_set.subset is None
+    assert len(test_set.specs) == 70
+    assert len(test_set.sha256) == 64
+
+    frontier_set = load_eval_set(MANIFEST_PATH, "test", subset="frontier")
+    assert frontier_set.name == "test"
+    assert frontier_set.subset == "frontier"
+    assert len(frontier_set.specs) == 30
+    manifest_data = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    frontier_ids = set(manifest_data["frontier_ids"])
+    expected_frontier_order = [
+        s.scenario_id for s in test_set.specs if s.scenario_id in frontier_ids
+    ]
+    assert [s.scenario_id for s in frontier_set.specs] == expected_frontier_order
+
+
+def test_load_eval_set_rejects_tampered_yaml_hash(tmp_path):
+    """Un byte alterado en cualquier YAML del manifiesto dispara `EvalSetError`."""
+    scenarios_copy = tmp_path / "scenarios"
+    shutil.copytree(SCENARIOS_DIR, scenarios_copy)
+    target_yaml = scenarios_copy / "test_v1.yaml"
+    raw = target_yaml.read_bytes()
+    target_yaml.write_bytes(raw + b" ")
+
+    with pytest.raises(EvalSetError):
+        load_eval_set(scenarios_copy / "manifest_v1.json", "test")
+
+
+@pytest.mark.parametrize(
+    ("set_name", "subset"),
+    [
+        ("calibration", "frontier"),
+        ("test", "desconocido"),
+        ("otro_set", None),
+    ],
+)
+def test_load_eval_set_rejects_invalid_set_or_subset(set_name, subset):
+    """`frontier` con `calibration`, subconjuntos desconocidos o sets inválidos fallan."""
+    with pytest.raises(EvalSetError):
+        load_eval_set(MANIFEST_PATH, set_name, subset=subset)
+
+
+# ---------------------------------------------------------------------------
+# CA-3 & CA-10 · Ejecución y resumen
+# ---------------------------------------------------------------------------
+
+
+def test_run_bench_executes_by_scenario_and_writes_verified_results_and_summary(tmp_path):
+    """Ejecuta sc_001 y sc_006 en orden A,B,C, valida contrato, costes y resumen."""
+    eval_set = _make_eval_set(("sc_001", "sc_006"))
+    double = OfflineBenchDouble()
+    spy = _SystemOrderSpy(double)
+    provider = _compose_provider(tmp_path, spy)
+    out_dir = tmp_path / "run"
+
+    ticks = iter(float(i) for i in range(1, 500))
+    clock_calls = 0
+
+    def fake_clock() -> float:
+        nonlocal clock_calls
+        clock_calls += 1
+        return next(ticks)
+
+    summary = run_bench(
+        eval_set,
+        _make_profile(),
+        provider,
+        out_dir,
+        systems=("A", "B", "C"),
+        git_sha="abc1234",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(time_budget_s=300.0),
+        clock=fake_clock,
+    )
+
+    assert isinstance(summary, BenchSummary)
+    assert summary.stopped_reason is None
+    assert summary.completed == {"A": 2, "B": 2, "C": 2}
+    assert summary.expected == {"A": 2, "B": 2, "C": 2}
+    assert summary.billed_calls == 12
+    assert summary.cost_usd == pytest.approx(6 * _PAIR_COST_USD)
+    assert clock_calls > 0
+
+    # Orden por escenario: sc_001 (A, síntesis, B, síntesis, C, C) y luego sc_006.
+    assert spy.observed_systems == [
+        "A",
+        "synthesis",
+        "B",
+        "synthesis",
+        "C",
+        "C",
+        "A",
+        "synthesis",
+        "B",
+        "synthesis",
+        "C",
+        "C",
+    ]
+
+    expected_table = {
+        ("sc_001", "A"): ("insufficient_data", None),
+        ("sc_001", "B"): ("insufficient_data", None),
+        ("sc_001", "C"): ("answered", "plantilla_redactor"),
+        ("sc_006", "A"): ("insufficient_data", None),
+        ("sc_006", "B"): ("insufficient_data", None),
+        ("sc_006", "C"): ("no_anomaly", "plantilla_redactor"),
+    }
+    specs_by_id = {spec.scenario_id: spec for spec in eval_set.specs}
+
+    for (scenario_id, system), (exp_status, exp_degraded) in expected_table.items():
+        result_path = out_dir / "results" / system / f"{scenario_id}.json"
+        assert result_path.is_file(), f"Falta resultado {result_path}"
+        payload = json.loads(result_path.read_text(encoding="utf-8"))
+        answer = AgentAnswer.model_validate(payload["answer"])
+        assert answer.status.value == exp_status
+        assert payload["degraded_reason"] == exp_degraded
+        assert payload["billed_calls"] == 2
+        assert payload["tokens_in"] == 200
+        assert payload["tokens_out"] == 20
+        assert payload["cost_usd"] == pytest.approx(_PAIR_COST_USD)
+        assert payload["seed"] == specs_by_id[scenario_id].seed
+        assert payload["git_sha"] == "abc1234"
+        assert payload["profile"] == "haiku"
+        assert payload["model"] == "offline-model"
+        assert payload["provider_name"] == "offline_double"
+        assert payload["system"] == system
+        assert payload["scenario_id"] == scenario_id
+        assert isinstance(payload["ledger"], list)
+        assert isinstance(payload["rendered_lines"], list)
+        assert isinstance(payload["trace"], list)
+
+    summary_path = out_dir / "run_summary.json"
+    assert summary_path.is_file()
+    persisted_summary = BenchSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+    assert persisted_summary == summary
+
+
+# ---------------------------------------------------------------------------
+# CA-4 · Metadatos y cambio de modelo
+# ---------------------------------------------------------------------------
+
+
+def test_run_bench_writes_run_meta_on_first_start(tmp_path):
+    """El primer arranque persiste `run_meta.json` con todos los campos exigidos."""
+    eval_set = _make_eval_set(("sc_001",), sha256="sha-meta-1")
+    double = OfflineBenchDouble()
+    provider = _compose_provider(tmp_path, double)
+    out_dir = tmp_path / "run"
+    agent_config = AgentConfig(time_budget_s=300.0)
+
+    run_bench(
+        eval_set,
+        _make_profile(),
+        provider,
+        out_dir,
+        systems=("A",),
+        git_sha="deadbeef",
+        detector_config=load_detector_config(),
+        agent_config=agent_config,
+    )
+
+    meta_path = out_dir / "run_meta.json"
+    assert meta_path.is_file()
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    assert meta == {
+        "profile": "haiku",
+        "model": "offline-model",
+        "provider_name": "offline_double",
+        "route": None,
+        "price_in": 1.0,
+        "price_out": 2.0,
+        "set_name": "calibration",
+        "set_sha256": "sha-meta-1",
+        "subset": None,
+        "systems": ["A"],
+        "git_sha": "deadbeef",
+        "agent_config": agent_config.model_dump(mode="json"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("field", "override"),
+    [
+        ("model", "otro-modelo"),
+        ("set_sha256", "sha-distinto"),
+        ("systems", ("A", "B")),
+        ("git_sha", "nuevo-sha"),
+    ],
+)
+def test_run_bench_rejects_metadata_mismatch_before_any_call(tmp_path, field, override):
+    """Cambiar modelo, hash, sistemas o git_sha al reanudar falla sin llamar al proveedor."""
+    eval_set = _make_eval_set(("sc_001",), sha256="sha-orig")
+    profile = _make_profile(model="offline-model")
+    out_dir = tmp_path / "run"
+    first_double = OfflineBenchDouble()
+    run_bench(
+        eval_set,
+        profile,
+        _compose_provider(tmp_path, first_double),
+        out_dir,
+        systems=("A",),
+        git_sha="sha-git-1",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(time_budget_s=300.0),
+    )
+
+    second_double = OfflineBenchDouble()
+    second_eval_set = _make_eval_set(
+        ("sc_001",),
+        sha256=override if field == "set_sha256" else "sha-orig",
+    )
+    second_profile = _make_profile(
+        model=override if field == "model" else "offline-model",
+    )
+    second_systems = override if field == "systems" else ("A",)
+    second_git_sha = override if field == "git_sha" else "sha-git-1"
+
+    with pytest.raises(RunMismatchError):
+        run_bench(
+            second_eval_set,
+            second_profile,
+            _compose_provider(tmp_path, second_double),
+            out_dir,
+            systems=second_systems,
+            git_sha=second_git_sha,
+            detector_config=load_detector_config(),
+            agent_config=AgentConfig(time_budget_s=300.0),
+        )
+
+    assert second_double.calls == 0
+
+
+# ---------------------------------------------------------------------------
+# CA-5 · Reanudar
+# ---------------------------------------------------------------------------
+
+
+def test_run_bench_resume_skips_completed_and_uses_cache_on_deleted_result(tmp_path):
+    """Reanudar no repite pares escritos y usa caché sin coste si se borra un resultado."""
+    eval_set = _make_eval_set(("sc_001", "sc_006"))
+    profile = _make_profile()
+    out_dir = tmp_path / "run"
+    cache_dir = tmp_path / "cache"
+    cost_path = tmp_path / "cost.json"
+
+    double_1 = OfflineBenchDouble()
+    ledger_1 = CostLedger(cost_path, {double_1.name: 10.0}, global_cap_usd=10.0)
+    provider_1 = CachedProvider(MeteredProvider(double_1, ledger_1), cache_dir)
+    run_bench(
+        eval_set,
+        profile,
+        provider_1,
+        out_dir,
+        systems=("A", "B"),
+        git_sha="git-1",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(time_budget_s=300.0),
+    )
+
+    target_file = out_dir / "results" / "B" / "sc_001.json"
+    other_file = out_dir / "results" / "A" / "sc_001.json"
+    assert target_file.is_file()
+    assert other_file.is_file()
+    original_target = json.loads(target_file.read_text(encoding="utf-8"))
+    original_other_bytes = other_file.read_bytes()
+
+    # Segunda ejecución completa: 0 llamadas y ficheros byte a byte iguales.
+    double_2 = OfflineBenchDouble()
+    ledger_2 = CostLedger(cost_path, {double_2.name: 10.0}, global_cap_usd=10.0)
+    provider_2 = CachedProvider(MeteredProvider(double_2, ledger_2), cache_dir)
+    summary_2 = run_bench(
+        eval_set,
+        profile,
+        provider_2,
+        out_dir,
+        systems=("A", "B"),
+        git_sha="git-1",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(time_budget_s=300.0),
+    )
+    assert double_2.calls == 0
+    assert summary_2.billed_calls == 0
+    assert summary_2.cost_usd == 0.0
+    assert other_file.read_bytes() == original_other_bytes
+
+    # Borramos un resultado y reejecutamos con la misma caché: acierto sin coste.
+    target_file.unlink()
+    double_3 = OfflineBenchDouble()
+    ledger_3 = CostLedger(cost_path, {double_3.name: 10.0}, global_cap_usd=10.0)
+    provider_3 = CachedProvider(MeteredProvider(double_3, ledger_3), cache_dir)
+    summary_3 = run_bench(
+        eval_set,
+        profile,
+        provider_3,
+        out_dir,
+        systems=("A", "B"),
+        git_sha="git-1",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(time_budget_s=300.0),
+    )
+    assert double_3.calls == 0
+    assert summary_3.billed_calls == 0
+    assert summary_3.cost_usd == 0.0
+    rebuilt = json.loads(target_file.read_text(encoding="utf-8"))
+    assert rebuilt["answer"] == original_target["answer"]
+    assert rebuilt["ledger"] == original_target["ledger"]
+    assert _strip_latency(rebuilt["trace"]) == _strip_latency(original_target["trace"])
+    assert rebuilt["billed_calls"] == 0
+    assert rebuilt["cost_usd"] == 0.0
+
+
+# ---------------------------------------------------------------------------
+# CA-6 · Errores transitorios y backoff
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("fail_first", "expected_sleeps"),
+    [
+        (2, [5.0, 15.0]),
+        (3, [5.0, 15.0, 45.0]),
+    ],
+)
+def test_run_bench_retries_transient_errors_within_backoff_and_saves_pair(
+    tmp_path, fail_first, expected_sleeps
+):
+    """2 o 3 fallos transitorios reintentan con el backoff dado y guardan el par."""
+    eval_set = _make_eval_set(("sc_001",))
+    double = OfflineBenchDouble(fail_first=fail_first)
+    provider = _compose_provider(tmp_path, double)
+    out_dir = tmp_path / "run"
+    sleeps: list[float] = []
+
+    summary = run_bench(
+        eval_set,
+        _make_profile(),
+        provider,
+        out_dir,
+        systems=("A",),
+        git_sha="git-1",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(time_budget_s=300.0),
+        sleep=sleeps.append,
+    )
+
+    assert sleeps == expected_sleeps
+    assert summary.stopped_reason is None
+    assert (out_dir / "results" / "A" / "sc_001.json").is_file()
+
+
+def test_run_bench_stops_after_exhausting_backoff_and_resumes_cleanly(tmp_path):
+    """Al agotar backoff (4 fallos), para sin guardar ese par y permite reanudar luego."""
+    eval_set = _make_eval_set(("sc_001", "sc_006"))
+    out_dir = tmp_path / "run"
+    cache_dir = tmp_path / "cache"
+    cost_path = tmp_path / "cost.json"
+    sleeps: list[float] = []
+
+    failing_double = OfflineBenchDouble(fail_first=4)
+    ledger_1 = CostLedger(cost_path, {failing_double.name: 10.0}, global_cap_usd=10.0)
+    provider_1 = CachedProvider(MeteredProvider(failing_double, ledger_1), cache_dir)
+    summary_1 = run_bench(
+        eval_set,
+        _make_profile(),
+        provider_1,
+        out_dir,
+        systems=("A",),
+        git_sha="git-1",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(time_budget_s=300.0),
+        sleep=sleeps.append,
+    )
+
+    assert sleeps == [5.0, 15.0, 45.0]
+    assert summary_1.stopped_reason == "proveedor"
+    assert not (out_dir / "results" / "A" / "sc_001.json").is_file()
+
+    healthy_double = OfflineBenchDouble()
+    ledger_2 = CostLedger(cost_path, {healthy_double.name: 10.0}, global_cap_usd=10.0)
+    provider_2 = CachedProvider(MeteredProvider(healthy_double, ledger_2), cache_dir)
+    summary_2 = run_bench(
+        eval_set,
+        _make_profile(),
+        provider_2,
+        out_dir,
+        systems=("A",),
+        git_sha="git-1",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(time_budget_s=300.0),
+    )
+
+    assert summary_2.stopped_reason is None
+    assert summary_2.completed == {"A": 2}
+    assert (out_dir / "results" / "A" / "sc_001.json").is_file()
+    assert (out_dir / "results" / "A" / "sc_006.json").is_file()
+
+
+# ---------------------------------------------------------------------------
+# CA-7 · Errores de identidad del modelo vs fallo no transitorio
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "error_type",
+    ["modelo_desconocido", "origen_distinto", "origen_desconocido"],
+)
+def test_run_bench_stops_immediately_on_model_identity_errors(tmp_path, error_type):
+    """Los errores de identidad del modelo paran con `modelo` sin guardar ni reintentar."""
+    eval_set = _make_eval_set(("sc_001",))
+    double = OfflineBenchDouble(fail_with=ProviderError("offline_double", error_type, None))
+    provider = _compose_provider(tmp_path, double)
+    out_dir = tmp_path / "run"
+    sleeps: list[float] = []
+
+    summary = run_bench(
+        eval_set,
+        _make_profile(),
+        provider,
+        out_dir,
+        systems=("A",),
+        git_sha="git-1",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(time_budget_s=300.0),
+        sleep=sleeps.append,
+    )
+
+    assert summary.stopped_reason == "modelo"
+    assert sleeps == []
+    assert not (out_dir / "results" / "A" / "sc_001.json").is_file()
+
+
+def test_run_bench_saves_non_transient_provider_error_as_normal_result(tmp_path):
+    """Un `ProviderError` no transitorio (p. ej. 400) se guarda como resultado del sistema."""
+    eval_set = _make_eval_set(("sc_001",))
+    double = OfflineBenchDouble(fail_with=ProviderError("offline_double", "BadRequestError", 400))
+    provider = _compose_provider(tmp_path, double)
+    out_dir = tmp_path / "run"
+    sleeps: list[float] = []
+
+    summary = run_bench(
+        eval_set,
+        _make_profile(),
+        provider,
+        out_dir,
+        systems=("A",),
+        git_sha="git-1",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(time_budget_s=300.0),
+        sleep=sleeps.append,
+    )
+
+    assert summary.stopped_reason is None
+    assert sleeps == []
+    result_path = out_dir / "results" / "A" / "sc_001.json"
+    assert result_path.is_file()
+    payload = json.loads(result_path.read_text(encoding="utf-8"))
+    assert payload["degraded_reason"] == "proveedor:BadRequestError"
+
+
+# ---------------------------------------------------------------------------
+# CA-8 · Presupuesto
+# ---------------------------------------------------------------------------
+
+
+def test_run_bench_stops_on_budget_exceeded_preserving_previous_scenarios(tmp_path):
+    """Un `CostLedger` real agotado en el segundo escenario para con `presupuesto`."""
+    eval_set = _make_eval_set(("sc_001", "sc_006"))
+    double = OfflineBenchDouble()
+    # 1 par cuesta 2.4e-4 USD (2 llamadas de 1.2e-4); corte = 80 % de 3.2e-4 = 2.56e-4.
+    # `CostLedger.check` mira el gasto ANTES de cada llamada: la 1.ª de sc_006 pasa (2.4e-4)
+    # y la 2.ª se corta (3.6e-4). Son 3 llamadas facturadas; la de sc_006 queda en caché.
+    provider = _compose_provider(tmp_path, double, cap_usd=3.2e-4)
+    out_dir = tmp_path / "run"
+
+    summary = run_bench(
+        eval_set,
+        _make_profile(),
+        provider,
+        out_dir,
+        systems=("A",),
+        git_sha="git-1",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(time_budget_s=300.0),
+    )
+
+    assert summary.stopped_reason == "presupuesto"
+    assert summary.completed == {"A": 1}
+    assert (out_dir / "results" / "A" / "sc_001.json").is_file()
+    assert not (out_dir / "results" / "A" / "sc_006.json").is_file()
+    assert len(find_metered(provider).calls) == 3
+    # El resumen cuenta todo lo facturado en la ejecución, incluido el par interrumpido.
+    assert summary.cost_usd == pytest.approx(3 * 1.2e-4)
+
+
+# ---------------------------------------------------------------------------
+# CA-9 · Guarda de Opus
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("subset", "systems"),
+    [
+        (None, ("A", "B")),
+        ("frontier", ("A", "B", "C")),
+        ("frontier", ("C",)),
+    ],
+)
+def test_run_bench_opus_guard_rejects_invalid_subset_or_systems_before_calling(
+    tmp_path, subset, systems
+):
+    """Opus exige `subset == 'frontier'` y `systems ⊆ {'A', 'B'}` antes de llamar."""
+    eval_set = _make_eval_set(("sc_001",), name="test", subset=subset)
+    double = OfflineBenchDouble()
+    provider = _compose_provider(tmp_path, double)
+
+    with pytest.raises(ValueError):
+        run_bench(
+            eval_set,
+            _make_profile(name="opus"),
+            provider,
+            tmp_path / "run",
+            systems=systems,
+            git_sha="git-1",
+            detector_config=load_detector_config(),
+            agent_config=AgentConfig(time_budget_s=300.0),
+        )
+
+    assert double.calls == 0
+
+
+def test_run_bench_opus_allows_frontier_with_a_and_b(tmp_path):
+    """Opus con `subset='frontier'` y `systems=('A', 'B')` sí ejecuta."""
+    eval_set = _make_eval_set(("sc_001",), name="test", subset="frontier")
+    double = OfflineBenchDouble()
+    provider = _compose_provider(tmp_path, double)
+
+    summary = run_bench(
+        eval_set,
+        _make_profile(name="opus"),
+        provider,
+        tmp_path / "run",
+        systems=("A", "B"),
+        git_sha="git-1",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(time_budget_s=300.0),
+    )
+
+    assert summary.stopped_reason is None
+    assert double.calls == 4
+
+
+# ---------------------------------------------------------------------------
+# CA-11 · CLI (`scripts/bench_run.py`)
+# ---------------------------------------------------------------------------
+
+
+def test_bench_run_cli_help_and_argument_validation_without_network():
+    """`--help` funciona y perfil desconocido u Opus sin `frontier` fallan sin red."""
+    clean_env = {key: value for key, value in os.environ.items() if not key.startswith("EVAL_")}
+
+    help_res = subprocess.run(
+        ["uv", "run", "--offline", "python", "scripts/bench_run.py", "--help"],
+        cwd=ROOT,
+        env=clean_env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+    assert help_res.returncode == 0, help_res.stderr
+    for flag in ("--profile", "--set", "--subset", "--systems", "--out", "--cost", "--cache"):
+        assert flag in help_res.stdout
+
+    unknown_res = subprocess.run(
+        [
+            "uv",
+            "run",
+            "--offline",
+            "python",
+            "scripts/bench_run.py",
+            "--profile",
+            "desconocido",
+            "--set",
+            "test",
+        ],
+        cwd=ROOT,
+        env=clean_env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+    assert unknown_res.returncode != 0
+
+    opus_no_frontier = subprocess.run(
+        [
+            "uv",
+            "run",
+            "--offline",
+            "python",
+            "scripts/bench_run.py",
+            "--profile",
+            "opus",
+            "--set",
+            "test",
+            "--systems",
+            "A,B",
+        ],
+        cwd=ROOT,
+        env=clean_env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+    assert opus_no_frontier.returncode != 0

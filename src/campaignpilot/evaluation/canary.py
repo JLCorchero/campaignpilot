@@ -19,7 +19,7 @@ from campaignpilot.evaluation.bench_provider import (
     make_eval_client,
 )
 from campaignpilot.evaluation.cost import BudgetExceededError
-from campaignpilot.evaluation.metered import CallRecord, MeteredProvider
+from campaignpilot.evaluation.metered import CallRecord, MeteredProvider, find_metered
 from campaignpilot.scenarios import load_scenarios, materialize
 from campaignpilot.store import load_world
 
@@ -98,18 +98,6 @@ def build_profile(
     )
 
 
-def _find_metered_provider(provider: Any) -> MeteredProvider:
-    """Recorre decoradores `.inner` hasta encontrar el contador de coste."""
-    current = provider
-    seen: set[int] = set()
-    while current is not None and id(current) not in seen:
-        seen.add(id(current))
-        if isinstance(current, MeteredProvider):
-            return current
-        current = getattr(current, "inner", None)
-    raise ValueError("El proveedor del canario debe incluir un MeteredProvider")
-
-
 def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
     """Persiste el informe reemplazando el destino de forma atómica."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -161,7 +149,7 @@ def run_canary(
         if profile not in providers_by_profile:
             raise ValueError(f"No hay proveedor configurado para el perfil {profile!r}")
         if profile not in meters:
-            meters[profile] = _find_metered_provider(providers_by_profile[profile])
+            meters[profile] = find_metered(providers_by_profile[profile])
 
     rows: list[dict[str, Any]] = []
     profile_costs = {profile: 0.0 for profile, _ in plan}
