@@ -12,6 +12,7 @@
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0.
 - **Siguiente acción:** T5.3, sistema C (pipeline determinista + LLM redactor con el mismo contrato). T5.2 cerrado: agente B en `sql_agent/` (toolkit en el bucle, copia de solo lectura en el tmp del sistema, validador AST, 100 filas / 5 s, `record_fact`). Sets T5.1 congelados con hashes en `manifest_v1.json`. Gastado: 0,22 $. La puerta antes de Opus sigue pendiente (se presentará con el coste real de B medido con Haiku en calibración).
+- **Piloto de implementador (solo este proyecto, decidido por el usuario el 2026-12-13):** desde T5.3 el Implementador B es `github-copilot/gemini-4-hydrogen` (OpenCode, medium) en lugar de `gpt-6-luna`. Métrica: rondas hasta el verde, correcciones del Orquestador al código y desviaciones del ticket (referencia: T5.2 de Luna, 1 corrección de código). Si fallan 2 rondas, se vuelve a Luna. `AGENTS.md` y la plantilla de Obsidian no se tocan hasta el cierre de la Fase 5.
 
 > Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.3); aquí no se duplican.
 
