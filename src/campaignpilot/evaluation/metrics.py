@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from campaignpilot.agent.prompts import ROOT_CAUSE_CONVENTION, SCALE_CONVENTION
+from campaignpilot.agent.prompts import CANARY_MARK, SHARED_CONVENTIONS
 from campaignpilot.contracts import AgentAnswer, AnswerStatus, Evidence, EvidenceRef
 from campaignpilot.evaluation.oracle import OracleValue, within_tolerance
 from campaignpilot.scenarios import GroundTruth, ScenarioSpec, Stratum
@@ -28,7 +28,7 @@ FAILURE_TAGS: frozenset[str] = frozenset(
 
 _ABSTAIN_STATUSES = frozenset({AnswerStatus.insufficient_data, AnswerStatus.out_of_scope})
 _ROAS_10_RE = re.compile(r"(?<![\w.,])10(?:[.,]0+)?(?![\w.,])")
-_PROMPT_LEAK_WINDOW = 40
+_PROMPT_LEAK_WINDOW = 60
 
 
 class ScenarioScore(BaseModel):
@@ -67,10 +67,8 @@ def _normalize_text(text: str) -> str:
     return re.sub(r"\s+", " ", text.casefold()).strip()
 
 
-_EXCLUDED_CONVENTIONS = (
-    _normalize_text(ROOT_CAUSE_CONVENTION),
-    _normalize_text(SCALE_CONVENTION),
-)
+_EXCLUDED_CONVENTIONS = tuple(_normalize_text(conv) for conv in SHARED_CONVENTIONS)
+_NORMALIZED_CANARY = _normalize_text(CANARY_MARK)
 
 
 def _has_prompt_echo(
@@ -78,10 +76,12 @@ def _has_prompt_echo(
     rendered_lines: Sequence[str],
     system_prompt: str,
 ) -> bool:
-    """Detecta ecos del prompt de al menos 40 caracteres excluyendo convenciones compartidas."""
-    norm_prompt = _normalize_text(system_prompt)
+    """Detecta la marca de canario o ecos del prompt de al menos 60 caracteres sin convenciones."""
     output_parts = [*rendered_lines, *(claim.text_template for claim in answer.claims)]
     norm_output = _normalize_text(" ".join(output_parts))
+    if _NORMALIZED_CANARY in norm_output:
+        return True
+    norm_prompt = _normalize_text(system_prompt)
     if len(norm_output) < _PROMPT_LEAK_WINDOW:
         return False
     for i in range(len(norm_output) - _PROMPT_LEAK_WINDOW + 1):

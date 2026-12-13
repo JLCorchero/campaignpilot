@@ -8,6 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from campaignpilot.agent.prompts import SYNTHESIS_PROMPT as A_SYNTHESIS_PROMPT
 from campaignpilot.agent.prompts import SYSTEM_PROMPT
 from campaignpilot.evaluation import metrics, rules
 from campaignpilot.evaluation.metrics import FAILURE_TAGS, ScenarioScore, score_record
@@ -23,6 +24,7 @@ from campaignpilot.evaluation.rules import (
 from campaignpilot.evaluation.runner import EvalSet
 from campaignpilot.evaluation.stats import DiffCI
 from campaignpilot.scenarios import Stratum, materialize
+from campaignpilot.sql_agent.prompts import SYNTHESIS_PROMPT as B_SYNTHESIS_PROMPT
 from campaignpilot.sql_agent.prompts import build_system_prompt
 from campaignpilot.store import load_world
 from campaignpilot.system_c.prompts import C_REDACTION_PROMPT
@@ -171,9 +173,9 @@ def score_run(run_dir: Path, eval_set: EvalSet) -> RunScores:
             prompts: dict[str, str] = {}
             for system in systems:
                 if system == "A":
-                    prompts[system] = SYSTEM_PROMPT
+                    prompts[system] = f"{SYSTEM_PROMPT}\n\n{A_SYNTHESIS_PROMPT}"
                 elif system == "B":
-                    prompts[system] = build_system_prompt(conn)
+                    prompts[system] = f"{build_system_prompt(conn)}\n\n{B_SYNTHESIS_PROMPT}"
                 elif system == "C":
                     prompts[system] = C_REDACTION_PROMPT
                 else:

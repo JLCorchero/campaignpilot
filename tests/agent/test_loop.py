@@ -695,9 +695,11 @@ def test_t44a_system_prompt_lists_every_cause_lever_pair_from_verifier_table():
 
 def test_t44a_prompts_forbid_literal_numbers_and_explain_healthy_week():
     """Sin números literales en el texto y cómo confirmar una semana sana con evidencia."""
+    from campaignpilot.agent.prompts import STATUS_CONVENTION
+
     assert "nunca escribas el número" in SYNTHESIS_PROMPT.lower()
-    healthy = next(row for row in SYSTEM_PROMPT.splitlines() if "no_anomaly" in row)
-    assert "compare_periods" in healthy and "all" in healthy
+    assert "no_anomaly" in SYNTHESIS_PROMPT
+    assert STATUS_CONVENTION in SYNTHESIS_PROMPT
 
 
 # --- T5.0a1: síntesis sin turnos de herramienta, semana sana en prompts y convenciones comunes ---
