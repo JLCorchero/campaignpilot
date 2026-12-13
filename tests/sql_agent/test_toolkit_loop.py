@@ -173,12 +173,16 @@ def _b_tool_calls(tool_call, *, period="2026-W48"):
         tool_call(
             "record_fact",
             {
-                "query_id": "q_1",
-                "row": 0,
-                "column": "cpa",
-                "metric": "cpa",
-                "entity": "cmp_06",
-                "period": period,
+                "facts": [
+                    {
+                        "query_id": "q_1",
+                        "row": 0,
+                        "column": "cpa",
+                        "metric": "cpa",
+                        "entity": "cmp_06",
+                        "period": period,
+                    }
+                ]
             },
             "fact-1",
         ),
@@ -341,12 +345,16 @@ def test_t56a_ca1_run_sql_and_record_fact_errors_reach_model_with_real_detail(
                     tool_call(
                         "record_fact",
                         {
-                            "query_id": "q_999",
-                            "row": 0,
-                            "column": "cpa",
-                            "metric": "cpa",
-                            "entity": "cmp_06",
-                            "period": "2026-W48",
+                            "facts": [
+                                {
+                                    "query_id": "q_999",
+                                    "row": 0,
+                                    "column": "cpa",
+                                    "metric": "cpa",
+                                    "entity": "cmp_06",
+                                    "period": "2026-W48",
+                                }
+                            ]
                         },
                         call_id="call-2",
                     )
@@ -390,3 +398,191 @@ def test_t56a_ca1_run_sql_and_record_fact_errors_reach_model_with_real_detail(
         assert payload["detalle"] != "No se pudo ejecutar la herramienta solicitada."
     assert "SELECT" in payloads[0]["detalle"]
     assert "no existe" in payloads[1]["detalle"].casefold()
+
+
+def test_t56b_ca6_batch_record_fact_counts_as_two_tool_calls_and_stores_four_evidences(
+    world_factory, chat_response, tool_call
+):
+    """T5.6b CA-6: 1 `run_sql` + 1 `record_fact` de 4 celdas cuentan 2 llamadas y 4 evidencias."""
+    conn, channels = world_factory("sc_001")
+    toolkit, _session = build_sql_toolkit(conn)
+    answer = AgentAnswer(
+        status=AnswerStatus.answered,
+        root_causes=[],
+        claims=[
+            Claim(
+                text_template=("Métricas de cmp_06: {ev_1}, {ev_2}, {ev_3} y {ev_4}."),
+                refs=[
+                    EvidenceRef(
+                        evidence_id="ev_1",
+                        metric="cpa",
+                        entity="cmp_06",
+                        period="2026-W48",
+                    ),
+                    EvidenceRef(
+                        evidence_id="ev_2",
+                        metric="spend",
+                        entity="cmp_06",
+                        period="2026-W48",
+                    ),
+                    EvidenceRef(
+                        evidence_id="ev_3",
+                        metric="cvr",
+                        entity="cmp_06",
+                        period="2026-W48",
+                    ),
+                    EvidenceRef(
+                        evidence_id="ev_4",
+                        metric="revenue",
+                        entity="cmp_06",
+                        period="2026-W48",
+                    ),
+                ],
+            )
+        ],
+        actions=[],
+    )
+    provider = ScriptedProvider(
+        [
+            chat_response(
+                tool_calls=[
+                    tool_call(
+                        "run_sql",
+                        {
+                            "sql": (
+                                "SELECT 12.5 AS cpa, 100.0 AS spend, 0.025 AS cvr, 250.0 AS revenue"
+                            )
+                        },
+                        "sql-1",
+                    ),
+                    tool_call(
+                        "record_fact",
+                        {
+                            "facts": [
+                                {
+                                    "query_id": "q_1",
+                                    "row": 0,
+                                    "column": "cpa",
+                                    "metric": "cpa",
+                                    "entity": "cmp_06",
+                                    "period": "2026-W48",
+                                },
+                                {
+                                    "query_id": "q_1",
+                                    "row": 0,
+                                    "column": "spend",
+                                    "metric": "spend",
+                                    "entity": "cmp_06",
+                                    "period": "2026-W48",
+                                },
+                                {
+                                    "query_id": "q_1",
+                                    "row": 0,
+                                    "column": "cvr",
+                                    "metric": "cvr",
+                                    "entity": "cmp_06",
+                                    "period": "2026-W48",
+                                },
+                                {
+                                    "query_id": "q_1",
+                                    "row": 0,
+                                    "column": "revenue",
+                                    "metric": "revenue",
+                                    "entity": "cmp_06",
+                                    "period": "2026-W48",
+                                },
+                            ]
+                        },
+                        "fact-1",
+                    ),
+                ]
+            ),
+            chat_response(content="consultas completas"),
+            chat_response(content=answer.model_dump_json()),
+        ]
+    )
+    try:
+        result = run_agent("¿Qué ocurre?", conn, channels, provider, toolkit=toolkit)
+    finally:
+        conn.close()
+
+    tool_steps = [step for step in result.trace if step.kind == "tool"]
+    assert len(tool_steps) == 2
+    assert [step.tool for step in tool_steps] == ["run_sql", "record_fact"]
+    assert all(step.verdict == "ok" for step in tool_steps)
+    assert len(result.ledger) == 4
+    assert result.degraded_reason is None
+
+
+def test_t56b_ca6_invalid_batch_reaches_model_with_cell_index_and_keeps_ledger_empty(
+    world_factory, chat_response, tool_call
+):
+    """T5.6b CA-6: un lote inválido devuelve `Celda N: ...` al modelo y no registra nada."""
+    conn, channels = world_factory("sc_001")
+    toolkit, _session = build_sql_toolkit(conn)
+    provider = ScriptedProvider(
+        [
+            chat_response(
+                tool_calls=[
+                    tool_call("run_sql", {"sql": "SELECT 12.5 AS cpa, 100.0 AS spend"}, "sql-1"),
+                    tool_call(
+                        "record_fact",
+                        {
+                            "facts": [
+                                {
+                                    "query_id": "q_1",
+                                    "row": 0,
+                                    "column": "cpa",
+                                    "metric": "cpa",
+                                    "entity": "cmp_06",
+                                    "period": "2026-W48",
+                                },
+                                {
+                                    "query_id": "q_1",
+                                    "row": 0,
+                                    "column": "spend",
+                                    "metric": "spend",
+                                    "entity": "cmp_06",
+                                    "period": "2026-W48",
+                                },
+                                {
+                                    "query_id": "q_1",
+                                    "row": 0,
+                                    "column": "missing",
+                                    "metric": "cpa",
+                                    "entity": "cmp_06",
+                                    "period": "2026-W48",
+                                },
+                            ]
+                        },
+                        "fact-1",
+                    ),
+                ]
+            ),
+            chat_response(content="error al registrar"),
+            chat_response(
+                content=AgentAnswer(
+                    status=AnswerStatus.insufficient_data,
+                    root_causes=[],
+                    claims=[],
+                    actions=[],
+                ).model_dump_json()
+            ),
+        ]
+    )
+    try:
+        result = run_agent("¿Qué ocurre?", conn, channels, provider, toolkit=toolkit)
+    finally:
+        conn.close()
+
+    tool_messages = [
+        message
+        for request in provider.requests
+        for message in request.messages
+        if message.role == "tool" and message.tool_call_id == "fact-1"
+    ]
+    assert tool_messages
+    payload = _wrapped_payload(tool_messages[0].content or "")
+    assert payload.get("error") == "error_herramienta"
+    assert str(payload.get("detalle", "")).startswith("Celda 2:")
+    assert len(result.ledger) == 0

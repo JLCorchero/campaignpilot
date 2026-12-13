@@ -8,12 +8,16 @@ import duckdb
 import pytest
 from pydantic import ValidationError
 
+from campaignpilot.agent.prompts import tool_schemas
 from campaignpilot.sql_agent.engine import ToolError
+from campaignpilot.sql_agent.toolkit import build_sql_toolkit
 from campaignpilot.sql_agent.tools import (
+    FactCell,
     RecordFactArgs,
     SqlResult,
     SqlSession,
     record_fact,
+    record_facts,
     run_sql,
 )
 
@@ -90,7 +94,7 @@ def test_ca6_result_has_sequential_query_metadata_and_stable_json(session):
 
 def test_ca7_record_fact_arguments_forbid_manual_value():
     """El modelo de argumentos no permite inyectar un valor que no venga de la celda."""
-    args = {
+    cell = {
         "query_id": "q_1",
         "row": 0,
         "column": "cpa",
@@ -98,9 +102,9 @@ def test_ca7_record_fact_arguments_forbid_manual_value():
         "entity": "cmp_06",
         "period": "2026-W48",
     }
-    assert "value" not in RecordFactArgs.model_fields
+    assert "value" not in FactCell.model_fields
     with pytest.raises(ValidationError):
-        RecordFactArgs.model_validate({**args, "value": 99.0})
+        RecordFactArgs.model_validate({"facts": [{**cell, "value": 99.0}]})
 
 
 def _session_with_query(*, rows, columns=("cpa",), truncated=False):
@@ -131,7 +135,8 @@ def test_ca7_record_fact_copies_cell_to_ledger_without_value_argument():
             period="2026-W48",
         )
         assert result is not None
-        evidence = current.ledger.get(result.evidence_id)
+        assert len(result.evidence_ids) == 1
+        evidence = current.ledger.get(result.evidence_ids[0])
         assert evidence.evidence_id == "ev_1"
         assert evidence.value == 12.5
         assert evidence.metric == "cpa"
@@ -201,3 +206,113 @@ def test_t56a_ca3_execution_error_truncated_to_200_chars(session):
     message = str(exc_info.value)
     assert len(message) <= 200
     assert "\n" not in message
+
+
+def _sample_cell(**overrides) -> dict:
+    """Construye una celda válida reutilizable para pruebas de esquema y lotes."""
+    base = {
+        "query_id": "q_1",
+        "row": 0,
+        "column": "cpa",
+        "metric": "cpa",
+        "entity": "cmp_06",
+        "period": "2026-W48",
+    }
+    base.update(overrides)
+    return base
+
+
+def test_t56b_ca1_batch_records_three_cells_in_order_and_is_idempotent():
+    """T5.6b CA-1: un lote de 3 celdas devuelve 3 ids en orden y una repetida reutiliza id."""
+    current, conn = _session_with_query(
+        columns=("cpa", "spend"),
+        rows=[[12.5, 100.0], [18.0, 200.0]],
+    )
+    try:
+        cells = [
+            FactCell.model_validate(_sample_cell(row=0, column="cpa", metric="cpa")),
+            FactCell.model_validate(_sample_cell(row=1, column="cpa", metric="cpa", entity="meta")),
+            FactCell.model_validate(_sample_cell(row=0, column="spend", metric="spend")),
+        ]
+        result = record_facts(current, cells)
+        assert result.evidence_ids == ["ev_1", "ev_2", "ev_3"]
+        assert current.ledger.get("ev_1").value == 12.5
+        assert current.ledger.get("ev_2").value == 18.0
+        assert current.ledger.get("ev_3").value == 100.0
+
+        repeated = record_facts(current, [cells[0], cells[2]])
+        assert repeated.evidence_ids == ["ev_1", "ev_3"]
+        assert len(current.ledger) == 3
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize(
+    ("bad_overrides", "bad_cell_value"),
+    [
+        ({"query_id": "no_existe"}, 18.0),
+        ({"row": 2}, 18.0),
+        ({"column": "missing"}, 18.0),
+        ({}, None),
+        ({}, "18.0"),
+        ({}, True),
+        ({}, float("nan")),
+        ({"metric": "no_metric"}, 18.0),
+        ({"entity": "campaña 6"}, 18.0),
+        ({"period": "no_periodo"}, 18.0),
+    ],
+)
+def test_t56b_ca2_batch_is_atomic_when_third_cell_is_invalid(bad_overrides, bad_cell_value):
+    """T5.6b CA-2: si falla la 3.ª celda, lanza `Celda 2: ...` y deja el libro vacío."""
+    current, conn = _session_with_query(
+        columns=("cpa", "spend"),
+        rows=[[12.5, 100.0], [bad_cell_value, 200.0]],
+    )
+    try:
+        third_payload = {**_sample_cell(row=1, column="cpa", metric="cpa"), **bad_overrides}
+        cells = [
+            FactCell.model_validate(_sample_cell(row=0, column="cpa", metric="cpa")),
+            FactCell.model_validate(_sample_cell(row=0, column="spend", metric="spend")),
+            FactCell.model_validate(third_payload),
+        ]
+        with pytest.raises(ToolError) as exc_info:
+            record_facts(current, cells)
+        assert str(exc_info.value).startswith("Celda 2:")
+        assert len(current.ledger) == 0
+    finally:
+        conn.close()
+
+
+def test_t56b_ca3_batch_size_boundaries():
+    """T5.6b CA-3: acepta 6 celdas, rechaza 7 y rechaza 0."""
+    six = RecordFactArgs.model_validate({"facts": [_sample_cell() for _ in range(6)]})
+    assert len(six.facts) == 6
+
+    with pytest.raises(ValidationError):
+        RecordFactArgs.model_validate({"facts": [_sample_cell() for _ in range(7)]})
+
+    with pytest.raises(ValidationError):
+        RecordFactArgs.model_validate({"facts": []})
+
+
+def test_t56b_ca4_fact_cell_forbids_manual_value():
+    """T5.6b CA-4: `FactCell` rechaza cualquier campo `value` manual."""
+    assert "value" not in FactCell.model_fields
+    with pytest.raises(ValidationError):
+        FactCell.model_validate({**_sample_cell(), "value": 99.0})
+
+
+def test_t56b_ca5_tool_schema_exposes_max_items_6_and_batch_description():
+    """T5.6b CA-5: el esquema de `record_fact` expone `maxItems == 6` y rango 1-6."""
+    conn = duckdb.connect(":memory:")
+    try:
+        toolkit, _session = build_sql_toolkit(conn)
+        schemas = tool_schemas(toolkit.registry)
+    finally:
+        conn.close()
+
+    schema = next(item for item in schemas if item.name == "record_fact")
+    facts_prop = schema.parameters["properties"]["facts"]
+    assert facts_prop.get("minItems") == 1
+    assert facts_prop.get("maxItems") == 6
+    assert "1" in schema.description and "6" in schema.description

@@ -2,6 +2,7 @@
 
 import math
 import threading
+from collections.abc import Sequence
 from decimal import Decimal
 from numbers import Real
 from typing import Any
@@ -42,7 +43,7 @@ class RunSqlArgs(SqlToolModel):
     sql: str = Field(min_length=1)
 
 
-class RecordFactArgs(SqlToolModel):
+class FactCell(BaseModel):
     """Celda existente y metadatos declarados que se copiarán al libro de B."""
 
     query_id: str = Field(min_length=1)
@@ -53,10 +54,16 @@ class RecordFactArgs(SqlToolModel):
     period: str = Field(min_length=1)
 
 
-class RecordFactResult(SqlToolModel):
-    """Identificador de la evidencia copiada desde una celda SQL."""
+class RecordFactArgs(SqlToolModel):
+    """Lote de celdas que se copiarán al libro de B."""
 
-    evidence_id: str
+    facts: list[FactCell]
+
+
+class RecordFactResult(SqlToolModel):
+    """Identificadores de las evidencias copiadas desde celdas SQL."""
+
+    evidence_ids: list[str] = Field(default_factory=list)
 
 
 class SqlSession:
@@ -140,7 +147,7 @@ def run_sql(session: SqlSession, sql: str) -> SqlResult:
     return result
 
 
-def record_fact(
+def _record_single_fact(
     session: SqlSession,
     *,
     query_id: str,
@@ -174,7 +181,49 @@ def record_fact(
         raise ToolError(f"No se pudo registrar la evidencia: {error}") from error
     if not math.isfinite(numeric_value):
         raise ToolError("No se pueden registrar valores no finitos.")
-    return RecordFactResult(evidence_id=evidence.evidence_id)
+    return RecordFactResult(evidence_ids=[evidence.evidence_id])
+
+
+def record_facts(session: SqlSession, cells: Sequence[FactCell]) -> RecordFactResult:
+    """Stub mínimo (rojo) para registro por lotes de celdas SQL."""
+    if len(cells) == 1:
+        cell = cells[0]
+        return _record_single_fact(
+            session,
+            query_id=cell.query_id,
+            row=cell.row,
+            column=cell.column,
+            metric=cell.metric,
+            entity=cell.entity,
+            period=cell.period,
+        )
+    return RecordFactResult(evidence_ids=[])
+
+
+def record_fact(
+    session: SqlSession,
+    *,
+    query_id: str,
+    row: int,
+    column: str,
+    metric: str,
+    entity: str,
+    period: str,
+) -> RecordFactResult:
+    """Conveniencia para registrar una única celda delegando en `record_facts`."""
+    return record_facts(
+        session,
+        [
+            FactCell(
+                query_id=query_id,
+                row=row,
+                column=column,
+                metric=metric,
+                entity=entity,
+                period=period,
+            )
+        ],
+    )
 
 
 def build_sql_tool_specs(session: SqlSession) -> dict[str, ToolSpec]:
@@ -187,7 +236,7 @@ def build_sql_tool_specs(session: SqlSession) -> dict[str, ToolSpec]:
     def save_fact(conn: Any, ledger: EvidenceLedger, args: RecordFactArgs) -> RecordFactResult:
         del conn
         session.ledger = ledger
-        return record_fact(session, **args.model_dump())
+        return record_facts(session, args.facts)
 
     return {
         "run_sql": ToolSpec(
