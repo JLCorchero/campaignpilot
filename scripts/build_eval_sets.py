@@ -7,7 +7,11 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from campaignpilot.scenario_builder import build_calibration_v2_set, build_test_set
+from campaignpilot.scenario_builder import (
+    build_calibration_v2_set,
+    build_calibration_v3_set,
+    build_test_set,
+)
 from campaignpilot.scenarios import Stratum
 
 OUTPUT_DIR = Path(__file__).resolve().parents[1] / "eval" / "scenarios"
@@ -66,8 +70,9 @@ def _frontier_ids(test_scenarios) -> list[str]:
 
 
 def render_artifacts() -> dict[str, bytes]:
-    """Devuelve los dos YAML y el manifiesto como bytes reproducibles."""
-    calibration_bytes = _render_yaml(build_calibration_v2_set())
+    """Devuelve los YAML y el manifiesto como bytes reproducibles."""
+    calibration_v2_bytes = _render_yaml(build_calibration_v2_set())
+    calibration_v3_bytes = _render_yaml(build_calibration_v3_set())
     test_scenarios = build_test_set()
     test_bytes = _render_yaml(test_scenarios)
     frontier_ids = _frontier_ids(test_scenarios)
@@ -76,7 +81,8 @@ def render_artifacts() -> dict[str, bytes]:
     )
     manifest = {
         "files": {
-            "calibration_v2.yaml": hashlib.sha256(calibration_bytes).hexdigest(),
+            "calibration_v2.yaml": hashlib.sha256(calibration_v2_bytes).hexdigest(),
+            "calibration_v3.yaml": hashlib.sha256(calibration_v3_bytes).hexdigest(),
             "test_v1.yaml": hashlib.sha256(test_bytes).hexdigest(),
         },
         "frontier_ids": frontier_ids,
@@ -84,7 +90,8 @@ def render_artifacts() -> dict[str, bytes]:
     }
     manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     return {
-        "calibration_v2.yaml": calibration_bytes,
+        "calibration_v2.yaml": calibration_v2_bytes,
+        "calibration_v3.yaml": calibration_v3_bytes,
         "test_v1.yaml": test_bytes,
         "manifest_v1.json": manifest_bytes,
     }

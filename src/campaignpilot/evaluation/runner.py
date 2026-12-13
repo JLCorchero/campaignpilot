@@ -162,7 +162,7 @@ def load_eval_set(
     if set_name == "calibration":
         if subset is not None:
             raise EvalSetError("El subconjunto solo está permitido con el set 'test'")
-        selected_files = ("calibration_v1.yaml", "calibration_v2.yaml")
+        selected_files = ("calibration_v1.yaml", "calibration_v2.yaml", "calibration_v3.yaml")
     elif set_name == "test":
         if subset not in (None, "frontier"):
             raise EvalSetError(f"Subconjunto desconocido: {subset}")

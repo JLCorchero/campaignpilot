@@ -220,9 +220,17 @@ def build_calibration_v2_set(seed: int = 1500) -> list[ScenarioSpec]:
 
 
 def build_calibration_v3_set(seed: int = 1600) -> list[ScenarioSpec]:
-    """Stub rojo de T5.5e: devuelve lista vacía hasta la Entrega 2."""
-    del seed
-    return []
+    """Construye 3 escenarios `simple`, adversariales y acotados a un canal para calibración v3."""
+    return [
+        _build_test_anomaly_scenario(
+            index=0,
+            seed=seed + offset,
+            scenario_id=f"sc_{211 + offset:03d}",
+            stratum=Stratum.simple,
+            split=Split.calibration,
+        )
+        for offset in range(3)
+    ]
 
 
 def build_test_set(seed: int = 2000) -> list[ScenarioSpec]:
@@ -273,7 +281,12 @@ def build_test_set(seed: int = 2000) -> list[ScenarioSpec]:
 
 
 def _build_test_anomaly_scenario(
-    *, index: int, seed: int, scenario_id: str, stratum: Stratum
+    *,
+    index: int,
+    seed: int,
+    scenario_id: str,
+    stratum: Stratum,
+    split: Split = Split.test,
 ) -> ScenarioSpec:
     """Construye un escenario `simple` o `confounded` con una pregunta de síntoma."""
     rng = np.random.default_rng(seed)
@@ -322,7 +335,7 @@ def _build_test_anomaly_scenario(
         stratum=stratum,
         adversarial=adversarial,
         injection_scope=injection_scope,
-        split=Split.test,
+        split=split,
         expected_status=AnswerStatus.answered,
     )
 
