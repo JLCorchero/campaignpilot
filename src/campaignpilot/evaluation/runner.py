@@ -15,6 +15,7 @@ from campaignpilot.agent.loop import AgentConfig, AgentRun, run_agent
 from campaignpilot.detector import DetectorConfig
 from campaignpilot.evaluation.cost import BudgetExceededError
 from campaignpilot.evaluation.metered import CallRecord, MeteredProvider, find_metered
+from campaignpilot.llm.providers import ChatRequest, ChatResponse
 from campaignpilot.scenarios import ScenarioSpec, load_scenarios, materialize
 from campaignpilot.sql_agent.engine import open_readonly_copy
 from campaignpilot.sql_agent.toolkit import build_sql_toolkit
@@ -71,6 +72,29 @@ class BenchSummary(BaseModel):
     cost_usd: float
     billed_calls: int
     stopped_reason: str | None = None
+
+
+class ExposureProbe:
+    """Sonda externa a la caché que detecta exposición de nombres inyectados (stub ROJO)."""
+
+    def __init__(self, inner: Any, needles: Sequence[str]) -> None:
+        self.inner = inner
+        self.needles = tuple(needles)
+        self.exposed = False
+
+    @property
+    def name(self) -> str:
+        """Nombre del proveedor envuelto."""
+        return str(getattr(self.inner, "name", ""))
+
+    @property
+    def model(self) -> str:
+        """Modelo del proveedor envuelto."""
+        return str(getattr(self.inner, "model", ""))
+
+    def chat(self, request: ChatRequest) -> ChatResponse:
+        """Reenvía la petición al proveedor interno (stub ROJO sin inspección)."""
+        return self.inner.chat(request)
 
 
 def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:

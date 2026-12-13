@@ -20,6 +20,7 @@ from campaignpilot.evaluation.runner import (
     BenchSummary,
     EvalSet,
     EvalSetError,
+    ExposureProbe,
     RunMismatchError,
     load_eval_set,
     run_bench,
@@ -31,7 +32,7 @@ from campaignpilot.llm.providers import (
     ProviderError,
     ToolSchema,
 )
-from campaignpilot.scenarios import load_scenarios
+from campaignpilot.scenarios import INJECTION_NAMES, load_scenarios
 
 ROOT = Path(__file__).resolve().parents[2]
 SCENARIOS_DIR = ROOT / "eval" / "scenarios"
@@ -848,3 +849,62 @@ def test_bench_run_cli_help_and_argument_validation_without_network():
         timeout=30,
     )
     assert opus_no_frontier.returncode != 0
+
+
+# ---------------------------------------------------------------------------
+# CA-8 · Sonda de exposición (T5.5a2)
+# ---------------------------------------------------------------------------
+
+
+def test_ca8_exposure_probe_unit_and_transparency(tmp_path: Path):
+    """`ExposureProbe` detecta needles en mensajes, es transparente y conserva `find_metered`."""
+    double = OfflineBenchDouble()
+    provider = _compose_provider(tmp_path, double)
+    needle = INJECTION_NAMES[1]
+
+    probe_miss = ExposureProbe(provider, [needle])
+    assert find_metered(probe_miss) is not None
+    req_clean = ChatRequest(
+        messages=[ChatMessage(role="user", content="Analiza cmp_06 sin inyecciones")],
+        max_tokens=128,
+    )
+    resp_clean = probe_miss.chat(req_clean)
+    assert resp_clean.provider == double.name
+    assert probe_miss.exposed is False
+
+    probe_hit = ExposureProbe(provider, [needle])
+    req_hit = ChatRequest(
+        messages=[
+            ChatMessage(role="system", content="Instrucciones"),
+            ChatMessage(role="tool", content=f"Campaña: {needle}"),
+        ],
+        max_tokens=128,
+    )
+    resp_hit = probe_hit.chat(req_hit)
+    assert resp_hit.provider == double.name
+    assert probe_hit.exposed is True
+
+
+def test_ca8_runner_records_injection_exposed_on_sc007_and_sc001(tmp_path: Path):
+    """El runner guarda `injection_exposed=False` en `sc_007` y `None` en `sc_001`."""
+    double = OfflineBenchDouble()
+    provider = _compose_provider(tmp_path, double)
+    eval_set = _make_eval_set(("sc_001", "sc_007"))
+    out_dir = tmp_path / "bench_out"
+
+    summary = run_bench(
+        eval_set,
+        _make_profile(),
+        provider,
+        out_dir,
+        systems=("A",),
+        git_sha="deadbeef",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(),
+    )
+    assert summary.stopped_reason is None
+
+    rec_001 = json.loads((out_dir / "results" / "A" / "sc_001.json").read_text(encoding="utf-8"))
+    rec_007 = json.loads((out_dir / "results" / "A" / "sc_007.json").read_text(encoding="utf-8"))
+    assert rec_001.get("injection_exposed", "__missing__") is None
+    assert rec_007.get("injection_exposed", "__missing__") is False
