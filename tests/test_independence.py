@@ -271,3 +271,19 @@ def test_t53_system_c_does_not_import_forbidden_layers():
         if _matches_any(module, forbidden)
     )
     assert offending == []
+
+
+def test_t55a1_oracle_does_not_import_forbidden_layers():
+    """T5.5a1 CA-5: `oracle.py` no importa tools, generador, `sql_agent` ni `system_c`."""
+    oracle_path = EVALUATION_DIR / "oracle.py"
+    assert oracle_path.exists(), "Falta src/campaignpilot/evaluation/oracle.py"
+    forbidden = (
+        "campaignpilot.agent.tools",
+        "campaignpilot.generator",
+        "campaignpilot.sql_agent",
+        "campaignpilot.system_c",
+    )
+    offending = sorted(
+        module for module in _imported_modules(oracle_path) if _matches_any(module, forbidden)
+    )
+    assert offending == []
