@@ -24,6 +24,11 @@ def session():
     conn = duckdb.connect(":memory:")
     conn.execute("CREATE TABLE ad_metrics_hourly (spend DOUBLE)")
     conn.execute("INSERT INTO ad_metrics_hourly VALUES (1), (2), (3)")
+    # Tablas base creadas ANTES de la sesión (fijan su catálogo permitido). Se preparan con
+    # `range` directamente sobre la conexión: el validador de B rechaza toda función de tabla.
+    conn.execute("CREATE TABLE numbers_100 AS SELECT i FROM range(100) AS r(i)")
+    conn.execute("CREATE TABLE numbers_101 AS SELECT i FROM range(101) AS r(i)")
+    conn.execute("CREATE TABLE large_base AS SELECT i FROM range(5000) AS r(i)")
     current = SqlSession(conn)
     try:
         yield current
@@ -33,8 +38,8 @@ def session():
 
 def test_ca4_row_limit_has_exact_and_over_limit_boundaries(session):
     """El límite distingue exactamente 100 resultados del siguiente resultado adicional."""
-    exact = run_sql(session, "SELECT i FROM range(100) AS r(i)")
-    over = run_sql(session, "SELECT i FROM range(101) AS r(i)")
+    exact = run_sql(session, "SELECT i FROM numbers_100")
+    over = run_sql(session, "SELECT i FROM numbers_101")
 
     assert exact is not None
     assert len(exact.rows) == 100
@@ -47,7 +52,6 @@ def test_ca4_row_limit_has_exact_and_over_limit_boundaries(session):
 def test_ca5_timeout_interrupts_query_and_keeps_connection_usable(session):
     """Una consulta costosa se corta dentro del límite y la conexión admite otra consulta."""
     session.timeout_s = 0.2
-    session.conn.execute("CREATE TABLE large_base AS SELECT i FROM range(5000) AS r(i)")
     error = None
     try:
         run_sql(
