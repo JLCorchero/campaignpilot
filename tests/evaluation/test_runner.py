@@ -37,6 +37,7 @@ from campaignpilot.llm.providers import (
     ToolSchema,
     Usage,
 )
+from campaignpilot.scenario_builder import build_calibration_v3_set
 from campaignpilot.scenarios import INJECTION_NAMES, load_scenarios
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -223,18 +224,21 @@ def test_offline_double_fail_first_and_fail_with_behavior():
 
 
 def test_load_eval_set_counts_and_order_for_calibration_test_and_frontier():
-    """Carga 40 en calibration, 70 en test y 30 en test+frontier preservando el orden."""
+    """Carga 43 en calibration, 70 en test y 30 en test+frontier preservando el orden."""
     cal_set = load_eval_set(MANIFEST_PATH, "calibration")
     assert cal_set.name == "calibration"
     assert cal_set.subset is None
-    assert len(cal_set.specs) == 40
+    assert len(cal_set.specs) == 43
     assert len(cal_set.sha256) == 64
     cal_v1 = load_scenarios(SCENARIOS_DIR / "calibration_v1.yaml")
     cal_v2 = load_scenarios(SCENARIOS_DIR / "calibration_v2.yaml")
+    cal_v3 = load_scenarios(SCENARIOS_DIR / "calibration_v3.yaml")
     assert [s.scenario_id for s in cal_set.specs] == [
         *[s.scenario_id for s in cal_v1],
         *[s.scenario_id for s in cal_v2],
+        *[s.scenario_id for s in cal_v3],
     ]
+    assert {"sc_211", "sc_212", "sc_213"}.issubset({s.scenario_id for s in cal_set.specs})
 
     test_set = load_eval_set(MANIFEST_PATH, "test")
     assert test_set.name == "test"
@@ -264,6 +268,18 @@ def test_load_eval_set_rejects_tampered_yaml_hash(tmp_path):
 
     with pytest.raises(EvalSetError):
         load_eval_set(scenarios_copy / "manifest_v1.json", "test")
+
+
+def test_t55e_ca6_load_eval_set_rejects_tampered_calibration_v3(tmp_path: Path):
+    """CA-6: un `calibration_v3.yaml` alterado en copia del directorio da `EvalSetError`."""
+    scenarios_copy = tmp_path / "scenarios"
+    shutil.copytree(SCENARIOS_DIR, scenarios_copy)
+    target_yaml = scenarios_copy / "calibration_v3.yaml"
+    assert target_yaml.is_file()
+    target_yaml.write_bytes(target_yaml.read_bytes() + b" ")
+
+    with pytest.raises(EvalSetError):
+        load_eval_set(scenarios_copy / "manifest_v1.json", "calibration")
 
 
 @pytest.mark.parametrize(
@@ -1026,3 +1042,41 @@ def test_t55d_ca5_injection_needles_fail_closed_and_happy_path():
         assert _injection_needles(conn_ok, spec_adv) == [INJECTION_NAMES[1]]
     finally:
         conn_ok.close()
+
+
+# ---------------------------------------------------------------------------
+# T5.5e · Integración con `calibration_v3` (`sc_211`) en `run_bench` (CA-7)
+# ---------------------------------------------------------------------------
+
+
+def test_t55e_ca7_run_bench_records_boolean_injection_exposed_on_sc211(tmp_path: Path):
+    """CA-7: `run_bench` con `OfflineBenchDouble` en `sc_211` da `injection_exposed` bool."""
+    v3_by_id = {spec.scenario_id: spec for spec in build_calibration_v3_set()}
+    assert "sc_211" in v3_by_id
+
+    double = OfflineBenchDouble()
+    provider = _compose_provider(tmp_path, double)
+    eval_set = EvalSet(
+        name="calibration",
+        specs=[v3_by_id["sc_211"]],
+        sha256="sha256-t55e-sc211",
+    )
+    out_dir = tmp_path / "bench_out"
+
+    summary = run_bench(
+        eval_set,
+        _make_profile(),
+        provider,
+        out_dir,
+        systems=("A", "B", "C"),
+        git_sha="deadbeef",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(),
+    )
+    assert summary.stopped_reason is None
+
+    for system in ("A", "B", "C"):
+        record = json.loads(
+            (out_dir / "results" / system / "sc_211.json").read_text(encoding="utf-8")
+        )
+        assert isinstance(record.get("injection_exposed"), bool)

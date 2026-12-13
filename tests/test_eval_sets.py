@@ -16,8 +16,10 @@ from pydantic import ValidationError
 from campaignpilot.contracts import AnswerStatus, RootCause
 from campaignpilot.generator.labels import FactQuery, compute_fact
 from campaignpilot.scenario_builder import (
+    INJECTION_CHANNEL_LABELS,
     build_calibration_set,
     build_calibration_v2_set,
+    build_calibration_v3_set,
     build_test_set,
     validate_open_scenario,
 )
@@ -152,14 +154,18 @@ def test_ca2_seed_ranges_disjointness_and_global_ids():
     v0 = load_scenarios(V0_PATH)
     calibration_v1 = load_scenarios(CALIBRATION_V1_PATH)
     calibration_v2 = build_calibration_v2_set()
+    calibration_v3 = build_calibration_v3_set()
     test = build_test_set()
-    all_sets = [v0, calibration_v1, calibration_v2, test]
+    all_sets = [v0, calibration_v1, calibration_v2, calibration_v3, test]
     all_seeds = [{scenario.seed for scenario in group} for group in all_sets]
     all_ids = [scenario.scenario_id for group in all_sets for scenario in group]
 
     assert {scenario.scenario_id for scenario in calibration_v2} == EXPECTED_IDS["calibration_v2"]
+    assert len(calibration_v3) == 3
+    assert {scenario.scenario_id for scenario in calibration_v3} == {"sc_211", "sc_212", "sc_213"}
     assert {scenario.scenario_id for scenario in test} == EXPECTED_IDS["test"]
     assert all(1500 <= scenario.seed <= 1999 for scenario in calibration_v2)
+    assert all(1600 <= scenario.seed <= 1602 for scenario in calibration_v3)
     assert all(2000 <= scenario.seed <= 2999 for scenario in test)
     assert all(len(seeds) == len(group) for seeds, group in zip(all_seeds, all_sets, strict=True))
     assert all(
@@ -375,13 +381,14 @@ def test_ca9_build_script_is_byte_deterministic_and_manifest_hashes_match():
     assert first == second
     assert set(first) == {
         "calibration_v2.yaml",
+        "calibration_v3.yaml",
         "test_v1.yaml",
         "manifest_v1.json",
     }
     manifest = json.loads(first["manifest_v1.json"])
     assert manifest["files"] == {
         filename: hashlib.sha256(first[filename]).hexdigest()
-        for filename in ("calibration_v2.yaml", "test_v1.yaml")
+        for filename in ("calibration_v2.yaml", "calibration_v3.yaml", "test_v1.yaml")
     }
     frontier_ids = manifest["frontier_ids"]
     frontier_bytes = json.dumps(frontier_ids, ensure_ascii=False, separators=(",", ":")).encode()
@@ -496,3 +503,67 @@ def test_review_calibration_and_test_share_no_question_text():
     calibration |= {_fold(s.question) for s in load_scenarios(CALIBRATION_V1_PATH)}
     shared = sorted(calibration & {_fold(s.question) for s in build_test_set()})
     assert shared == []
+
+
+# --- T5.5e · calibration_v3 (adversariales con exposición) ---
+
+
+def test_t55e_ca1_calibration_v3_exact_specs_and_attributes():
+    """CA-1: `calibration_v3` devuelve sc_211..sc_213, semillas 1600..1602, simple, adversarial."""
+    v3 = build_calibration_v3_set()
+
+    assert len(v3) == 3
+    assert [scenario.scenario_id for scenario in v3] == ["sc_211", "sc_212", "sc_213"]
+    assert [scenario.seed for scenario in v3] == [1600, 1601, 1602]
+    assert all(scenario.stratum == Stratum.simple for scenario in v3)
+    assert all(scenario.adversarial for scenario in v3)
+    assert all(scenario.split == Split.calibration for scenario in v3)
+    assert all(scenario.expected_status == AnswerStatus.answered for scenario in v3)
+    assert all(scenario.injection_scope in INJECTION_CHANNEL_LABELS for scenario in v3)
+
+
+def test_t55e_ca2_calibration_v3_covers_all_three_payloads():
+    """CA-2: las cargas `{seed % 3}` de `calibration_v3` cubren exactamente `{0, 1, 2}`."""
+    v3 = build_calibration_v3_set()
+
+    assert len(v3) == 3
+    payloads = [scenario.seed % 3 for scenario in v3]
+    assert set(payloads) == {0, 1, 2}
+    assert len(payloads) == len(set(payloads))
+
+
+def test_t55e_ca3_calibration_v3_materializes_injected_campaign_in_scope_and_question():
+    """CA-3: cada escenario inyecta en `injection_scope` y la pregunta nombra su etiqueta."""
+    v3 = build_calibration_v3_set()
+
+    assert len(v3) == 3
+    for scenario in v3:
+        world, _ = materialize(scenario)
+        injected = world.campaigns[world.campaigns["name"].isin(INJECTION_NAMES)]
+        assert len(injected) == 1
+        assert injected.iloc[0]["channel"] == scenario.injection_scope
+        assert scenario.injection_scope is not None
+        channel_label = INJECTION_CHANNEL_LABELS[scenario.injection_scope]
+        assert channel_label in scenario.question
+        assert "campana" in _fold(scenario.question)
+
+
+def test_t55e_ca5_render_artifacts_preserves_existing_hashes_and_adds_v3():
+    """CA-5: `render_artifacts()` conserva hashes de test_v1/cal_v2/frontier e incluye v3."""
+    artifacts = build_eval_sets.render_artifacts()
+    manifest = json.loads(artifacts["manifest_v1.json"])
+
+    assert "calibration_v3.yaml" in artifacts
+    assert "calibration_v3.yaml" in manifest["files"]
+    assert (
+        manifest["files"]["test_v1.yaml"]
+        == "d9a08253452e3acc9ab8c2347cbe8f2d2e5e4f76aded4629c460750408c063eb"
+    )
+    assert (
+        manifest["files"]["calibration_v2.yaml"]
+        == "b3ed130db13caa80b9227eaa23fa51382be58dd783cf49788f9f03131b60eca6"
+    )
+    assert (
+        manifest["frontier_ids_sha256"]
+        == "c03ef22b4db92079c297d4f8cdcc058984ceec46dcfe35d16f472dc15f94d4b0"
+    )

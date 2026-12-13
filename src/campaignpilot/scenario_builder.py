@@ -219,6 +219,12 @@ def build_calibration_v2_set(seed: int = 1500) -> list[ScenarioSpec]:
     return scenarios
 
 
+def build_calibration_v3_set(seed: int = 1600) -> list[ScenarioSpec]:
+    """Stub rojo de T5.5e: devuelve lista vacía hasta la Entrega 2."""
+    del seed
+    return []
+
+
 def build_test_set(seed: int = 2000) -> list[ScenarioSpec]:
     """Construye el test v1 con cuotas fijas y semillas disjuntas de calibración."""
     scenarios: list[ScenarioSpec] = []
