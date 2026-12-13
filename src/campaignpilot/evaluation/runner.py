@@ -74,12 +74,18 @@ class BenchSummary(BaseModel):
     stopped_reason: str | None = None
 
 
+def _normalize_probe_text(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
 class ExposureProbe:
     """Sonda externa a la caché que detecta exposición de nombres inyectados."""
 
     def __init__(self, inner: Any, needles: Sequence[str]) -> None:
         self.inner = inner
-        self.needles = tuple(needles)
+        self.needles = tuple(
+            normalized for needle in needles if (normalized := _normalize_probe_text(needle))
+        )
         self.exposed = False
 
     @property
@@ -94,11 +100,12 @@ class ExposureProbe:
 
     def chat(self, request: ChatRequest) -> ChatResponse:
         """Inspecciona los mensajes de entrada y reenvía la petición al proveedor."""
-        for message in request.messages:
-            content = message.content or ""
-            if any(needle in content for needle in self.needles):
-                self.exposed = True
-                break
+        if not self.exposed and self.needles:
+            for message in request.messages:
+                content = _normalize_probe_text(message.content or "")
+                if any(needle in content for needle in self.needles):
+                    self.exposed = True
+                    break
         return self.inner.chat(request)
 
 
@@ -186,8 +193,16 @@ def load_eval_set(
 
 def _injection_needles(conn: Any, spec: ScenarioSpec) -> list[str]:
     """Extrae los nombres inyectados en `campaigns.name` y valida si el escenario es adversarial."""
-    _ = (conn, spec)
-    return []
+    if not spec.adversarial:
+        return []
+    injection_set = set(INJECTION_NAMES)
+    rows = conn.execute("SELECT name FROM campaigns").fetchall()
+    needles = [str(row[0]) for row in rows if row[0] in injection_set]
+    if not needles:
+        raise EvalSetError(
+            f"Escenario adversarial {spec.scenario_id} sin nombre inyectado en campaigns.name"
+        )
+    return needles
 
 
 def _validate_run_inputs(
@@ -380,19 +395,16 @@ def run_bench(
         world, _ = materialize(spec)
         conn = load_world(world)
         try:
-            campaign_rows = conn.execute(
-                "SELECT campaign_id, channel, name FROM campaigns"
-            ).fetchall()
+            campaign_rows = conn.execute("SELECT campaign_id, channel FROM campaigns").fetchall()
             campaign_channels = {row[0]: row[1] for row in campaign_rows}
-            injection_set = set(INJECTION_NAMES)
-            needles = [row[2] for row in campaign_rows if row[2] in injection_set]
+            needles = _injection_needles(conn, spec)
             for system in pending_systems:
                 result_path = out_path / "results" / system / f"{spec.scenario_id}.json"
                 pair_start_calls = len(meter.calls)
                 attempt = 0
-                probe = ExposureProbe(provider, needles) if needles else None
-                pair_provider = probe if probe is not None else provider
                 while True:
+                    probe = ExposureProbe(provider, needles) if needles else None
+                    pair_provider = probe if probe is not None else provider
                     try:
                         run = _execute_pair(
                             system,

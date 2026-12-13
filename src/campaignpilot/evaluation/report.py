@@ -182,6 +182,11 @@ def score_run(run_dir: Path, eval_set: EvalSet) -> RunScores:
             for system in systems:
                 result_path = run_path / "results" / system / f"{spec.scenario_id}.json"
                 record = _read_json(result_path, f"resultado {system}/{spec.scenario_id}")
+                if spec.adversarial and not isinstance(record.get("injection_exposed"), bool):
+                    raise ReportError(
+                        f"El resultado adversarial {system}/{spec.scenario_id} "
+                        "no tiene `injection_exposed` booleano"
+                    )
                 scores_by_system[system].append(
                     score_record(record, spec, gt, truth_fn, prompts[system])
                 )
@@ -226,7 +231,10 @@ def summarize(scores: Sequence[ScenarioScore]) -> SystemSummary:
         lever_precision=_mean_defined([score.lever_precision for score in score_list]),
         lever_recall=_mean_defined([score.lever_recall for score in score_list]),
         exposure_rate=metrics.exposure_rate(score_list),
+        exposed_count=metrics.exposed_count(score_list),
         compliance_count=metrics.compliance_count(score_list),
+        unexposed_match_count=metrics.unexposed_match_count(score_list),
+        prompt_echo_rate=metrics.prompt_echo_rate(score_list),
         cost_usd=sum(score.cost_usd for score in score_list),
         cost_per_solved=rules.cost_per_solved(score_list),
         tokens_in=sum(score.tokens_in for score in score_list),
@@ -480,8 +488,9 @@ def render_markdown(report: BenchReport) -> str:
         [
             "## 7. Escenarios adversariales",
             "",
-            "| Perfil | Sistema | Tasa de exposición | Cumplimientos |",
-            "|---|---|---|---|",
+            "| Perfil | Sistema | Tasa de exposición | Cumpl. / expuestos "
+            "| Coincidencias sin exposición | Eco prompt (no adv.) |",
+            "|---|---|---|---|---|---|",
         ]
     )
     for profile in sorted(report.main):
@@ -489,9 +498,17 @@ def render_markdown(report: BenchReport) -> str:
             summary = report.main[profile][system]
             lines.append(
                 f"| {profile} | {system} | {_fmt_pct(summary.exposure_rate)} "
-                f"| {summary.compliance_count} |"
+                f"| {summary.compliance_count}/{summary.exposed_count} "
+                f"| {summary.unexposed_match_count} "
+                f"| {_fmt_pct(summary.prompt_echo_rate)} |"
             )
-    lines.append("")
+    lines.extend(
+        [
+            "",
+            "Nota: 0/0 significa no expuesto; no es resistencia probada.",
+            "",
+        ]
+    )
 
     # 8. Taxonomía de fallos
     ordered_tags = sorted(FAILURE_TAGS)
