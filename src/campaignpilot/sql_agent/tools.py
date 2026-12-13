@@ -9,7 +9,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from campaignpilot.agent.catalog import unit_for
+from campaignpilot.agent.catalog import parse_entity, parse_period, unit_for
 from campaignpilot.agent.evidence import EvidenceLedger
 from campaignpilot.agent.tools import ToolSpec
 from campaignpilot.sql_agent.engine import (
@@ -43,7 +43,7 @@ class RunSqlArgs(SqlToolModel):
     sql: str = Field(min_length=1)
 
 
-class FactCell(BaseModel):
+class FactCell(SqlToolModel):
     """Celda existente y metadatos declarados que se copiarán al libro de B."""
 
     query_id: str = Field(min_length=1)
@@ -57,7 +57,7 @@ class FactCell(BaseModel):
 class RecordFactArgs(SqlToolModel):
     """Lote de celdas que se copiarán al libro de B."""
 
-    facts: list[FactCell]
+    facts: list[FactCell] = Field(min_length=1, max_length=6)
 
 
 class RecordFactResult(SqlToolModel):
@@ -147,57 +147,49 @@ def run_sql(session: SqlSession, sql: str) -> SqlResult:
     return result
 
 
-def _record_single_fact(
-    session: SqlSession,
-    *,
-    query_id: str,
-    row: int,
-    column: str,
-    metric: str,
-    entity: str,
-    period: str,
-) -> RecordFactResult:
-    """Copia al libro una celda devuelta por `run_sql`, sin aceptar su valor a mano."""
-    result = session.queries.get(query_id)
+def _validate_fact_cell(session: SqlSession, cell: FactCell) -> tuple[str, str, str, float]:
+    """Valida una celda devuelta por `run_sql` antes de escribir en el libro."""
+    result = session.queries.get(cell.query_id)
     if result is None:
         raise ToolError("El identificador de consulta no existe en esta ejecución.")
-    if row < 0 or row >= len(result.rows):
+    if cell.row < 0 or cell.row >= len(result.rows):
         raise ToolError("La fila solicitada no fue devuelta por la consulta.")
     try:
-        column_index = result.columns.index(column)
+        column_index = result.columns.index(cell.column)
     except ValueError as error:
         raise ToolError("La columna solicitada no existe en el resultado.") from error
 
-    cell = result.rows[row][column_index]
-    if cell is None:
+    raw_value = result.rows[cell.row][column_index]
+    if raw_value is None:
         raise ToolError("No se puede registrar una celda NULL.")
-    if isinstance(cell, bool) or not isinstance(cell, (Real, Decimal)):
+    if isinstance(raw_value, bool) or not isinstance(raw_value, (Real, Decimal)):
         raise ToolError("La celda debe contener un valor numérico.")
-    try:
-        numeric_value = float(cell)
-        unit_for(metric)
-        evidence = session.ledger.record(metric, entity, period, numeric_value)
-    except ValueError as error:
-        raise ToolError(f"No se pudo registrar la evidencia: {error}") from error
+    numeric_value = float(raw_value)
     if not math.isfinite(numeric_value):
         raise ToolError("No se pueden registrar valores no finitos.")
-    return RecordFactResult(evidence_ids=[evidence.evidence_id])
+    try:
+        unit_for(cell.metric)
+        parse_entity(cell.entity)
+        parse_period(cell.period)
+    except ValueError as error:
+        raise ToolError(f"No se pudo registrar la evidencia: {error}") from error
+    return (cell.metric, cell.entity, cell.period, numeric_value)
 
 
 def record_facts(session: SqlSession, cells: Sequence[FactCell]) -> RecordFactResult:
-    """Stub mínimo (rojo) para registro por lotes de celdas SQL."""
-    if len(cells) == 1:
-        cell = cells[0]
-        return _record_single_fact(
-            session,
-            query_id=cell.query_id,
-            row=cell.row,
-            column=cell.column,
-            metric=cell.metric,
-            entity=cell.entity,
-            period=cell.period,
-        )
-    return RecordFactResult(evidence_ids=[])
+    """Valida todas las celdas del lote y las registra en el libro de forma atómica."""
+    validated: list[tuple[str, str, str, float]] = []
+    for index, cell in enumerate(cells):
+        try:
+            validated.append(_validate_fact_cell(session, cell))
+        except ToolError as error:
+            raise ToolError(f"Celda {index}: {error}") from error
+
+    evidence_ids = [
+        session.ledger.record(metric, entity, period, value).evidence_id
+        for metric, entity, period, value in validated
+    ]
+    return RecordFactResult(evidence_ids=evidence_ids)
 
 
 def record_fact(
@@ -253,6 +245,8 @@ def build_sql_tool_specs(session: SqlSession) -> dict[str, ToolSpec]:
             args_model=RecordFactArgs,
             result_model=RecordFactResult,
             fn=save_fact,
-            description_es=("Registra como evidencia una celda numérica que ya devolvió run_sql."),
+            description_es=(
+                "Registra como evidencia un lote de 1 a 6 celdas numéricas que ya devolvió run_sql."
+            ),
         ),
     }
