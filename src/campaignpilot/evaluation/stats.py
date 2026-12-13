@@ -1,5 +1,7 @@
 """Estadística pareada por bootstrap de percentiles para el benchmark (T5.5b)."""
 
+import math
+import random
 from collections.abc import Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict
@@ -21,7 +23,18 @@ class DiffCI(BaseModel):
 
 def quantile_linear(sorted_values: Sequence[float], q: float) -> float:
     """Calcula el cuantil por interpolación lineal sobre una secuencia ordenada."""
-    return -1.0
+    if not sorted_values:
+        raise ValueError("sorted_values no puede estar vacío")
+    if math.isnan(q) or not (0.0 <= q <= 1.0):
+        raise ValueError("q debe estar en el intervalo [0, 1]")
+
+    n = len(sorted_values)
+    pos = q * (n - 1)
+    i = math.floor(pos)
+    if i >= n - 1:
+        return float(sorted_values[-1])
+    frac = pos - i
+    return float(sorted_values[i] + (sorted_values[i + 1] - sorted_values[i]) * frac)
 
 
 def paired_bootstrap(
@@ -32,12 +45,31 @@ def paired_bootstrap(
     seed: int = 20261212,
 ) -> DiffCI:
     """Calcula la diferencia de medias pareada y su IC95 por bootstrap de percentiles."""
+    if n_resamples <= 0:
+        raise ValueError("n_resamples debe ser positivo")
+    if not a or set(a.keys()) != set(b.keys()):
+        raise ValueError("a y b deben no estar vacíos y tener exactamente las mismas claves")
+
+    keys = sorted(a.keys())
+    n = len(keys)
+    deltas = [int(a[key]) - int(b[key]) for key in keys]
+    diff_count = sum(deltas)
+    diff = diff_count / n
+
+    rng = random.Random(seed)
+    resample_diffs = [
+        sum(deltas[rng.randrange(n)] for _ in range(n)) / n for _ in range(n_resamples)
+    ]
+    resample_diffs.sort()
+
+    lo = quantile_linear(resample_diffs, 0.025)
+    hi = quantile_linear(resample_diffs, 0.975)
     return DiffCI(
-        diff=-1.0,
-        lo=-1.0,
-        hi=-1.0,
-        n=0,
-        n_resamples=0,
-        seed=0,
-        diff_count=0,
+        diff=diff,
+        lo=lo,
+        hi=hi,
+        n=n,
+        n_resamples=n_resamples,
+        seed=seed,
+        diff_count=diff_count,
     )
