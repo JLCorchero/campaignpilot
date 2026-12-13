@@ -218,3 +218,55 @@ def test_cached_provider_separates_same_request_for_different_models(tmp_path, r
 
     assert len(first_inner.requests) == len(second_inner.requests) == 1
     assert len(list(tmp_path.glob("*.json"))) == 2
+
+
+def test_t56a_ca4_cached_provider_defaults_scope_to_none_and_keeps_legacy_key(
+    tmp_path, request_sample
+):
+    """T5.6a CA-4: `scope` por defecto es `None` y conserva la clave literal de la demo."""
+    response = ChatResponse(content="ok", provider="groq", model="modelo-test")
+    inner = ScriptedProvider([response])
+    cached = CachedProvider(inner, tmp_path)
+
+    assert getattr(cached, "scope", "MISSING") is None
+    cached.chat(request_sample)
+    assert (tmp_path / f"{_EXPECTED_KEY}.json").is_file()
+
+
+def test_t56a_ca4_cached_provider_separates_entries_when_scope_is_set(tmp_path, request_sample):
+    """T5.6a CA-4: un `scope` distinto evita compartir caché para la misma petición."""
+    responses = [
+        ChatResponse(content="r1", provider="groq", model="modelo-test"),
+        ChatResponse(content="r2", provider="groq", model="modelo-test"),
+    ]
+    inner = ScriptedProvider(responses)
+    cached = CachedProvider(inner, tmp_path)
+
+    cached.scope = "sc_001"
+    first = cached.chat(request_sample)
+    cached.scope = "sc_002"
+    second = cached.chat(request_sample)
+
+    assert len(inner.requests) == 2
+    assert first.content == "r1"
+    assert second.content == "r2"
+    assert len(list(tmp_path.glob("*.json"))) == 2
+
+
+def test_t56a_ca4_restoring_scope_to_none_uses_legacy_key(tmp_path, request_sample):
+    """T5.6a CA-4: al restaurar `scope=None`, se vuelve a usar la clave legacy sin scope."""
+    responses = [
+        ChatResponse(content="scoped", provider="groq", model="modelo-test"),
+        ChatResponse(content="legacy", provider="groq", model="modelo-test"),
+    ]
+    inner = ScriptedProvider(responses)
+    cached = CachedProvider(inner, tmp_path)
+
+    cached.scope = "sc_001"
+    cached.chat(request_sample)
+    cached.scope = None
+    second = cached.chat(request_sample)
+
+    assert len(inner.requests) == 2
+    assert second.content == "legacy"
+    assert (tmp_path / f"{_EXPECTED_KEY}.json").is_file()

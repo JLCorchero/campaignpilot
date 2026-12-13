@@ -137,3 +137,29 @@ def test_ca2_readonly_copy_lives_outside_the_repository(source_conn):
         ).resolve()
     assert repo_root not in database_file.parents
     assert not database_file.exists()
+
+
+def test_t56a_ca2_parser_error_exposes_first_line_for_trailing_quote(source_conn):
+    """T5.6a CA-2: un error de análisis expone la primera línea real de DuckDB."""
+    with pytest.raises(ToolError) as exc_info:
+        validate_select(source_conn, 'SELECT 1 AS x ORDER BY 1"', {"campaigns", "ad_metrics_daily"})
+    message = str(exc_info.value)
+    assert "unterminated quoted identifier" in message
+    assert "\n" not in message
+
+
+def test_t56a_ca2_non_select_still_rejected_with_select_only_message(source_conn):
+    """T5.6a CA-2: una sentencia no-SELECT conserva el mensaje de solo SELECT."""
+    with pytest.raises(ToolError) as exc_info:
+        validate_select(source_conn, "DELETE FROM campaigns", {"campaigns", "ad_metrics_daily"})
+    assert "solo se admiten consultas SELECT" in str(exc_info.value)
+
+
+def test_t56a_ca2_parser_error_truncated_to_200_chars(source_conn):
+    """T5.6a CA-2: la frontera del error de parser queda en <= 200 caracteres."""
+    long_sql = 'SELECT "' + ("a" * 260)
+    with pytest.raises(ToolError) as exc_info:
+        validate_select(source_conn, long_sql, {"campaigns", "ad_metrics_daily"})
+    message = str(exc_info.value)
+    assert len(message) <= 200
+    assert "\n" not in message

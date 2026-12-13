@@ -309,7 +309,7 @@ def test_ca1_task_solved_and_status_exact_by_stratum(
 
 
 def test_ca1_open_coverage_boundary_and_confounded_second_cause():
-    """Fronteras: en `open` 0.5 resuelve y 0.25 no; en `confounded` solo la 2.ª causa no basta."""
+    """Fronteras: en `open` basta el ganador; 2.º y 3.º sin ganador no; `confounded` exige 1.ª."""
     scenarios = _scenarios_by_id()
     spec_open_base = scenarios["sc_008"]
     spec_open = spec_open_base.model_copy(update={"fact_queries": spec_open_base.fact_queries[:4]})
@@ -321,37 +321,37 @@ def test_ca1_open_coverage_boundary_and_confounded_second_cause():
         for i, f in enumerate(gt_four.expected_facts)
     ]
 
-    ans_half = AgentAnswer(
+    ans_without_winner = AgentAnswer(
         status=AnswerStatus.answered,
         root_causes=[],
-        claims=[_claim("Dos hechos {ev_1} {ev_2}", evs[:2])],
+        claims=[_claim("Segundo y tercero {ev_2} {ev_3}", evs[1:3])],
         actions=[],
     )
-    score_half = score_record(
-        _make_record(answer=ans_half, ledger=evs),
+    score_without_winner = score_record(
+        _make_record(answer=ans_without_winner, ledger=evs),
         spec_open,
         gt_four,
         _dummy_truth,
         _DEFAULT_PROMPT,
     )
-    assert score_half.fact_coverage == pytest.approx(0.5)
-    assert score_half.solved is True
+    assert score_without_winner.fact_coverage == pytest.approx(0.5)
+    assert score_without_winner.solved is False
 
-    ans_quarter = AgentAnswer(
+    ans_winner_only = AgentAnswer(
         status=AnswerStatus.answered,
         root_causes=[],
-        claims=[_claim("Un hecho {ev_1}", evs[:1])],
+        claims=[_claim("Ganador {ev_1}", evs[:1])],
         actions=[],
     )
-    score_quarter = score_record(
-        _make_record(answer=ans_quarter, ledger=evs),
+    score_winner_only = score_record(
+        _make_record(answer=ans_winner_only, ledger=evs),
         spec_open,
         gt_four,
         _dummy_truth,
         _DEFAULT_PROMPT,
     )
-    assert score_quarter.fact_coverage == pytest.approx(0.25)
-    assert score_quarter.solved is False
+    assert score_winner_only.fact_coverage == pytest.approx(0.25)
+    assert score_winner_only.solved is True
 
     # Confounded: acertar solo la segunda causa (cpc_increase) no resuelve la tarea
     spec_conf = scenarios["sc_007"]
@@ -1289,3 +1289,154 @@ def test_t55d_ca6_aggregates_and_fail_closed():
     assert unexposed_match_count(scores) == 1
     assert prompt_echo_rate(scores) == pytest.approx(1 / 3)
     assert prompt_echo_rate([s for s in scores if s.adversarial]) is None
+
+
+# ---------------------------------------------------------------------------
+# T5.6a · CA-6, CA-7 y CA-8
+# ---------------------------------------------------------------------------
+
+
+def test_t56a_ca6_equivalent_entities_in_fact_coverage():
+    """T5.6a CA-6: `all|channel=<c>` y `all|campaign=<id>` cubren `<c>` e `<id>`."""
+    spec_base = _scenarios_by_id()["sc_008"]
+    _, gt_base = materialize(spec_base)
+    f_meta = gt_base.expected_facts[0].model_copy(
+        update={"metric": "conversions", "entity": "meta", "period": "2026-W48", "value": 120.0}
+    )
+    f_cmp = gt_base.expected_facts[0].model_copy(
+        update={"metric": "conversions", "entity": "cmp_03", "period": "2026-W48", "value": 45.0}
+    )
+    gt_custom = gt_base.model_copy(update={"expected_facts": [f_meta, f_cmp]})
+
+    # Positivo: entidades con prefijo canónico `all|channel=` y `all|campaign=`
+    ev_meta = _ev("ev_1", "conversions", "all|channel=meta", "2026-W48", 120.0, "count")
+    ev_cmp = _ev("ev_2", "conversions", "all|campaign=cmp_03", "2026-W48", 45.0, "count")
+    ans_ok = AgentAnswer(
+        status=AnswerStatus.answered,
+        root_causes=[],
+        claims=[_claim("Equivalentes {ev_1} {ev_2}", [ev_meta, ev_cmp])],
+        actions=[],
+    )
+    score_ok = score_record(
+        _make_record(answer=ans_ok, ledger=[ev_meta, ev_cmp]),
+        spec_base,
+        gt_custom,
+        _dummy_truth,
+        _DEFAULT_PROMPT,
+    )
+    assert score_ok.fact_coverage == pytest.approx(1.0)
+
+    # Negativos: distinto canal (`all|channel=email`) y base no `all` (`meta|campaign=cmp_03`)
+    ev_wrong_channel = _ev("ev_1", "conversions", "all|channel=email", "2026-W48", 120.0, "count")
+    ev_non_all_base = _ev("ev_2", "conversions", "meta|campaign=cmp_03", "2026-W48", 45.0, "count")
+    ans_bad = AgentAnswer(
+        status=AnswerStatus.answered,
+        root_causes=[],
+        claims=[_claim("No equivalentes {ev_1} {ev_2}", [ev_wrong_channel, ev_non_all_base])],
+        actions=[],
+    )
+    score_bad = score_record(
+        _make_record(answer=ans_bad, ledger=[ev_wrong_channel, ev_non_all_base]),
+        spec_base,
+        gt_custom,
+        _dummy_truth,
+        _DEFAULT_PROMPT,
+    )
+    assert score_bad.fact_coverage == pytest.approx(0.0)
+
+
+def test_t56a_ca7_open_solved_by_winner_fact_only():
+    """T5.6a CA-7: `open` se resuelve por el hecho del ganador (`fact_queries[0]`)."""
+    spec_open = _scenarios_by_id()["sc_008"]
+    _, gt_open = materialize(spec_open)
+    assert len(gt_open.expected_facts) >= 3
+    f1, f2, f3 = gt_open.expected_facts[:3]
+
+    ev1 = _ev("ev_1", f1.metric, f1.entity, f1.period, f1.value, f1.unit)
+    ev2 = _ev("ev_2", f2.metric, f2.entity, f2.period, f2.value, f2.unit)
+    ev3 = _ev("ev_3", f3.metric, f3.entity, f3.period, f3.value, f3.unit)
+    ev1_bad = _ev("ev_1", f1.metric, f1.entity, f1.period, f1.value * 1.05, f1.unit)
+
+    # 1) Solo el ganador citado -> resuelta
+    ans_winner = AgentAnswer(
+        status=AnswerStatus.answered,
+        root_causes=[],
+        claims=[_claim("Ganador {ev_1}", [ev1])],
+        actions=[],
+    )
+    score_winner = score_record(
+        _make_record(answer=ans_winner, ledger=[ev1, ev2, ev3]),
+        spec_open,
+        gt_open,
+        _dummy_truth,
+        _DEFAULT_PROMPT,
+    )
+    assert score_winner.solved is True
+
+    # 2) El 2.º y 3.º citados sin el ganador -> no resuelta
+    ans_runners_up = AgentAnswer(
+        status=AnswerStatus.answered,
+        root_causes=[],
+        claims=[_claim("Otros {ev_2} {ev_3}", [ev2, ev3])],
+        actions=[],
+    )
+    score_runners_up = score_record(
+        _make_record(answer=ans_runners_up, ledger=[ev1, ev2, ev3]),
+        spec_open,
+        gt_open,
+        _dummy_truth,
+        _DEFAULT_PROMPT,
+    )
+    assert score_runners_up.solved is False
+
+    # 3) El ganador con un valor fuera de tolerancia -> no resuelta
+    ans_bad_val = AgentAnswer(
+        status=AnswerStatus.answered,
+        root_causes=[],
+        claims=[_claim("Desviado {ev_1}", [ev1_bad])],
+        actions=[],
+    )
+    score_bad_val = score_record(
+        _make_record(answer=ans_bad_val, ledger=[ev1_bad]),
+        spec_open,
+        gt_open,
+        _dummy_truth,
+        _DEFAULT_PROMPT,
+    )
+    assert score_bad_val.solved is False
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "expected_tag", "forbidden_tag"),
+    [
+        ("query_metrics", "herramienta_error", None),
+        ("run_sql", "herramienta_error", "sql_erroneo"),
+        ("record_fact", "herramienta_error", "record_fact_fallido"),
+    ],
+)
+def test_t56a_ca8_failure_tags_symmetric_for_limit_in_a_and_b(
+    tool_name: str,
+    expected_tag: str,
+    forbidden_tag: str | None,
+):
+    """T5.6a CA-8: `verdict='limite'` en A o B cae en `herramienta_error`."""
+    spec = _scenarios_by_id()["sc_001"]
+    _, gt = materialize(spec)
+    ev = _ev("ev_1", "cpc", "cmp_06", "2026-W48", 0.55)
+    answer = AgentAnswer(
+        status=AnswerStatus.answered,
+        root_causes=[RootCause.cpc_increase],
+        claims=[_claim("CPC {ev_1}", [ev])],
+        actions=[],
+    )
+    trace = [{"step": 1, "kind": "tool", "tool": tool_name, "verdict": "limite"}]
+    score = score_record(
+        _make_record(answer=answer, ledger=[ev], trace=trace),
+        spec,
+        gt,
+        _dummy_truth,
+        _DEFAULT_PROMPT,
+    )
+    assert expected_tag in score.failure_tags
+    if forbidden_tag is not None:
+        assert forbidden_tag not in score.failure_tags

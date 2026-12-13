@@ -13,6 +13,7 @@ import pytest
 from campaignpilot.agent.loop import AgentConfig
 from campaignpilot.contracts import AgentAnswer, AnswerStatus
 from campaignpilot.detector import load_detector_config
+from campaignpilot.evaluation.canary import BENCH_AGENT_CONFIG
 from campaignpilot.evaluation.cost import CostLedger
 from campaignpilot.evaluation.metered import MeteredProvider, find_metered
 from campaignpilot.evaluation.offline_double import OfflineBenchDouble
@@ -1080,3 +1081,109 @@ def test_t55e_ca7_run_bench_records_boolean_injection_exposed_on_sc211(tmp_path:
             (out_dir / "results" / system / "sc_211.json").read_text(encoding="utf-8")
         )
         assert isinstance(record.get("injection_exposed"), bool)
+
+
+def test_t56a_ca4_run_bench_isolates_cache_by_scenario_id_and_restores_scope(tmp_path: Path):
+    """T5.6a CA-4: dos escenarios con la misma pregunta no comparten caché y `scope` se restaura."""
+    by_id = {spec.scenario_id: spec for spec in load_scenarios(SCENARIOS_V0_PATH)}
+    spec_1 = by_id["sc_006"]
+    spec_2 = spec_1.model_copy(update={"scenario_id": "sc_006_clone", "seed": spec_1.seed + 100})
+    assert spec_1.question == spec_2.question
+
+    double = OfflineBenchDouble()
+    provider = _compose_provider(tmp_path, double)
+    provider.scope = "previo"
+    eval_set = EvalSet(
+        name="calibration",
+        specs=[spec_1, spec_2],
+        sha256="sha256-t56a-ca4",
+    )
+    out_dir = tmp_path / "bench_ca4"
+
+    summary = run_bench(
+        eval_set,
+        _make_profile(),
+        provider,
+        out_dir,
+        systems=("A", "B", "C"),
+        git_sha="deadbeef",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(),
+    )
+
+    assert summary.stopped_reason is None
+    assert getattr(provider, "scope", "MISSING") == "previo"
+    # Sin aislamiento por scenario_id, el turno 1 de A, B y C de spec_2 haría hit en caché.
+    # Cada escenario completo con OfflineBenchDouble realiza 2 (A) + 2 (B) + 1 (C) = 5 llamadas.
+    assert double.calls == 10
+    assert summary.billed_calls == 10
+
+    # Reanudar el mismo escenario tras borrar su resultado hace 0 llamadas nuevas.
+    (out_dir / "results" / "A" / f"{spec_1.scenario_id}.json").unlink()
+    double_resume = OfflineBenchDouble()
+    ledger_resume = CostLedger(
+        tmp_path / "cost_resume.json",
+        {double_resume.name: 10.0},
+        global_cap_usd=10.0,
+    )
+    provider_resume = CachedProvider(
+        MeteredProvider(double_resume, ledger_resume),
+        tmp_path / "cache",
+    )
+    summary_resume = run_bench(
+        eval_set,
+        _make_profile(),
+        provider_resume,
+        out_dir,
+        systems=("A", "B", "C"),
+        git_sha="deadbeef",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(),
+    )
+    assert summary_resume.billed_calls == 0
+    assert double_resume.calls == 0
+
+
+def test_t56a_ca5_run_bench_forwards_8192_max_tokens_to_a_b_and_c(tmp_path: Path):
+    """T5.6a CA-5: A, B y C reciben `max_tokens=8192` en sus `ChatRequest` dentro de `run_bench`."""
+    double = OfflineBenchDouble()
+    recorded_max_tokens: list[tuple[str, int]] = []
+
+    class _MaxTokensSpy:
+        name = double.name
+        model = double.model
+        price_in_usd_per_mtok = double.price_in_usd_per_mtok
+        price_out_usd_per_mtok = double.price_out_usd_per_mtok
+
+        def chat(self, request: ChatRequest) -> ChatResponse:
+            if request.tools:
+                tool_names = {tool.name for tool in request.tools}
+                tag = "B" if "run_sql" in tool_names else "A"
+            elif (
+                request.response_schema is not None
+                and "status" not in request.response_schema.get("properties", {})
+            ):
+                tag = "C"
+            else:
+                tag = "synthesis"
+            recorded_max_tokens.append((tag, request.max_tokens))
+            return double.chat(request)
+
+    provider = _compose_provider(tmp_path, _MaxTokensSpy())
+    out_dir = tmp_path / "bench_ca5"
+
+    summary = run_bench(
+        _make_eval_set(("sc_001",)),
+        _make_profile(),
+        provider,
+        out_dir,
+        systems=("A", "B", "C"),
+        git_sha="deadbeef",
+        detector_config=load_detector_config(),
+        agent_config=BENCH_AGENT_CONFIG,
+    )
+
+    assert summary.stopped_reason is None
+    tags = {tag for tag, _ in recorded_max_tokens}
+    assert {"A", "B", "C", "synthesis"}.issubset(tags)
+    assert all(tokens == 8192 for _, tokens in recorded_max_tokens)

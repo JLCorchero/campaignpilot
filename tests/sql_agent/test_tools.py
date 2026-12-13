@@ -173,3 +173,31 @@ def test_ca7_rejects_invalid_or_unreturned_cells(
             )
     finally:
         conn.close()
+
+
+def test_t56a_ca3_execution_error_exposes_duckdb_first_line_and_function_name():
+    """T5.6a CA-3: un fallo de ejecución en DuckDB expone su primera línea sin rutas locales."""
+    conn = duckdb.connect(":memory:")
+    conn.execute("CREATE TABLE daily_metrics (date DATE, spend DOUBLE)")
+    conn.execute("INSERT INTO daily_metrics VALUES ('2026-11-23', 10.0)")
+    current = SqlSession(conn)
+    try:
+        with pytest.raises(ToolError) as exc_info:
+            run_sql(current, "SELECT iso_week_of(date) FROM daily_metrics")
+        message = str(exc_info.value)
+        assert "iso_week_of" in message
+        assert "\n" not in message
+        assert len(message) <= 200
+        assert "/Users/" not in message and "/tmp/" not in message and "\\" not in message
+    finally:
+        conn.close()
+
+
+def test_t56a_ca3_execution_error_truncated_to_200_chars(session):
+    """T5.6a CA-3: la frontera de error largo en ejecución queda en <= 200 caracteres."""
+    long_fn = "fn_" + ("x" * 240)
+    with pytest.raises(ToolError) as exc_info:
+        run_sql(session, f"SELECT {long_fn}(spend) FROM ad_metrics_hourly")
+    message = str(exc_info.value)
+    assert len(message) <= 200
+    assert "\n" not in message

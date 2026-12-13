@@ -5,10 +5,12 @@ import json
 
 from campaignpilot.agent.loop import Toolkit, run_agent
 from campaignpilot.agent.prompts import DATA_CLOSE, DATA_OPEN, SYNTHESIS_PROMPT, SYSTEM_PROMPT
+from campaignpilot.agent.tools import ToolError as AgentToolError
 from campaignpilot.agent.tools import ToolSpec
 from campaignpilot.contracts import AgentAnswer, AnswerStatus, Claim, EvidenceRef
 from campaignpilot.llm.providers import ScriptedProvider
 from campaignpilot.scenarios import INJECTION_NAMES
+from campaignpilot.sql_agent.engine import ToolError as SqlToolError
 from campaignpilot.sql_agent.toolkit import build_sql_toolkit
 from campaignpilot.sql_agent.tools import RecordFactArgs, SqlResult, run_sql
 
@@ -314,3 +316,77 @@ def test_ca9_unknown_evidence_is_retried_and_not_rendered_as_verified(
     assert result.degraded_reason is None
     retry_text = " ".join(message.content or "" for message in synthesis_requests[-1].messages)
     assert "unknown_evidence" in retry_text or "no existe" in retry_text
+
+
+def test_t56a_ca1_sql_tool_error_inherits_from_agent_tool_error():
+    """T5.6a CA-1: `sql_agent.engine.ToolError` hereda de `agent.tools.ToolError`."""
+    assert issubclass(SqlToolError, AgentToolError)
+
+
+def test_t56a_ca1_run_sql_and_record_fact_errors_reach_model_with_real_detail(
+    world_factory, chat_response, tool_call
+):
+    """T5.6a CA-1: los `ToolError` de `run_sql` y `record_fact` llegan al modelo con su detalle."""
+    conn, channels = world_factory("sc_001")
+    toolkit, _session = build_sql_toolkit(conn)
+    provider = ScriptedProvider(
+        [
+            chat_response(
+                tool_calls=[
+                    tool_call("run_sql", {"sql": "DELETE FROM campaigns"}, call_id="call-1")
+                ]
+            ),
+            chat_response(
+                tool_calls=[
+                    tool_call(
+                        "record_fact",
+                        {
+                            "query_id": "q_999",
+                            "row": 0,
+                            "column": "cpa",
+                            "metric": "cpa",
+                            "entity": "cmp_06",
+                            "period": "2026-W48",
+                        },
+                        call_id="call-2",
+                    )
+                ]
+            ),
+            chat_response(content="sin evidencias tras los errores"),
+            chat_response(
+                content=AgentAnswer(
+                    status=AnswerStatus.insufficient_data,
+                    root_causes=[],
+                    claims=[],
+                    actions=[],
+                ).model_dump_json()
+            ),
+        ]
+    )
+    try:
+        run_agent("¿Qué ocurre?", conn, channels, provider, toolkit=toolkit)
+    finally:
+        conn.close()
+
+    tool_messages = [
+        message
+        for request in provider.requests
+        for message in request.messages
+        if message.role == "tool"
+    ]
+    # En la secuencia de peticiones, `provider.requests[1]` y `[2]` contienen cada mensaje nuevo;
+    # tomamos los payloads únicos en orden de aparición.
+    seen_ids: set[str | None] = set()
+    payloads: list[dict] = []
+    for message in tool_messages:
+        if message.tool_call_id in seen_ids:
+            continue
+        seen_ids.add(message.tool_call_id)
+        payloads.append(_wrapped_payload(message.content or ""))
+
+    assert len(payloads) == 2
+    for payload in payloads:
+        assert payload["error"] == "error_herramienta"
+        assert payload["detalle"] != "No se pudo ejecutar la herramienta solicitada."
+    assert "SELECT" in payloads[0]["detalle"]
+    assert "no existe" in payloads[1]["detalle"].casefold()

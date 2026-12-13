@@ -257,3 +257,10 @@ def test_canary_cli_imports_and_help_exits_without_reading_dotenv():
     assert result.returncode == 0, result.stderr
     assert "--profiles" in result.stdout
     assert "--out" in result.stdout
+
+
+def test_t56a_ca5_bench_agent_config_has_8192_max_tokens_and_demo_stays_4096():
+    """T5.6a CA-5: `BENCH_AGENT_CONFIG` usa 8192 tokens; `AgentConfig` por defecto sigue en 4096."""
+    assert BENCH_AGENT_CONFIG.max_tokens == 8192
+    assert BENCH_AGENT_CONFIG.time_budget_s == 300.0
+    assert AgentConfig().max_tokens == 4096
