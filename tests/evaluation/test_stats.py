@@ -39,8 +39,20 @@ def test_quantile_linear_invalid_inputs_raise(values: list[float], q: float) -> 
 
 def test_paired_bootstrap_reproducible_and_sensitive_to_seed() -> None:
     """CA-2: misma semilla da el mismo DiffCI; distinta semilla cambia el IC con datos variables."""
-    a = {f"sc_{300 + i}": (i % 3 != 0) for i in range(20)}
-    b = {f"sc_{300 + i}": (i % 2 == 0) for i in range(20)}
+    # Con n pequeño las medias remuestreadas caen en una rejilla de 1/n y dos semillas pueden
+    # dar los mismos cuantiles. Con n = 70 y 28 discordantes, la rejilla es fina (1/70).
+    a: dict[str, bool] = {}
+    b: dict[str, bool] = {}
+    for i in range(70):
+        key = f"sc_{300 + i}"
+        if i < 28:
+            a[key], b[key] = True, True
+        elif i < 49:
+            a[key], b[key] = True, False
+        elif i < 56:
+            a[key], b[key] = False, True
+        else:
+            a[key], b[key] = False, False
 
     res_same_1 = paired_bootstrap(a, b, n_resamples=1_000, seed=20261212)
     res_same_2 = paired_bootstrap(a, b, n_resamples=1_000, seed=20261212)
