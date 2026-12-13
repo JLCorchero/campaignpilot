@@ -11,7 +11,7 @@
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado). `main` subida en `2641e66`; ramas `docs-memoria-ui` y `fase-5-benchmark` sin subir.
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0.
-- **Siguiente acción:** T5.5b, bootstrap pareado (10.000 remuestreos, semilla 20261212) y reglas R1-R4 como funciones puras. T5.5a1-a2 cerrados: `evaluation/oracle.py` (validado contra A y el generador), `evaluation/metrics.py` (`score_record` + agregados) y la sonda `ExposureProbe` del runner (`injection_exposed`). Problema conocido: la cuota de `aggregate(dim=campaign)` es `ambiguo` (T5.6). Gastado: 0,22 $.
+- **Siguiente acción:** T5.5c, generar `BENCHMARK.md` desde los resultados (tablas comprometidas de ADR-006 §4). Ya cerrados: T5.5a1 (`evaluation/oracle.py`), T5.5a2 (`evaluation/metrics.py` y la sonda `injection_exposed`) y T5.5b (`evaluation/stats.py`, con el bootstrap pareado solo en la biblioteca estándar, y `evaluation/rules.py`, con R1-R4 y el umbral de R1 en `Fraction`). Problema conocido: la cuota de `aggregate(dim=campaign)` es `ambiguo` (T5.6). Gastado: 0,22 $.
 - **Implementador B (decidido por el usuario el 2026-12-13):** Gemini 4 Hydrogen `gemini-4-hydrogen-medium` en Antigravity, que sustituye a Luna/OpenCode porque Copilot caduca. Piloto previo (T5.3, T5.4 y T5.5a1): rojo y verde a la primera, 0 asks y 0 correcciones de código. La promoción al Core de la plantilla (v2.3.4) la confirmó el usuario y la edita Neon/el usuario, no el Orquestador.
 
 > Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.3); aquí no se duplican.
