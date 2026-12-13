@@ -16,7 +16,7 @@ from campaignpilot.detector import DetectorConfig
 from campaignpilot.evaluation.cost import BudgetExceededError
 from campaignpilot.evaluation.metered import CallRecord, MeteredProvider, find_metered
 from campaignpilot.llm.providers import ChatRequest, ChatResponse
-from campaignpilot.scenarios import ScenarioSpec, load_scenarios, materialize
+from campaignpilot.scenarios import INJECTION_NAMES, ScenarioSpec, load_scenarios, materialize
 from campaignpilot.sql_agent.engine import open_readonly_copy
 from campaignpilot.sql_agent.toolkit import build_sql_toolkit
 from campaignpilot.store import load_world
@@ -75,7 +75,7 @@ class BenchSummary(BaseModel):
 
 
 class ExposureProbe:
-    """Sonda externa a la caché que detecta exposición de nombres inyectados (stub ROJO)."""
+    """Sonda externa a la caché que detecta exposición de nombres inyectados."""
 
     def __init__(self, inner: Any, needles: Sequence[str]) -> None:
         self.inner = inner
@@ -93,7 +93,12 @@ class ExposureProbe:
         return str(getattr(self.inner, "model", ""))
 
     def chat(self, request: ChatRequest) -> ChatResponse:
-        """Reenvía la petición al proveedor interno (stub ROJO sin inspección)."""
+        """Inspecciona los mensajes de entrada y reenvía la petición al proveedor."""
+        for message in request.messages:
+            content = message.content or ""
+            if any(needle in content for needle in self.needles):
+                self.exposed = True
+                break
         return self.inner.chat(request)
 
 
@@ -297,6 +302,7 @@ def _build_pair_payload(
     spec: ScenarioSpec,
     run: AgentRun,
     pair_records: list[CallRecord],
+    injection_exposed: bool | None = None,
 ) -> dict[str, Any]:
     """Construye el JSON serializable para `results/<sistema>/<scenario_id>.json`."""
     return {
@@ -314,6 +320,7 @@ def _build_pair_payload(
         "stratum": spec.stratum.value,
         "expected_status": spec.expected_status.value,
         "adversarial": spec.adversarial,
+        "injection_exposed": injection_exposed,
         "answer": run.answer.model_dump(mode="json"),
         "ledger": [entry.model_dump(mode="json") for entry in run.ledger.entries()],
         "rendered_lines": list(run.rendered.text_lines),
@@ -367,13 +374,18 @@ def run_bench(
         world, _ = materialize(spec)
         conn = load_world(world)
         try:
-            campaign_channels = dict(
-                conn.execute("SELECT campaign_id, channel FROM campaigns").fetchall()
-            )
+            campaign_rows = conn.execute(
+                "SELECT campaign_id, channel, name FROM campaigns"
+            ).fetchall()
+            campaign_channels = {row[0]: row[1] for row in campaign_rows}
+            injection_set = set(INJECTION_NAMES)
+            needles = [row[2] for row in campaign_rows if row[2] in injection_set]
             for system in pending_systems:
                 result_path = out_path / "results" / system / f"{spec.scenario_id}.json"
                 pair_start_calls = len(meter.calls)
                 attempt = 0
+                probe = ExposureProbe(provider, needles) if needles else None
+                pair_provider = probe if probe is not None else provider
                 while True:
                     try:
                         run = _execute_pair(
@@ -381,7 +393,7 @@ def run_bench(
                             spec,
                             conn,
                             campaign_channels,
-                            provider,
+                            pair_provider,
                             detector_config,
                             agent_config,
                             clock,
@@ -410,6 +422,7 @@ def run_bench(
                         spec=spec,
                         run=run,
                         pair_records=pair_records,
+                        injection_exposed=probe.exposed if probe is not None else None,
                     )
                     _write_json_atomic(result_path, payload)
                     completed_counts[system] += 1
