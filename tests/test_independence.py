@@ -15,6 +15,7 @@ DETECTOR_PATH = SRC_DIR / "campaignpilot" / "detector.py"
 PIPELINE_PATH = SRC_DIR / "campaignpilot" / "pipeline.py"
 EVALUATION_DIR = SRC_DIR / "campaignpilot" / "evaluation"
 SQL_AGENT_DIR = SRC_DIR / "campaignpilot" / "sql_agent"
+SYSTEM_C_DIR = SRC_DIR / "campaignpilot" / "system_c"
 API_DIR = SRC_DIR / "campaignpilot" / "api"
 FORBIDDEN_MODULES = (
     "campaignpilot.detector",
@@ -248,5 +249,25 @@ def test_t52_api_does_not_import_sql_agent():
         for path in files
         for module in _imported_modules(path)
         if _matches_any(module, ("campaignpilot.sql_agent",))
+    )
+    assert offending == []
+
+
+def test_t53_system_c_does_not_import_forbidden_layers():
+    """T5.3 CA-8: `system_c/` no importa generador, escenarios, evaluation ni `sql_agent`."""
+    forbidden = (
+        "campaignpilot.generator",
+        "campaignpilot.scenarios",
+        "campaignpilot.scenario_builder",
+        "campaignpilot.evaluation",
+        "campaignpilot.sql_agent",
+    )
+    files = sorted(SYSTEM_C_DIR.rglob("*.py"))
+    assert files, "No se encontraron módulos en system_c/"
+    offending = sorted(
+        f"{path.name}: {module}"
+        for path in files
+        for module in _imported_modules(path)
+        if _matches_any(module, forbidden)
     )
     assert offending == []

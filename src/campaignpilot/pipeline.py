@@ -29,6 +29,7 @@ class Diagnosis(BaseModel):
     levers: list[Lever]
     affected_entities: list[str]
     evidence: dict[str, float]
+    entities_by_cause: dict[RootCause, list[str]] = Field(default_factory=dict)
 
 
 def diagnose(
