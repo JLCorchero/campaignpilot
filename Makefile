@@ -1,4 +1,4 @@
-.PHONY: install lint test check check-ui smoke canary precompute calibrate space
+.PHONY: install lint test check check-ui smoke canary precompute calibrate space eval bench
 
 install:
 	uv sync --all-groups
@@ -31,3 +31,13 @@ space:
 
 calibrate:
 	uv run python scripts/calibrate_detector.py --config eval/config/detector.yaml --scenarios eval/scenarios/calibration_v1.yaml --reports eval/reports
+
+# Benchmark de pago (ADR-006): solo con visto bueno del usuario. Las claves se cargan de .env sin leerlas.
+# Uso: make eval PROFILE=haiku · make bench PROFILE=haiku · make bench PROFILE=opus SUBSET=frontier SYSTEMS=A,B
+PROFILE ?= haiku
+SYSTEMS ?= A,B,C
+eval:
+	uv run --env-file .env python scripts/bench_run.py --profile $(PROFILE) --set calibration --systems $(SYSTEMS)
+
+bench:
+	uv run --env-file .env python scripts/bench_run.py --profile $(PROFILE) --set test --systems $(SYSTEMS) $(if $(SUBSET),--subset $(SUBSET),)
