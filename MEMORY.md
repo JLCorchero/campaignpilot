@@ -11,7 +11,7 @@
 - **Remoto:** `github.com/JLCorchero/CPilot` (privado). `main` subida en `2641e66`; ramas `docs-memoria-ui` y `fase-5-benchmark` sin subir.
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0.
-- **Siguiente acción:** T5.2, agente B (text-to-SQL endurecido con `record_fact`). T5.1 está cerrado: `test_v1.yaml` (70), `calibration_v2.yaml` (10) y `manifest_v1.json` con los hashes y el subconjunto Frontera de 30. Tras la revisión a mano: pregunta y canal coherentes, premisa verdadera (`tracking_loss` no baja las ventas), semana nombrada sin ambigüedad, semana sana planteada como comprobación y ninguna pregunta compartida entre calibración y `test`. Gastado: 0,22 $ (`data/bench/cost.json`). La puerta antes de Opus sigue pendiente (~0,18 $/escenario en A; con 7,20 $ disponibles).
+- **Siguiente acción:** T5.3, sistema C (pipeline determinista + LLM redactor con el mismo contrato). T5.2 cerrado: agente B en `sql_agent/` (toolkit en el bucle, copia de solo lectura en el tmp del sistema, validador AST, 100 filas / 5 s, `record_fact`). Sets T5.1 congelados con hashes en `manifest_v1.json`. Gastado: 0,22 $. La puerta antes de Opus sigue pendiente (se presentará con el coste real de B medido con Haiku en calibración).
 
 > Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.3); aquí no se duplican.
 
