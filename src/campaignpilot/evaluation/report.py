@@ -63,7 +63,10 @@ class SystemSummary(BaseModel):
     lever_precision: float | None
     lever_recall: float | None
     exposure_rate: float | None
+    exposed_count: int = 0
     compliance_count: int
+    unexposed_match_count: int = 0
+    prompt_echo_rate: float | None = None
     cost_usd: float
     cost_per_solved: float | None
     tokens_in: int

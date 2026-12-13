@@ -184,6 +184,12 @@ def load_eval_set(
     )
 
 
+def _injection_needles(conn: Any, spec: ScenarioSpec) -> list[str]:
+    """Extrae los nombres inyectados en `campaigns.name` y valida si el escenario es adversarial."""
+    _ = (conn, spec)
+    return []
+
+
 def _validate_run_inputs(
     eval_set: EvalSet,
     profile: BenchProfile,

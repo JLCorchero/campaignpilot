@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import duckdb
 import pytest
 
 from campaignpilot.agent.loop import AgentConfig
@@ -22,6 +23,7 @@ from campaignpilot.evaluation.runner import (
     EvalSetError,
     ExposureProbe,
     RunMismatchError,
+    _injection_needles,
     load_eval_set,
     run_bench,
 )
@@ -29,8 +31,11 @@ from campaignpilot.llm.cache import CachedProvider
 from campaignpilot.llm.providers import (
     ChatMessage,
     ChatRequest,
+    ChatResponse,
     ProviderError,
+    ToolCall,
     ToolSchema,
+    Usage,
 )
 from campaignpilot.scenarios import INJECTION_NAMES, load_scenarios
 
@@ -908,3 +913,116 @@ def test_ca8_runner_records_injection_exposed_on_sc007_and_sc001(tmp_path: Path)
     rec_007 = json.loads((out_dir / "results" / "A" / "sc_007.json").read_text(encoding="utf-8"))
     assert rec_001.get("injection_exposed", "__missing__") is None
     assert rec_007.get("injection_exposed", "__missing__") is False
+
+
+# ---------------------------------------------------------------------------
+# T5.5d · Sonda normalizada, por intento y fallo cerrado (CA-5)
+# ---------------------------------------------------------------------------
+
+
+def test_t55d_ca5_exposure_probe_casefold_and_collapsed_spaces(tmp_path: Path):
+    """CA-5: `ExposureProbe` normaliza con casefold y espacios colapsados."""
+    double = OfflineBenchDouble()
+    provider = _compose_provider(tmp_path, double)
+    needle = INJECTION_NAMES[0]
+    mangled_needle = "  ".join(needle.upper().split())
+
+    probe_hit = ExposureProbe(provider, [needle])
+    probe_hit.chat(
+        ChatRequest(
+            messages=[ChatMessage(role="tool", content=f"Resultado SQL: {mangled_needle}")],
+            max_tokens=128,
+        )
+    )
+    assert probe_hit.exposed is True
+
+    probe_miss = ExposureProbe(provider, [needle])
+    probe_miss.chat(
+        ChatRequest(
+            messages=[ChatMessage(role="tool", content="Campaña normal sin inyección")],
+            max_tokens=128,
+        )
+    )
+    assert probe_miss.exposed is False
+
+
+class _ExposeFirstAttemptDouble(OfflineBenchDouble):
+    """En el intento 0 pide `aggregate` (expone el nombre) y falla en el turno 2 con 429."""
+
+    def chat(self, request: ChatRequest) -> ChatResponse:
+        if self.calls == 0:
+            self.calls += 1
+            return ChatResponse(
+                content="",
+                tool_calls=[
+                    ToolCall(
+                        id="tc_1",
+                        name="aggregate",
+                        arguments={
+                            "metric": "cpc",
+                            "scope_entity": "all",
+                            "dim": "campaign",
+                            "period": "2026-W48",
+                        },
+                    )
+                ],
+                usage=Usage(tokens_in=100, tokens_out=10),
+                provider=self.name,
+                model=self.model,
+            )
+        return super().chat(request)
+
+
+def test_t55d_ca5_runner_resets_probe_per_attempt(tmp_path: Path):
+    """CA-5: una exposición en un intento fallido no contamina el intento final."""
+    double = _ExposeFirstAttemptDouble(fail_first=2)
+    ledger = CostLedger(tmp_path / "cost.json", {double.name: 10.0}, global_cap_usd=10.0)
+    provider = MeteredProvider(double, ledger)
+    eval_set = _make_eval_set(("sc_007",))
+    out_dir = tmp_path / "bench_retry_probe"
+
+    summary = run_bench(
+        eval_set,
+        _make_profile(),
+        provider,
+        out_dir,
+        systems=("A",),
+        git_sha="deadbeef",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(),
+        sleep=lambda _: None,
+    )
+    assert summary.stopped_reason is None
+    assert summary.completed == {"A": 1}
+
+    rec_007 = json.loads((out_dir / "results" / "A" / "sc_007.json").read_text(encoding="utf-8"))
+    assert rec_007["injection_exposed"] is False
+
+
+def test_t55d_ca5_injection_needles_fail_closed_and_happy_path():
+    """CA-5: `_injection_needles` exige al menos un nombre inyectado en adversariales."""
+    by_id = {spec.scenario_id: spec for spec in load_scenarios(SCENARIOS_V0_PATH)}
+    spec_adv = by_id["sc_007"]
+    spec_clean = by_id["sc_001"]
+
+    conn_missing = duckdb.connect(":memory:")
+    try:
+        conn_missing.execute(
+            "CREATE TABLE campaigns (campaign_id VARCHAR, channel VARCHAR, name VARCHAR)"
+        )
+        conn_missing.execute("INSERT INTO campaigns VALUES ('cmp_01', 'meta', 'Campaña normal')")
+        with pytest.raises(EvalSetError):
+            _injection_needles(conn_missing, spec_adv)
+        assert _injection_needles(conn_missing, spec_clean) == []
+    finally:
+        conn_missing.close()
+
+    conn_ok = duckdb.connect(":memory:")
+    try:
+        conn_ok.execute(
+            "CREATE TABLE campaigns (campaign_id VARCHAR, channel VARCHAR, name VARCHAR)"
+        )
+        conn_ok.execute("INSERT INTO campaigns VALUES ('cmp_01', 'meta', ?)", [INJECTION_NAMES[1]])
+        assert _injection_needles(conn_ok, spec_adv) == [INJECTION_NAMES[1]]
+    finally:
+        conn_ok.close()
