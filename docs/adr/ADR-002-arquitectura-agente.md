@@ -46,12 +46,13 @@ El agente debe diagnosticar el rendimiento de campañas sin inventar cifras. Muc
     - `entity`: los valores de las columnas de dimensión de esa fila, unidos;
     - `period`: el periodo declarado en la llamada.
   - Se aplican **las mismas reglas del verificador** que a A. Así B no falla por formato, y sus errores de SQL aparecen como **errores silenciosos** (cifras verificadas pero distintas del hecho esperado), que es justo lo que se quiere medir.
-- **C, pipeline fijo:** la secuencia `detect_anomalies → decompose_metric → check_tracking → budget_pacing`, más reglas que eligen la causa y un LLM que solo redacta. **Fuera de su ruta** (preguntas abiertas, filtros por hora o dispositivo no contemplados), C devuelve `out_of_scope`; no da diagnósticos parciales.
+- **C, pipeline fijo:** detector y reglas deterministas que eligen estado, causas y palancas. Después, llamadas fijas a las herramientas de A según la causa (`check_tracking`, `budget_pacing` o `compare_periods`; en semana sana, `compare_periods` sobre `all`), que pueblan un libro de evidencias real. El LLM solo redacta los claims con `{ev_N}`: no ve la pregunta, no puede cambiar el diagnóstico, tiene como máximo 2 intentos y, si fallan, se usa una plantilla determinista.
+  - *Enmienda (T5.3, 2026-12-13):* **C ignora la pregunta** (ADR-004). Ante preguntas abiertas o fuera de alcance no devuelve `out_of_scope`: responde con su diagnóstico de la semana o con `no_anomaly`. Es una limitación conocida que el benchmark mide en los estratos `open` e `insufficient_or_out_of_scope` (ADR-006, guarda de R1).
 
 ## Consecuencias
 - **+** Una superficie de error pequeña y comprobable. Toda cifra mostrada es trazable hasta una consulta.
 - **+** Una historia de entrevista clara: por qué no text-to-SQL, cómo funciona el verificador y cuándo no hace falta un agente.
-- **−** Es menos flexible ante preguntas no previstas. Se mitiga con `aggregate` y con la abstención `out_of_scope`.
+- **−** Es menos flexible ante preguntas no previstas. Se mitiga en A con `aggregate` y con la abstención `out_of_scope`; C no se abstiene (ver la enmienda de T5.3).
 - **−** Las herramientas tienen que anticipar los derivados, así que hay más superficie de código en la Fase 3.
 - **Resultado esperado y aceptado de antemano:** C puede empatar o ganar en los casos canónicos, y con menos coste. El valor de A se mide en los escenarios confundidos, *ad hoc* y de dos causas (ADR-003).
 
