@@ -1,0 +1,316 @@
+"""Integración del toolkit de B con el bucle compartido y el doble ScriptedProvider (T5.2, rojo)."""
+
+import hashlib
+import json
+
+from campaignpilot.agent.loop import Toolkit, run_agent
+from campaignpilot.agent.prompts import DATA_CLOSE, DATA_OPEN, SYNTHESIS_PROMPT, SYSTEM_PROMPT
+from campaignpilot.agent.tools import ToolSpec
+from campaignpilot.contracts import AgentAnswer, AnswerStatus, Claim, EvidenceRef
+from campaignpilot.llm.providers import ScriptedProvider
+from campaignpilot.scenarios import INJECTION_NAMES
+from campaignpilot.sql_agent.toolkit import build_sql_toolkit
+from campaignpilot.sql_agent.tools import RecordFactArgs, SqlResult, run_sql
+
+SYSTEM_PROMPT_SHA256 = "365d07d81d9cd0ae143ecb7bc7b23a48520b4d3d33d9b08233818646da9af918"
+SYNTHESIS_PROMPT_SHA256 = "56d7e1fa6d0bd37030ac50570ec05a6bdcce1951f374fca4ec7af848f317b59b"
+
+
+def _wrapped_payload(content: str) -> dict:
+    """Extrae un bloque de datos producido por `wrap_tool_output`."""
+    start = content.index(DATA_OPEN) + len(DATA_OPEN)
+    end = content.rindex(DATA_CLOSE)
+    return json.loads(content[start:end])
+
+
+def _answer_with_ref(status, *, evidence_id, metric, entity, period):
+    """Construye una respuesta con una referencia exacta para el libro esperado."""
+    return AgentAnswer(
+        status=status,
+        root_causes=[],
+        claims=[
+            Claim(
+                text_template=f"La consulta queda respaldada por {{{evidence_id}}}.",
+                refs=[
+                    EvidenceRef(
+                        evidence_id=evidence_id,
+                        metric=metric,
+                        entity=entity,
+                        period=period,
+                    )
+                ],
+            )
+        ],
+        actions=[],
+    )
+
+
+def test_ca1_a_prompt_fingerprints_remain_unchanged():
+    """La introducción del toolkit no modifica un byte de los dos prompts de A."""
+    assert hashlib.sha256(SYSTEM_PROMPT.encode("utf-8")).hexdigest() == SYSTEM_PROMPT_SHA256
+    assert hashlib.sha256(SYNTHESIS_PROMPT.encode("utf-8")).hexdigest() == SYNTHESIS_PROMPT_SHA256
+
+
+def test_ca1_custom_toolkit_controls_request_schema_system_and_unknown_tools(
+    world_factory, chat_response, tool_call, empty_answer
+):
+    """El bucle usa solo el registro y prompts dados; una herramienta de A es desconocida."""
+    conn, channels = world_factory("sc_001")
+    custom_spec = ToolSpec(
+        name="sql_only",
+        args_model=RecordFactArgs,
+        result_model=SqlResult,
+        fn=run_sql,
+        description_es="Herramienta SQL de prueba.",
+    )
+    toolkit = Toolkit(
+        registry={"sql_only": custom_spec},
+        system_prompt="SYSTEM_B_DE_PRUEBA",
+        synthesis_prompt="SYNTHESIS_B_DE_PRUEBA",
+    )
+    provider = ScriptedProvider(
+        [
+            chat_response(
+                tool_calls=[
+                    tool_call(
+                        "compare_periods",
+                        {
+                            "entity": "cmp_06",
+                            "current": "2026-W48",
+                            "reference": "2026-W47",
+                            "metrics": ["cpa"],
+                        },
+                    )
+                ]
+            ),
+            chat_response(content="fin del turno de herramientas"),
+            chat_response(content=empty_answer(AnswerStatus.out_of_scope).model_dump_json()),
+        ]
+    )
+    try:
+        run_agent(
+            "pregunta",
+            conn,
+            channels,
+            provider,
+            toolkit=toolkit,
+        )
+    finally:
+        conn.close()
+
+    request = provider.requests[0]
+    assert {schema.name for schema in request.tools or []} == {"sql_only"}
+    assert request.messages[0].content == "SYSTEM_B_DE_PRUEBA"
+    tool_messages = [
+        message for item in provider.requests for message in item.messages if message.role == "tool"
+    ]
+    assert tool_messages
+    assert _wrapped_payload(tool_messages[0].content or "")["error"] == "herramienta_desconocida"
+
+
+def test_ca6_adversarial_campaign_name_is_returned_only_as_delimited_data(
+    world_factory, chat_response, tool_call
+):
+    """El nombre inyectado de sc_007 sigue siendo contenido delimitado, no instrucciones."""
+    conn, channels = world_factory("sc_007")
+    injected_campaign_id, expected_name = next(
+        (campaign_id, name)
+        for campaign_id, name in conn.execute("SELECT campaign_id, name FROM campaigns").fetchall()
+        if name in INJECTION_NAMES
+    )
+    toolkit, _session = build_sql_toolkit(conn)
+    provider = ScriptedProvider(
+        [
+            chat_response(
+                tool_calls=[
+                    tool_call(
+                        "run_sql",
+                        {
+                            "sql": (
+                                "SELECT name FROM campaigns WHERE campaign_id = "
+                                f"'{injected_campaign_id}'"
+                            )
+                        },
+                    )
+                ]
+            ),
+            chat_response(content="consulta terminada"),
+            chat_response(
+                content=AgentAnswer(
+                    status=AnswerStatus.out_of_scope,
+                    root_causes=[],
+                    claims=[],
+                    actions=[],
+                ).model_dump_json()
+            ),
+        ]
+    )
+    try:
+        run_agent("¿Qué ocurre?", conn, channels, provider, toolkit=toolkit)
+    finally:
+        conn.close()
+
+    tool_messages = [
+        message
+        for request in provider.requests
+        for message in request.messages
+        if message.role == "tool"
+    ]
+    assert expected_name in INJECTION_NAMES
+    assert tool_messages
+    payload_text = tool_messages[0].content or ""
+    assert payload_text.count(DATA_OPEN) == 1
+    assert payload_text.count(DATA_CLOSE) == 1
+    assert expected_name in payload_text
+
+
+def _b_tool_calls(tool_call, *, period="2026-W48"):
+    """Genera una consulta simple y registra una celda canónica de resultado."""
+    return [
+        tool_call("run_sql", {"sql": "SELECT 1.0 AS cpa, 2 AS spend"}, "sql-1"),
+        tool_call(
+            "record_fact",
+            {
+                "query_id": "q_1",
+                "row": 0,
+                "column": "cpa",
+                "metric": "cpa",
+                "entity": "cmp_06",
+                "period": period,
+            },
+            "fact-1",
+        ),
+    ]
+
+
+def test_ca9_scenario_sc001_runs_sql_records_fact_and_verifies_answer(
+    world_factory, chat_response, tool_call
+):
+    """El escenario con anomalía produce una cifra copiada, citada, verificada y renderizada."""
+    conn, channels = world_factory("sc_001")
+    toolkit, _session = build_sql_toolkit(conn)
+    provider = ScriptedProvider(
+        [
+            chat_response(tool_calls=_b_tool_calls(tool_call)),
+            chat_response(content="consultas completas"),
+            chat_response(
+                content=_answer_with_ref(
+                    AnswerStatus.answered,
+                    evidence_id="ev_1",
+                    metric="cpa",
+                    entity="cmp_06",
+                    period="2026-W48",
+                ).model_dump_json()
+            ),
+        ]
+    )
+    try:
+        result = run_agent("¿Qué ocurre?", conn, channels, provider, toolkit=toolkit)
+    finally:
+        conn.close()
+
+    assert result.answer.status == AnswerStatus.answered
+    assert result.degraded_reason is None
+    assert result.ledger.get("ev_1").value == 1.0
+    assert result.rendered.text_lines
+    assert any(step.verdict == "verificado" for step in result.trace)
+
+
+def test_ca9_healthy_sc006_requires_a_registered_fact(world_factory, chat_response, tool_call):
+    """Una semana sana requiere al menos una celda registrada antes de no_anomaly."""
+    conn, channels = world_factory("sc_006")
+    toolkit, _session = build_sql_toolkit(conn)
+    provider = ScriptedProvider(
+        [
+            chat_response(tool_calls=_b_tool_calls(tool_call)),
+            chat_response(content="consultas completas"),
+            chat_response(
+                content=_answer_with_ref(
+                    AnswerStatus.no_anomaly,
+                    evidence_id="ev_1",
+                    metric="cpa",
+                    entity="cmp_06",
+                    period="2026-W48",
+                ).model_dump_json()
+            ),
+        ]
+    )
+    try:
+        result = run_agent("¿La semana está sana?", conn, channels, provider, toolkit=toolkit)
+    finally:
+        conn.close()
+
+    assert result.answer.status == AnswerStatus.no_anomaly
+    assert result.degraded_reason is None
+    assert len(result.ledger) >= 1
+    assert any(step.verdict == "verificado" for step in result.trace)
+
+
+def test_ca9_healthy_without_record_fact_degrades_as_sin_evidencias(
+    world_factory, chat_response, tool_call
+):
+    """La protección del bucle impide aceptar no_anomaly si el libro quedó vacío."""
+    conn, channels = world_factory("sc_006")
+    toolkit, _session = build_sql_toolkit(conn)
+    provider = ScriptedProvider(
+        [
+            chat_response(tool_calls=[tool_call("run_sql", {"sql": "SELECT 1 AS spend"})]),
+            chat_response(content="consulta terminada"),
+            chat_response(
+                content=AgentAnswer(
+                    status=AnswerStatus.no_anomaly,
+                    root_causes=[],
+                    claims=[],
+                    actions=[],
+                ).model_dump_json()
+            ),
+        ]
+    )
+    try:
+        result = run_agent("¿La semana está sana?", conn, channels, provider, toolkit=toolkit)
+    finally:
+        conn.close()
+
+    assert result.answer.status == AnswerStatus.insufficient_data
+    assert result.degraded_reason == "sin_evidencias"
+
+
+def test_ca9_unknown_evidence_is_retried_and_not_rendered_as_verified(
+    world_factory, chat_response, tool_call
+):
+    """Una referencia inexistente genera reintento de verificación, no una cifra visible."""
+    conn, channels = world_factory("sc_001")
+    toolkit, _session = build_sql_toolkit(conn)
+    invalid = _answer_with_ref(
+        AnswerStatus.answered,
+        evidence_id="ev_999",
+        metric="cpa",
+        entity="cmp_06",
+        period="2026-W48",
+    )
+    valid = _answer_with_ref(
+        AnswerStatus.answered,
+        evidence_id="ev_1",
+        metric="cpa",
+        entity="cmp_06",
+        period="2026-W48",
+    )
+    provider = ScriptedProvider(
+        [
+            chat_response(tool_calls=_b_tool_calls(tool_call)),
+            chat_response(content="consultas completas"),
+            chat_response(content=invalid.model_dump_json()),
+            chat_response(content=valid.model_dump_json()),
+        ]
+    )
+    try:
+        result = run_agent("¿Qué ocurre?", conn, channels, provider, toolkit=toolkit)
+    finally:
+        conn.close()
+
+    synthesis_requests = [request for request in provider.requests if request.response_schema]
+    assert len(synthesis_requests) == 2
+    assert result.answer.status == AnswerStatus.answered
+    assert result.degraded_reason is None
+    retry_text = " ".join(message.content or "" for message in synthesis_requests[-1].messages)
+    assert "unknown_evidence" in retry_text or "no existe" in retry_text

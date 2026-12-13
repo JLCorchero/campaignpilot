@@ -2,6 +2,8 @@
 
 import json
 import time
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Literal
 
@@ -16,7 +18,7 @@ from campaignpilot.agent.prompts import (
     wrap_tool_output,
 )
 from campaignpilot.agent.render import RenderedAnswer, render_answer
-from campaignpilot.agent.tools import TOOL_REGISTRY, ToolError
+from campaignpilot.agent.tools import TOOL_REGISTRY, ToolError, ToolSpec
 from campaignpilot.agent.verifier import prune_unverified, verify
 from campaignpilot.contracts import AgentAnswer, AnswerStatus
 from campaignpilot.llm.providers import (
@@ -37,6 +39,15 @@ class AgentConfig(BaseModel):
     max_tool_calls: int = 12
     max_tokens: int = 4096
     time_budget_s: float = 60.0
+
+
+@dataclass(frozen=True)
+class Toolkit:
+    """Selección inmutable de herramientas y prompts para una ejecución del agente."""
+
+    registry: Mapping[str, ToolSpec]
+    system_prompt: str
+    synthesis_prompt: str
 
 
 class TraceStep(BaseModel):
@@ -149,6 +160,7 @@ def run_agent(
     provider: Provider,
     config: AgentConfig = AgentConfig(),  # noqa: B008
     clock=time.monotonic,
+    toolkit: Toolkit | None = None,
 ) -> AgentRun:
     """Ejecuta turnos acotados de herramientas y una síntesis verificada."""
     t0 = clock()

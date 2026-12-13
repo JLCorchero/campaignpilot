@@ -14,6 +14,8 @@ AGENT_DIR = SRC_DIR / "campaignpilot" / "agent"
 DETECTOR_PATH = SRC_DIR / "campaignpilot" / "detector.py"
 PIPELINE_PATH = SRC_DIR / "campaignpilot" / "pipeline.py"
 EVALUATION_DIR = SRC_DIR / "campaignpilot" / "evaluation"
+SQL_AGENT_DIR = SRC_DIR / "campaignpilot" / "sql_agent"
+API_DIR = SRC_DIR / "campaignpilot" / "api"
 FORBIDDEN_MODULES = (
     "campaignpilot.detector",
     "campaignpilot.pipeline",
@@ -216,4 +218,35 @@ def test_runtime_scripts_do_not_import_generator_or_scenario_builder():
         if _matches_any(module, forbidden)
     )
 
+    assert offending == []
+
+
+def test_t52_sql_agent_does_not_import_data_generation_or_evaluation_layers():
+    """El competidor B usa el esquema público, sin importar generador ni escenarios."""
+    forbidden = (
+        "campaignpilot.generator",
+        "campaignpilot.scenarios",
+        "campaignpilot.scenario_builder",
+        "campaignpilot.evaluation",
+    )
+    files = sorted(SQL_AGENT_DIR.rglob("*.py"))
+    assert files, "No se encontraron módulos en sql_agent/"
+    offending = sorted(
+        f"{path.name}: {module}"
+        for path in files
+        for module in _imported_modules(path)
+        if _matches_any(module, forbidden)
+    )
+    assert offending == []
+
+
+def test_t52_api_does_not_import_sql_agent():
+    """La API pública no expone ni activa el competidor B en la demo."""
+    files = sorted(API_DIR.rglob("*.py"))
+    offending = sorted(
+        f"{path.name}: {module}"
+        for path in files
+        for module in _imported_modules(path)
+        if _matches_any(module, ("campaignpilot.sql_agent",))
+    )
     assert offending == []
