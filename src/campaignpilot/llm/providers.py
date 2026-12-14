@@ -1,6 +1,7 @@
 """Adaptadores y composición de proveedores LLM."""
 
 import json
+import re
 from collections.abc import Callable
 from typing import Any, Literal, Protocol
 
@@ -110,7 +111,7 @@ class ProviderOutputValidationError(ProviderError):
         super().__init__(provider, error_type, 400)
         self.kind: Literal["tool_call", "json_schema"] = kind
         self.tool_name = tool_name
-        self.safe_detail = safe_detail
+        self.safe_detail = safe_detail[:200]
 
 
 def is_retryable(error: ProviderError) -> bool:
@@ -227,6 +228,9 @@ def _chat(
     except ProviderError:
         raise
     except Exception as exc:
+        output_validation = _classify_output_validation_error(provider.name, exc, req)
+        if output_validation is not None:
+            raise output_validation from None
         raise ProviderError(
             provider.name,
             type(exc).__name__,
@@ -375,3 +379,117 @@ def build_provider_chain(
         if openrouter is not None:
             chain.append(openrouter)
     return FallbackProvider(chain=chain, trace=[])
+
+
+_TOOL_VALIDATION_MARKERS = (
+    "tool_use_failed",
+    "tool call validation failed",
+    "failed to call a function",
+)
+_JSON_VALIDATION_MARKERS = (
+    "json_validate_failed",
+    "failed to validate json",
+)
+_TOOL_NAME_RE = re.compile(r"parameters for tool\s+([A-Za-z0-9_.-]+)", re.IGNORECASE)
+_URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+_SK_KEY_RE = re.compile(r"sk-[A-Za-z0-9_-]*")
+_BEARER_TOKEN_RE = re.compile(r"\bbearer\s+\S+", re.IGNORECASE)
+_BEARER_WORD_RE = re.compile(r"\bbearer\b", re.IGNORECASE)
+_GROQ_WORD_RE = re.compile(r"groq", re.IGNORECASE)
+
+
+def _collect_error_texts(exc: Exception) -> list[str]:
+    """Recoge textos del error y de `exc.body` (incluido `metadata.raw` en JSON)."""
+    texts: list[str] = []
+
+    def visit(value: Any) -> None:
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                return
+            texts.append(stripped)
+            if stripped.startswith("{") or stripped.startswith("["):
+                try:
+                    parsed = json.loads(stripped)
+                except (json.JSONDecodeError, TypeError):
+                    return
+                if isinstance(parsed, (dict, list)):
+                    visit(parsed)
+        elif isinstance(value, dict):
+            for item in value.values():
+                visit(item)
+        elif isinstance(value, list):
+            for item in value:
+                visit(item)
+
+    visit(str(exc))
+    visit(getattr(exc, "body", None))
+    return texts
+
+
+def _sanitize_validation_detail(texts: list[str]) -> str:
+    """Extrae la parte estructural del error, elimina datos sensibles y recorta a 200."""
+    chosen = ""
+    for anchor in ("parameters for tool ", "errors: ["):
+        for text in texts:
+            idx = text.lower().find(anchor)
+            if idx != -1:
+                chosen = text[idx:]
+                break
+        if chosen:
+            break
+    if not chosen and texts:
+        chosen = texts[0]
+
+    sanitized = _URL_RE.sub("[url]", chosen)
+    sanitized = _SK_KEY_RE.sub("[clave]", sanitized)
+    sanitized = _BEARER_TOKEN_RE.sub("[credencial]", sanitized)
+    sanitized = _BEARER_WORD_RE.sub("[credencial]", sanitized)
+    sanitized = _GROQ_WORD_RE.sub("[proveedor]", sanitized)
+    sanitized = re.sub(r"\s+", " ", sanitized).strip()
+    return sanitized[:200]
+
+
+def _classify_output_validation_error(
+    provider_name: str,
+    exc: Exception,
+    req: ChatRequest,
+) -> ProviderOutputValidationError | None:
+    """Clasifica en lista blanca un HTTP 400 de validación de salida del modelo."""
+    if getattr(exc, "status_code", None) != 400:
+        return None
+
+    texts = _collect_error_texts(exc)
+    if not texts:
+        return None
+    lowered = [text.lower() for text in texts]
+
+    if req.tools:
+        if not any(marker in text for marker in _TOOL_VALIDATION_MARKERS for text in lowered):
+            return None
+        tool_name: str | None = None
+        for text in texts:
+            match = _TOOL_NAME_RE.search(text)
+            if match:
+                tool_name = match.group(1)
+                break
+        return ProviderOutputValidationError(
+            provider_name,
+            type(exc).__name__,
+            kind="tool_call",
+            tool_name=tool_name,
+            safe_detail=_sanitize_validation_detail(texts),
+        )
+
+    if req.response_schema is not None:
+        if not any(marker in text for marker in _JSON_VALIDATION_MARKERS for text in lowered):
+            return None
+        return ProviderOutputValidationError(
+            provider_name,
+            type(exc).__name__,
+            kind="json_schema",
+            tool_name=None,
+            safe_detail=_sanitize_validation_detail(texts),
+        )
+
+    return None

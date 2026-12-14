@@ -16,6 +16,7 @@ from campaignpilot.llm.providers import (
     ChatResponse,
     Provider,
     ProviderError,
+    ProviderOutputValidationError,
 )
 from campaignpilot.llm.schema import strict_schema
 from campaignpilot.system_c.evidence import PlannedCall
@@ -160,6 +161,35 @@ def redact_with_llm(
         started = clock()
         try:
             response: ChatResponse = provider.chat(request)
+        except ProviderOutputValidationError as error:
+            _append_fallback_events(provider, events_before, trace)
+            if error.kind != "json_schema":
+                trace.append(
+                    TraceStep(
+                        step=len(trace) + 1,
+                        kind="degrade",
+                        verdict="proveedor_error",
+                        model=provider.model,
+                        provider=error.provider,
+                        error_type=error.error_type,
+                        http_status=error.http_status,
+                    )
+                )
+                return None, f"proveedor:{error.error_type}"
+            trace.append(
+                TraceStep(
+                    step=len(trace) + 1,
+                    kind="synthesis",
+                    latency_ms=max(0.0, (clock() - started) * 1000),
+                    verdict="redaccion_invalida",
+                    model=provider.model,
+                    provider=error.provider,
+                    error_type=error.error_type,
+                    http_status=error.http_status,
+                )
+            )
+            incidencias = [{"tipo": "json_schema", "detalle": error.safe_detail}]
+            continue
         except ProviderError as error:
             _append_fallback_events(provider, events_before, trace)
             trace.append(
