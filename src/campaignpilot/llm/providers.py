@@ -385,10 +385,12 @@ _TOOL_VALIDATION_MARKERS = (
     "tool_use_failed",
     "tool call validation failed",
     "failed to call a function",
+    "failed to parse tool call arguments as json",
 )
 _JSON_VALIDATION_MARKERS = (
     "json_validate_failed",
     "failed to validate json",
+    "tool choice is none, but model called a tool",
 )
 _TOOL_NAME_RE = re.compile(r"parameters for tool\s+([A-Za-z0-9_.-]+)", re.IGNORECASE)
 _URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)

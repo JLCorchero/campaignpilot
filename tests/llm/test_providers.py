@@ -512,6 +512,12 @@ def test_t57a_ca1_output_validation_error_truncates_safe_detail_to_200():
             None,
         ),
         (
+            "Error code: "
+            "400 - Upstream error from Groq: Failed to parse tool call arguments as JSON",
+            None,
+            None,
+        ),
+        (
             "Provider returned error",
             {"error": {"code": "tool_use_failed", "message": "tool call failed"}},
             None,
@@ -560,6 +566,11 @@ def test_t57a_ca2_whitelist_detects_tool_call_validation_400(
     ("message", "body"),
     [
         ("Failed to validate JSON against schema", None),
+        (
+            "Error code: "
+            "400 - Upstream error from Groq: Tool choice is none, but model called a tool",
+            None,
+        ),
         (
             "Provider returned error",
             {
@@ -615,6 +626,10 @@ def test_t57a_ca2_whitelist_detects_json_schema_validation_400(provider_type, me
             True,
             False,
         ),
+        # Frontera negativa cruzada: herramienta llamada en síntesis, pero la petición tiene tools.
+        (400, "Tool choice is none, but model called a tool", None, True, False),
+        # Frontera negativa cruzada: JSON de argumentos inválido en petición de síntesis.
+        (400, "Failed to parse tool call arguments as JSON", None, False, True),
         # Frontera negativa cruzada: marcador de json_schema sin response_schema.
         (400, "json_validate_failed", None, False, False),
         # Frontera negativa de estado HTTP: 500 con texto de validación no es 400.
