@@ -65,16 +65,16 @@ Cada fase va en su propia rama (`fase-N-<tema>`) y se fusiona con `main` solo co
   - Las únicas escrituras permitidas fuera son las notas de Obsidian autorizadas en §5, y solo las hace el Orquestador.
   - Cada lanzamiento de Orca fija `--worktree path:/Users/wesk/CampaignPilot`.
   - Barreras técnicas: `.claude/settings.json` (Edit/Write denegados en los proyectos vecinos) y `--worktree` en cada lanzamiento de Orca; el Orquestador revisa `git status` antes de cada commit. `opencode.json` queda como barrera heredada mientras OpenCode exista en la máquina.
-- **Git:** el Orquestador hace los commits de tickets sin preguntar (`test`, `feat`, `fix`, `refactor`, `docs`, `chore`); `push`, operaciones en el remoto y `merge` requieren siempre visto bueno del usuario. Prohibidos `--force`, `--no-verify` y `reset --hard` sin permiso expreso.
+- **Git:** el Orquestador hace los commits de tickets sin preguntar (`test`, `feat`, `fix`, `refactor`, `docs`, `chore`); `push`, operaciones en el remoto y `merge` requieren siempre visto bueno del usuario. Prohibidos `--force`, `--no-verify` y `reset --hard` sin permiso expreso. **Higiene pública:** los mensajes de commit no nombran agentes ni modelos internos (Opus, Haiku, Hydrogen, Neon…) ni llevan líneas `Co-Authored-By`: solo la descripción técnica.
 - **Determinismo:** semillas fijas y desempates totales en cualquier ordenación.
 - **Informes al usuario:** solo lo que influye en una decisión, en 2-5 líneas.
 - El diario técnico vive en Obsidian (`Diarios de Proyectos/CampaignPilot — Diario técnico.md`) y sigue `Estructura Diarios.md`; nunca va al repo. Se actualiza tras cada bloque.
 
 ---
 
-## 5. Protocolo SDD + TDD (v2.3.3)
+## 5. Protocolo SDD + TDD (v2.3.5)
 
-> Core v2.3.3 de la plantilla de Obsidian (`Workflow/Workflow SDD + TDD multi-agente (plantilla).md`), con las reglas propias de este repo.
+> Core v2.3.5 de la plantilla de Obsidian (`Workflow/Workflow SDD + TDD multi-agente (plantilla).md`), con las reglas propias de este repo.
 
 ### Parámetros
 - **Esfuerzo:** todos los agentes en `medium` (`high` solo por orden explícita del usuario), **salvo Gemini 4 Neon al pre-revisar planes y ADR de Opus, que va siempre en `high`** (`gemini-4-neon-high`). Las auditorías de cierre de fase o por lotes van siempre en `medium` (`gemini-4-neon-medium`) y en un **worker diferente** (sesión limpia).
@@ -156,7 +156,7 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 Excepción autorizada de escritura fuera del repo (solo el Orquestador, nunca los workers, y **nunca** la plantilla maestra de `Workflow/` sin permiso del usuario):
 - `~/Documents/Obsidian/Diarios de Proyectos/CampaignPilot — Diario técnico.md` (sigue `Estructura Diarios.md`; se actualiza tras cada bloque).
 - `~/Documents/Obsidian/Stacks Proyectos/CampaignPilot — Stack y servicios.md` (sigue `Plantilla Stack y Servicios.md`; se actualiza al cerrar cada fase).
-- **Cierre público híbrido (al terminar el proyecto y hacer público el repo):** archivar `AGENTS.md` y `MEMORY.md` completos (con el Prompt 1 de ajuste puntual y el Prompt 2 de fase nueva, formato FinRAG/DemandCast) en `~/Documents/Obsidian/AGENTS proyectos terminados/CampaignPilot — Archivo operativo (AGENTS y MEMORY).md`; dejar en GitHub un `AGENTS.md` público minimalista (~20 líneas, agnóstico) y retirar `MEMORY.md` (`git rm` + `.gitignore`). Es la única escritura fuera del repo además de las dos notas anteriores, y se consulta al usuario antes.
+- **Cierre público híbrido (al terminar el proyecto y hacer público el repo):** archivar `AGENTS.md` y `MEMORY.md` completos (con el Prompt 1 de ajuste puntual y el Prompt 2 de fase nueva, formato FinRAG/DemandCast) en `~/Documents/Obsidian/AGENTS proyectos terminados/CampaignPilot — Archivo operativo (AGENTS y MEMORY).md`; dejar en GitHub un `AGENTS.md` público minimalista (~20 líneas, agnóstico) y retirar del repo `MEMORY.md`, `.agents/`, `.claude/`, `opencode.json` y `skills-lock.json` (`git rm` + `.gitignore`). Es la única escritura fuera del repo además de las dos notas anteriores, y se consulta al usuario antes.
 - **Solo lectura antes de proponer pagos o infraestructura:** `~/Documents/Obsidian/Stacks Proyectos/Pagos infraestructuras.md` (se priorizan las suscripciones `Activas` compartibles a coste marginal 0 €; solo se actualiza cuando el usuario confirme un alta, cambio o baja).
 
 ### Skills
