@@ -1,6 +1,6 @@
 # ADR-007 — Decisión de arquitectura tras el benchmark A/B/C
 
-- **Estado:** propuesto (2026-12-14), pendiente de la aprobación del usuario y de la auditoría de cierre de la Fase 5.
+- **Estado:** aceptado (2026-12-14) por el usuario tras la pre-revisión del auditor.
 - **Decisores:** usuario y Orquestador.
 - **Evidencia:** `eval/reports/BENCHMARK.md` (ejecuciones `haiku-test`, `gpt_oss-test`, `gpt_oss-test-B-r3`, `opus-frontier-B` y `opus-frontier-A`), con las reglas de ADR-006 §4 fijadas antes de abrir `test` y la congelación de `eval/config/freeze_v1.json` (commit `49c0e36`). Gasto total del benchmark: 20,62 $.
 - **Pre-revisión:** `docs/phases/audits/T5.8_prerevision_ADR007_neon.md` (APROBADO CON CONDICIONES; condiciones aplicadas en esta versión).
