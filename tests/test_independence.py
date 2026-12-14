@@ -14,6 +14,9 @@ AGENT_DIR = SRC_DIR / "campaignpilot" / "agent"
 DETECTOR_PATH = SRC_DIR / "campaignpilot" / "detector.py"
 PIPELINE_PATH = SRC_DIR / "campaignpilot" / "pipeline.py"
 EVALUATION_DIR = SRC_DIR / "campaignpilot" / "evaluation"
+SQL_AGENT_DIR = SRC_DIR / "campaignpilot" / "sql_agent"
+SYSTEM_C_DIR = SRC_DIR / "campaignpilot" / "system_c"
+API_DIR = SRC_DIR / "campaignpilot" / "api"
 FORBIDDEN_MODULES = (
     "campaignpilot.detector",
     "campaignpilot.pipeline",
@@ -33,9 +36,9 @@ ALLOWED_PROJECT_EXACT = frozenset({"campaignpilot"})
 ALLOWED_PROJECT = ("campaignpilot.contracts",)
 
 
-def _imported_modules(path: Path) -> set[str]:
+def _imported_modules(path: Path, src_dir: Path = SRC_DIR) -> set[str]:
     """Devuelve los módulos absolutos que importa un fichero, resolviendo los imports relativos."""
-    package_parts = list(path.relative_to(SRC_DIR).with_suffix("").parts[:-1])
+    package_parts = list(path.relative_to(src_dir).with_suffix("").parts[:-1])
     modules: set[str] = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
@@ -161,5 +164,126 @@ def test_generador_no_importa_agent():
         for path in files
         for module in _imported_modules(path)
         if _matches_any(module, GENERATOR_FORBIDDEN_AGENT)
+    )
+    assert offending == []
+
+
+def _evaluation_imports_in_runtime(src_dir: Path) -> list[str]:
+    """Lista imports de evaluation en las capas de runtime que deben aislarse."""
+    package = src_dir / "campaignpilot"
+    candidates = [
+        *sorted((package / "api").rglob("*.py")),
+        *sorted((package / "agent").rglob("*.py")),
+        *sorted((package / "llm").rglob("*.py")),
+        package / "config.py",
+    ]
+    forbidden = ("campaignpilot.evaluation",)
+    return sorted(
+        f"{path.name}: {module}"
+        for path in candidates
+        if path.is_file()
+        for module in _imported_modules(path, src_dir)
+        if _matches_any(module, forbidden)
+    )
+
+
+def test_runtime_layers_do_not_import_evaluation():
+    """API, agente, LLM y configuración no dependen del paquete de evaluación."""
+    assert _evaluation_imports_in_runtime(SRC_DIR) == []
+
+
+def test_runtime_evaluation_import_guard_detects_synthetic_import(tmp_path):
+    """El guardia AST detecta un import añadido a un módulo runtime sintético."""
+    src_dir = tmp_path / "src"
+    runtime = src_dir / "campaignpilot" / "api" / "synthetic.py"
+    runtime.parent.mkdir(parents=True)
+    runtime.write_text("from campaignpilot.evaluation import CostLedger\n", encoding="utf-8")
+
+    assert _evaluation_imports_in_runtime(src_dir) == [
+        "synthetic.py: campaignpilot.evaluation",
+        "synthetic.py: campaignpilot.evaluation.CostLedger",
+    ]
+
+
+def test_runtime_scripts_do_not_import_generator_or_scenario_builder():
+    """T5.1 CA-11: los scripts de runtime no dependen de la generación de escenarios."""
+    scripts_dir = Path(__file__).resolve().parents[1] / "scripts"
+    runtime_scripts = ("smoke.py", "precompute.py", "build_space.py")
+    forbidden = ("campaignpilot.generator", "campaignpilot.scenario_builder")
+    offending = sorted(
+        f"{filename}: {module}"
+        for filename in runtime_scripts
+        for path in [scripts_dir / filename]
+        if path.is_file()
+        for module in _imported_modules(path, scripts_dir.parent)
+        if _matches_any(module, forbidden)
+    )
+
+    assert offending == []
+
+
+def test_t52_sql_agent_does_not_import_data_generation_or_evaluation_layers():
+    """El competidor B usa el esquema público, sin importar generador ni escenarios."""
+    forbidden = (
+        "campaignpilot.generator",
+        "campaignpilot.scenarios",
+        "campaignpilot.scenario_builder",
+        "campaignpilot.evaluation",
+    )
+    files = sorted(SQL_AGENT_DIR.rglob("*.py"))
+    assert files, "No se encontraron módulos en sql_agent/"
+    offending = sorted(
+        f"{path.name}: {module}"
+        for path in files
+        for module in _imported_modules(path)
+        if _matches_any(module, forbidden)
+    )
+    assert offending == []
+
+
+def test_t52_api_does_not_import_sql_agent():
+    """La API pública no expone ni activa el competidor B en la demo."""
+    files = sorted(API_DIR.rglob("*.py"))
+    offending = sorted(
+        f"{path.name}: {module}"
+        for path in files
+        for module in _imported_modules(path)
+        if _matches_any(module, ("campaignpilot.sql_agent",))
+    )
+    assert offending == []
+
+
+def test_t53_system_c_does_not_import_forbidden_layers():
+    """T5.3 CA-8: `system_c/` no importa generador, escenarios, evaluation ni `sql_agent`."""
+    forbidden = (
+        "campaignpilot.generator",
+        "campaignpilot.scenarios",
+        "campaignpilot.scenario_builder",
+        "campaignpilot.evaluation",
+        "campaignpilot.sql_agent",
+    )
+    files = sorted(SYSTEM_C_DIR.rglob("*.py"))
+    assert files, "No se encontraron módulos en system_c/"
+    offending = sorted(
+        f"{path.name}: {module}"
+        for path in files
+        for module in _imported_modules(path)
+        if _matches_any(module, forbidden)
+    )
+    assert offending == []
+
+
+def test_t55a1_oracle_does_not_import_forbidden_layers():
+    """T5.5a1 CA-5: `oracle.py` no importa tools, generador, `sql_agent` ni `system_c`."""
+    oracle_path = EVALUATION_DIR / "oracle.py"
+    assert oracle_path.exists(), "Falta src/campaignpilot/evaluation/oracle.py"
+    forbidden = (
+        "campaignpilot.agent.tools",
+        "campaignpilot.generator",
+        "campaignpilot.sql_agent",
+        "campaignpilot.system_c",
+    )
+    offending = sorted(
+        module for module in _imported_modules(oracle_path) if _matches_any(module, forbidden)
     )
     assert offending == []

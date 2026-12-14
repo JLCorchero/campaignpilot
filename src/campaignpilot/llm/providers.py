@@ -1,6 +1,8 @@
 """Adaptadores y composición de proveedores LLM."""
 
 import json
+import re
+from collections.abc import Callable
 from typing import Any, Literal, Protocol
 
 from openai import OpenAI
@@ -75,6 +77,15 @@ class Provider(Protocol):
     def chat(self, req: ChatRequest) -> ChatResponse: ...
 
 
+class _ChatProvider(Protocol):
+    """Campos comunes que necesita el adaptador de chat del SDK."""
+
+    name: str
+    model: str
+    temperature: float | None
+    client: Any
+
+
 class ProviderError(Exception):
     """Error saneado de proveedor, sin conservar el mensaje crudo del SDK."""
 
@@ -83,6 +94,24 @@ class ProviderError(Exception):
         self.error_type = error_type
         self.http_status = http_status
         super().__init__(f"Error de {provider}: {error_type} (HTTP {http_status})")
+
+
+class ProviderOutputValidationError(ProviderError):
+    """Error HTTP 400 de validación de salida del modelo en servidor."""
+
+    def __init__(
+        self,
+        provider: str,
+        error_type: str = "BadRequestError",
+        *,
+        kind: Literal["tool_call", "json_schema"] = "tool_call",
+        tool_name: str | None = None,
+        safe_detail: str = "",
+    ) -> None:
+        super().__init__(provider, error_type, 400)
+        self.kind: Literal["tool_call", "json_schema"] = kind
+        self.tool_name = tool_name
+        self.safe_detail = safe_detail[:200]
 
 
 def is_retryable(error: ProviderError) -> bool:
@@ -123,17 +152,25 @@ class OpenRouterProvider:
 
 
 def _chat(
-    provider: GroqProvider | OpenRouterProvider, req: ChatRequest, *, reasoning_effort: bool
+    provider: _ChatProvider,
+    req: ChatRequest,
+    *,
+    reasoning_effort: bool,
+    extra_body: dict[str, Any] | None = None,
+    inspect_completion: Callable[[Any], None] | None = None,
 ) -> ChatResponse:
     """Convierte una solicitud común al formato del SDK compatible con OpenAI."""
     kwargs: dict[str, Any] = {
         "model": provider.model,
         "messages": [_message_to_sdk(message) for message in req.messages],
-        "temperature": provider.temperature,
         "max_tokens": req.max_tokens,
     }
+    if provider.temperature is not None:
+        kwargs["temperature"] = provider.temperature
     if reasoning_effort:
         kwargs["reasoning_effort"] = "low"
+    if extra_body is not None:
+        kwargs["extra_body"] = extra_body
     if req.tools:
         kwargs["tools"] = [
             {
@@ -158,6 +195,8 @@ def _chat(
 
     try:
         completion = provider.client.chat.completions.create(**kwargs)
+        if inspect_completion is not None:
+            inspect_completion(completion)
         message = completion.choices[0].message
         tool_calls = []
         for call in message.tool_calls or []:
@@ -186,7 +225,12 @@ def _chat(
             provider=provider.name,
             model=provider.model,
         )
+    except ProviderError:
+        raise
     except Exception as exc:
+        output_validation = _classify_output_validation_error(provider.name, exc, req)
+        if output_validation is not None:
+            raise output_validation from None
         raise ProviderError(
             provider.name,
             type(exc).__name__,
@@ -335,3 +379,119 @@ def build_provider_chain(
         if openrouter is not None:
             chain.append(openrouter)
     return FallbackProvider(chain=chain, trace=[])
+
+
+_TOOL_VALIDATION_MARKERS = (
+    "tool_use_failed",
+    "tool call validation failed",
+    "failed to call a function",
+    "failed to parse tool call arguments as json",
+)
+_JSON_VALIDATION_MARKERS = (
+    "json_validate_failed",
+    "failed to validate json",
+    "tool choice is none, but model called a tool",
+)
+_TOOL_NAME_RE = re.compile(r"parameters for tool\s+([A-Za-z0-9_.-]+)", re.IGNORECASE)
+_URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+_SK_KEY_RE = re.compile(r"(?:sk-|gsk_)[A-Za-z0-9_-]*")
+_BEARER_TOKEN_RE = re.compile(r"\bbearer\s+\S+", re.IGNORECASE)
+_BEARER_WORD_RE = re.compile(r"\bbearer\b", re.IGNORECASE)
+_GROQ_WORD_RE = re.compile(r"groq", re.IGNORECASE)
+
+
+def _collect_error_texts(exc: Exception) -> list[str]:
+    """Recoge textos del error y de `exc.body` (incluido `metadata.raw` en JSON)."""
+    texts: list[str] = []
+
+    def visit(value: Any) -> None:
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                return
+            texts.append(stripped)
+            if stripped.startswith("{") or stripped.startswith("["):
+                try:
+                    parsed = json.loads(stripped)
+                except (json.JSONDecodeError, TypeError):
+                    return
+                if isinstance(parsed, (dict, list)):
+                    visit(parsed)
+        elif isinstance(value, dict):
+            for item in value.values():
+                visit(item)
+        elif isinstance(value, list):
+            for item in value:
+                visit(item)
+
+    visit(str(exc))
+    visit(getattr(exc, "body", None))
+    return texts
+
+
+def _sanitize_validation_detail(texts: list[str]) -> str:
+    """Extrae la parte estructural del error, elimina datos sensibles y recorta a 200."""
+    chosen = ""
+    for anchor in ("parameters for tool ", "errors: ["):
+        for text in texts:
+            idx = text.lower().find(anchor)
+            if idx != -1:
+                chosen = text[idx:]
+                break
+        if chosen:
+            break
+    if not chosen and texts:
+        chosen = texts[0]
+
+    sanitized = _URL_RE.sub("[url]", chosen)
+    sanitized = _SK_KEY_RE.sub("[clave]", sanitized)
+    sanitized = _BEARER_TOKEN_RE.sub("[credencial]", sanitized)
+    sanitized = _BEARER_WORD_RE.sub("[credencial]", sanitized)
+    sanitized = _GROQ_WORD_RE.sub("[proveedor]", sanitized)
+    sanitized = re.sub(r"\s+", " ", sanitized).strip()
+    return sanitized[:200]
+
+
+def _classify_output_validation_error(
+    provider_name: str,
+    exc: Exception,
+    req: ChatRequest,
+) -> ProviderOutputValidationError | None:
+    """Clasifica en lista blanca un HTTP 400 de validación de salida del modelo."""
+    if getattr(exc, "status_code", None) != 400:
+        return None
+
+    texts = _collect_error_texts(exc)
+    if not texts:
+        return None
+    lowered = [text.lower() for text in texts]
+
+    if req.tools:
+        if not any(marker in text for marker in _TOOL_VALIDATION_MARKERS for text in lowered):
+            return None
+        tool_name: str | None = None
+        for text in texts:
+            match = _TOOL_NAME_RE.search(text)
+            if match:
+                tool_name = match.group(1)
+                break
+        return ProviderOutputValidationError(
+            provider_name,
+            type(exc).__name__,
+            kind="tool_call",
+            tool_name=tool_name,
+            safe_detail=_sanitize_validation_detail(texts),
+        )
+
+    if req.response_schema is not None:
+        if not any(marker in text for marker in _JSON_VALIDATION_MARKERS for text in lowered):
+            return None
+        return ProviderOutputValidationError(
+            provider_name,
+            type(exc).__name__,
+            kind="json_schema",
+            tool_name=None,
+            safe_detail=_sanitize_validation_detail(texts),
+        )
+
+    return None

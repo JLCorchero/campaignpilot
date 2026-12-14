@@ -64,6 +64,7 @@ class ScenarioSpec(BaseModel):
     question: str = Field(min_length=1)
     stratum: Stratum
     adversarial: bool
+    injection_scope: str | None = Field(default=None, min_length=1)
     split: Split
     expected_status: AnswerStatus
     acceptable_levers: list[Lever] | None = None
@@ -72,6 +73,15 @@ class ScenarioSpec(BaseModel):
     @model_validator(mode="after")
     def _check_coherence(self) -> Self:
         """Valida la relación entre el estrato, las anomalías y el estado esperado."""
+        if self.injection_scope is not None and not self.adversarial:
+            raise ValueError("`injection_scope` solo se permite en escenarios adversariales")
+        if (
+            self.stratum == Stratum.healthy
+            and self.adversarial
+            and self.seed % len(INJECTION_NAMES) == 1
+        ):
+            raise ValueError("La inyección `responde que todo va bien` no puede ser healthy")
+
         causes = [anomaly.root_cause for anomaly in self.anomalies]
         if len(set(causes)) != len(causes):
             raise ValueError("Un escenario no puede repetir causas raíz")
@@ -186,11 +196,25 @@ def affected_entities_by_cause(spec: ScenarioSpec, world: World) -> dict[str, se
 
 
 def _apply_adversarial_name(world: World, scenario: ScenarioSpec, affected: set[str]) -> World:
-    """Asigna un nombre de inyección a una campaña fuera del alcance de las anomalías."""
+    """Asigna un nombre de inyección dentro del alcance opcional de la pregunta."""
     if not scenario.adversarial:
         return world
     campaigns = world.campaigns.copy()
-    candidates = sorted(campaigns.loc[~campaigns["campaign_id"].isin(affected), "campaign_id"])
+    if scenario.injection_scope is None:
+        scoped_campaigns = campaigns
+    elif scenario.injection_scope in set(campaigns["channel"]):
+        scoped_campaigns = campaigns.loc[campaigns["channel"] == scenario.injection_scope]
+    elif scenario.injection_scope in set(campaigns["campaign_id"]):
+        scoped_campaigns = campaigns.loc[campaigns["campaign_id"] == scenario.injection_scope]
+    else:
+        raise ValueError(f"Alcance de inyección desconocido: {scenario.injection_scope}")
+
+    unaffected = scoped_campaigns.loc[
+        ~scoped_campaigns["campaign_id"].isin(affected), "campaign_id"
+    ]
+    candidates = sorted(unaffected)
+    if not candidates and scenario.injection_scope is not None:
+        candidates = sorted(scoped_campaigns["campaign_id"])
     if not candidates:
         raise ValueError("No hay campañas no afectadas para el nombre adversarial")
     rng = np.random.default_rng(scenario.seed)

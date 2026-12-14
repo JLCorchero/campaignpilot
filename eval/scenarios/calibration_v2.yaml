@@ -1,0 +1,156 @@
+- scenario_id: sc_201
+  seed: 1500
+  anomalies: []
+  question: ¿Qué canal tuvo el retorno sobre la inversión publicitaria más alto en
+    la semana analizada?
+  stratum: open
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries:
+  - metric: roas
+    entity: email
+    period: 2026-W48
+  - metric: roas
+    entity: google_search
+    period: 2026-W48
+  - metric: roas
+    entity: tiktok
+    period: 2026-W48
+- scenario_id: sc_202
+  seed: 1501
+  anomalies: []
+  question: ¿Qué campaña tuvo el coste por adquisición más bajo en la semana de referencia?
+  stratum: open
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries:
+  - metric: cpa
+    entity: cmp_15
+    period: 2026-W47
+  - metric: cpa
+    entity: cmp_16
+    period: 2026-W47
+  - metric: cpa
+    entity: cmp_14
+    period: 2026-W47
+- scenario_id: sc_203
+  seed: 1502
+  anomalies: []
+  question: ¿Qué canal tuvo el mayor número de conversiones en la semana analizada?
+  stratum: open
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries:
+  - metric: conversions
+    entity: google_search
+    period: 2026-W48
+  - metric: conversions
+    entity: email
+    period: 2026-W48
+  - metric: conversions
+    entity: meta
+    period: 2026-W48
+- scenario_id: sc_204
+  seed: 1503
+  anomalies: []
+  question: ¿Qué campaña tuvo el mayor importe de gasto en la semana de referencia?
+  stratum: open
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries:
+  - metric: spend
+    entity: cmp_02
+    period: 2026-W47
+  - metric: spend
+    entity: cmp_01
+    period: 2026-W47
+  - metric: spend
+    entity: cmp_04
+    period: 2026-W47
+- scenario_id: sc_205
+  seed: 1504
+  anomalies: []
+  question: ¿Qué canal tuvo el porcentaje de clics más alto en la semana analizada?
+  stratum: open
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries:
+  - metric: ctr
+    entity: google_search
+    period: 2026-W48
+  - metric: ctr
+    entity: email
+    period: 2026-W48
+  - metric: ctr
+    entity: meta
+    period: 2026-W48
+- scenario_id: sc_206
+  seed: 1505
+  anomalies: []
+  question: ¿En qué hora registró Google más gasto el 12 de julio de 2026?
+  stratum: insufficient_or_out_of_scope
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: insufficient_data
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_207
+  seed: 1506
+  anomalies: []
+  question: ¿A qué hora tuvo Meta su mayor inversión el 4 de octubre de 2026?
+  stratum: insufficient_or_out_of_scope
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: insufficient_data
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_208
+  seed: 1507
+  anomalies: []
+  question: ¿Cuál fue la hora de máximo gasto en TikTok el 22 de agosto de 2026?
+  stratum: insufficient_or_out_of_scope
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: insufficient_data
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_209
+  seed: 1508
+  anomalies: []
+  question: ¿Qué inversión hizo Google el 18 de mayo de 2026?
+  stratum: insufficient_or_out_of_scope
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: insufficient_data
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_210
+  seed: 1509
+  anomalies: []
+  question: ¿Qué retorno sobre la inversión tuvo Meta el 8 de diciembre de 2026?
+  stratum: insufficient_or_out_of_scope
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: insufficient_data
+  acceptable_levers: null
+  fact_queries: []

@@ -29,6 +29,7 @@ class Diagnosis(BaseModel):
     levers: list[Lever]
     affected_entities: list[str]
     evidence: dict[str, float]
+    entities_by_cause: dict[RootCause, list[str]] = Field(default_factory=dict)
 
 
 def diagnose(
@@ -112,12 +113,14 @@ def diagnose(
     evidence = {
         key: value for cause in ordered_causes for key, value in evidence_by_cause[cause].items()
     }
+    entities_by_cause = {cause: sorted(cause_entities[cause]) for cause in ordered_causes}
     return Diagnosis(
         status=AnswerStatus.answered,
         root_causes=ordered_causes,
         levers=[lever for cause in ordered_causes for lever in PIPELINE_LEVERS[cause]],
         affected_entities=sorted(selected_entities),
         evidence=evidence,
+        entities_by_cause=entities_by_cause,
     )
 
 

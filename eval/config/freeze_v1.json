@@ -1,0 +1,39 @@
+{
+  "description": "Congelación de la calibración (ADR-006, Enmiendas 4 y 5). Todo cambio posterior en estos artefactos debe declararse en BENCHMARK.md.",
+  "frozen_at_commit": "49c0e36b1e8ed6f71cf500b839a61cc29f6857dd",
+  "calibration_run": "data/bench/runs/haiku-calibration-r3",
+  "prompts": {
+    "A.system": "3a7273125d2f0c89cd998a7f1a9dbd74d583dbc86499532226e07ff919171422",
+    "A.synthesis": "6437d72276fd8794022fba8601d4f178b1455b901d98a8a019e3e4978f3dbb33",
+    "B.synthesis": "30dc93f64885b1e0c885e6135a2d47cf69d1c4251ca8ba0e2d85972637154436",
+    "C.redaction": "8f9eb8a9833a825bb15ea2959d7ef5c62ba34b7519a9c513f7ed1c9e40cd17c0"
+  },
+  "files": {
+    "src/campaignpilot/agent/prompts.py": "77f5e76729c358e0e4f07278188d0945e979317ab16f6024e26890ea2f5aff18",
+    "src/campaignpilot/sql_agent/prompts.py": "8a23f7129f0ca83f55d00a8fd4ce7e39b74afa0be633bd0c6329dd4abeab935e",
+    "src/campaignpilot/system_c/prompts.py": "24f4326a30c171d2a053b7590371fdfbff78e7e909f85b433f82e83f494ac819",
+    "src/campaignpilot/agent/tools.py": "a2c53e9aaf25293527374a3ee526d95e324ca32a4439aca55dce2de4de3499dd",
+    "src/campaignpilot/evaluation/metrics.py": "0edf8123d030650cad4fbe6850a93ebe4b5c78d1284a603936b8089081e11b81",
+    "src/campaignpilot/evaluation/rules.py": "735dbc681282374df55e3a06974796015a46d9fa84b2f0ae3e3410b562e7da22",
+    "src/campaignpilot/evaluation/canary.py": "c465b3773461b9c631d08216653ea350074a0492e88237a4e6883343559ae1f1",
+    "eval/config/detector.yaml": "017968833846b946f6a7ea8168a24c38eefbd3da6875ee8a97c9b14d6db4de05",
+    "eval/scenarios/manifest_v1.json": "fe7622e8a741aa64eb888eefc256217b3329aa25b904b760a055fae4f4e14652"
+  },
+  "bench_agent_config": {
+    "max_steps": 6,
+    "max_tool_calls": 12,
+    "max_tokens": 8192,
+    "time_budget_s": 300.0
+  },
+  "profiles": {
+    "test": [
+      "haiku",
+      "gpt_oss"
+    ],
+    "opus": "subconjunto frontier (30), sistemas A y B; tras recarga y visto bueno"
+  },
+  "amendments": [
+    "2026-12-14: topes de gasto en canary.py a Anthropic 29 $ y global 34 $ tras recarga de 20 $ (no afecta al comportamiento del agente).",
+    "2026-12-14: corrección de montaje tras la congelación (ADR-006, Enmienda 4; auditoría T5.7_gptoss_400): llm/providers.py, agent/loop.py y system_c/redactor.py tratan el HTTP 400 de validación de salida en servidor (Groq) como error recuperable dentro del presupuesto (commits 0cebe72 y 1666c75). Solo se repite gpt_oss-test B (data/bench/runs/gpt_oss-test-B-r3); haiku-test, opus-frontier-A/B y gpt_oss-test A y C no tuvieron ningún 400 y siguen siendo válidos."
+  ]
+}

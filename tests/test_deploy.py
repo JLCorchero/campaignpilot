@@ -104,7 +104,15 @@ def test_ca7_clave_de_evaluacion_fuera_del_despliegue(bundle):
     textos += [
         p.read_text(encoding="utf-8", errors="ignore") for p in bundle.rglob("*") if p.is_file()
     ]
-    assert all("EVAL_LLM_API_KEY" not in t for t in textos)
+    for nombre in ("EVAL_LLM_API_KEY", "EVAL_ANTHROPIC_API_KEY", "EVAL_OPENROUTER_API_KEY"):
+        assert all(nombre not in t for t in textos), nombre
+
+
+def test_t50a2_paquete_no_incluye_el_codigo_de_evaluacion_de_pago(bundle):
+    """El Space no lleva `campaignpilot.evaluation` (proveedor de pago, coste y clave)."""
+    paquete = bundle / "src" / "campaignpilot"
+    assert (paquete / "api").is_dir()  # el paquete sí contiene el runtime
+    assert not (paquete / "evaluation").exists()
 
 
 def test_ca6_short_description_del_space_cabe_en_60_caracteres(bundle):

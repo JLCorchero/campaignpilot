@@ -57,6 +57,59 @@ print(cache_key('groq', 'modelo-test', req))
     assert result.stdout.strip() == _EXPECTED_KEY
 
 
+def test_cache_key_keeps_legacy_identity_when_extra_is_none(request_sample):
+    """Añadir parámetros opcionales no invalida las entradas existentes de la demo."""
+    assert cache_key("groq", "modelo-test", request_sample, extra=None) == _EXPECTED_KEY
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"provider": {"order": ["route-b"], "allow_fallbacks": False}},
+        {"reasoning": {"effort": "high"}},
+    ],
+)
+def test_cache_key_includes_bench_route_and_reasoning(request_sample, extra):
+    """La ruta o el razonamiento distintos producen una entrada de caché distinta."""
+    baseline = {
+        "provider": {"order": ["route-a"], "allow_fallbacks": False},
+        "reasoning": {"effort": "low"},
+    }
+
+    assert cache_key("bench", "modelo-test", request_sample, extra=extra) != cache_key(
+        "bench", "modelo-test", request_sample, extra=baseline
+    )
+
+
+def test_cached_provider_uses_inner_cache_extra(tmp_path, request_sample):
+    """El wrapper incorpora cache_extra al separar llamadas con la misma petición."""
+
+    class InnerProvider:
+        name = "bench"
+        model = "modelo-test"
+
+        def __init__(self, route):
+            self.cache_extra = {"provider": {"order": [route], "allow_fallbacks": False}}
+            self.calls = 0
+
+        def chat(self, req):
+            self.calls += 1
+            return ChatResponse(
+                content=self.cache_extra["provider"]["order"][0],
+                provider=self.name,
+                model=self.model,
+            )
+
+    first_inner = InnerProvider("route-a")
+    second_inner = InnerProvider("route-b")
+    CachedProvider(first_inner, tmp_path).chat(request_sample)
+    second_response = CachedProvider(second_inner, tmp_path).chat(request_sample)
+
+    assert first_inner.calls == second_inner.calls == 1
+    assert second_response.content == "route-b"
+    assert len(list(tmp_path.glob("*.json"))) == 2
+
+
 @pytest.mark.parametrize(
     ("field", "replacement"),
     [
@@ -165,3 +218,60 @@ def test_cached_provider_separates_same_request_for_different_models(tmp_path, r
 
     assert len(first_inner.requests) == len(second_inner.requests) == 1
     assert len(list(tmp_path.glob("*.json"))) == 2
+
+
+def test_t56a_ca4_cached_provider_defaults_scope_to_none_and_keeps_legacy_key(
+    tmp_path, request_sample
+):
+    """T5.6a CA-4: `scope` por defecto es `None` y conserva la clave literal de la demo."""
+    response = ChatResponse(content="ok", provider="groq", model="modelo-test")
+    inner = ScriptedProvider([response])
+    # La clave literal de la demo se calculó con proveedor «groq» y modelo «modelo-test».
+    inner.name = "groq"
+    inner.model = "modelo-test"
+    cached = CachedProvider(inner, tmp_path)
+
+    assert getattr(cached, "scope", "MISSING") is None
+    cached.chat(request_sample)
+    assert (tmp_path / f"{_EXPECTED_KEY}.json").is_file()
+
+
+def test_t56a_ca4_cached_provider_separates_entries_when_scope_is_set(tmp_path, request_sample):
+    """T5.6a CA-4: un `scope` distinto evita compartir caché para la misma petición."""
+    responses = [
+        ChatResponse(content="r1", provider="groq", model="modelo-test"),
+        ChatResponse(content="r2", provider="groq", model="modelo-test"),
+    ]
+    inner = ScriptedProvider(responses)
+    cached = CachedProvider(inner, tmp_path)
+
+    cached.scope = "sc_001"
+    first = cached.chat(request_sample)
+    cached.scope = "sc_002"
+    second = cached.chat(request_sample)
+
+    assert len(inner.requests) == 2
+    assert first.content == "r1"
+    assert second.content == "r2"
+    assert len(list(tmp_path.glob("*.json"))) == 2
+
+
+def test_t56a_ca4_restoring_scope_to_none_uses_legacy_key(tmp_path, request_sample):
+    """T5.6a CA-4: al restaurar `scope=None`, se vuelve a usar la clave legacy sin scope."""
+    responses = [
+        ChatResponse(content="scoped", provider="groq", model="modelo-test"),
+        ChatResponse(content="legacy", provider="groq", model="modelo-test"),
+    ]
+    inner = ScriptedProvider(responses)
+    inner.name = "groq"
+    inner.model = "modelo-test"
+    cached = CachedProvider(inner, tmp_path)
+
+    cached.scope = "sc_001"
+    cached.chat(request_sample)
+    cached.scope = None
+    second = cached.chat(request_sample)
+
+    assert len(inner.requests) == 2
+    assert second.content == "legacy"
+    assert (tmp_path / f"{_EXPECTED_KEY}.json").is_file()

@@ -17,7 +17,7 @@ Es el proyecto 3 de un portfolio de AI Engineer orientado a 2027. Diseño comple
 ## 2. Invariantes no negociables
 
 1. **Coste 0 € en el producto y en la demo.**
-   - LLM de capa gratuita: Groq (principal) y OpenRouter `:free` como respaldo de la demo (ADR-005). Siempre con `temperature=0` y salida estructurada.
+   - LLM de capa gratuita: Groq (principal) y OpenRouter `:free` como respaldo de la demo (ADR-005). Siempre con `temperature=0` y salida estructurada (única excepción: los modelos de Claude del benchmark, que la rechazan; ADR-006, Enmienda 1).
    - Se usan los SDK oficiales, sin reintentos ocultos y con caché local.
    - **Excepción solo para la evaluación:** el benchmark usa un modelo de pago fijo. El modelo, la estimación y el tope de gasto los aprueba el usuario antes del primer gasto (ADR-001).
 2. **Bucle de agente propio.** Sin LangChain, LangGraph ni frameworks de agentes.
@@ -64,17 +64,17 @@ Cada fase va en su propia rama (`fase-N-<tema>`) y se fusiona con `main` solo co
   - Las únicas lecturas permitidas fuera del proyecto son las skills globales (`~/.agents/skills/`, además de `.agents/skills/` en el repo) y, solo para el Orquestador, las notas de Obsidian autorizadas en §5 («Documentación del proyecto en Obsidian»).
   - Las únicas escrituras permitidas fuera son las notas de Obsidian autorizadas en §5, y solo las hace el Orquestador.
   - Cada lanzamiento de Orca fija `--worktree path:/Users/wesk/CampaignPilot`.
-  - Barreras técnicas: `opencode.json` (`external_directory` denegado) y `.claude/settings.json` (Edit/Write denegados en los proyectos vecinos).
-- **Git:** el Orquestador hace los commits de tickets sin preguntar (`test`, `feat`, `fix`, `refactor`, `docs`, `chore`); `push`, operaciones en el remoto y `merge` requieren siempre visto bueno del usuario. Prohibidos `--force`, `--no-verify` y `reset --hard` sin permiso expreso.
+  - Barreras técnicas: `.claude/settings.json` (Edit/Write denegados en los proyectos vecinos) y `--worktree` en cada lanzamiento de Orca; el Orquestador revisa `git status` antes de cada commit. `opencode.json` queda como barrera heredada mientras OpenCode exista en la máquina.
+- **Git:** el Orquestador hace los commits de tickets sin preguntar (`test`, `feat`, `fix`, `refactor`, `docs`, `chore`); `push`, operaciones en el remoto y `merge` requieren siempre visto bueno del usuario. Prohibidos `--force`, `--no-verify` y `reset --hard` sin permiso expreso. **Higiene pública:** los mensajes de commit no nombran agentes ni modelos internos (Opus, Haiku, Hydrogen, Neon…) ni llevan líneas `Co-Authored-By`: solo la descripción técnica.
 - **Determinismo:** semillas fijas y desempates totales en cualquier ordenación.
 - **Informes al usuario:** solo lo que influye en una decisión, en 2-5 líneas.
 - El diario técnico vive en Obsidian (`Diarios de Proyectos/CampaignPilot — Diario técnico.md`) y sigue `Estructura Diarios.md`; nunca va al repo. Se actualiza tras cada bloque.
 
 ---
 
-## 5. Protocolo SDD + TDD (v2.3.3)
+## 5. Protocolo SDD + TDD (v2.3.5)
 
-> Core v2.3.3 de la plantilla de Obsidian (`Workflow/Workflow SDD + TDD multi-agente (plantilla).md`), con las reglas propias de este repo.
+> Core v2.3.5 de la plantilla de Obsidian (`Workflow/Workflow SDD + TDD multi-agente (plantilla).md`), con las reglas propias de este repo.
 
 ### Parámetros
 - **Esfuerzo:** todos los agentes en `medium` (`high` solo por orden explícita del usuario), **salvo Gemini 4 Neon al pre-revisar planes y ADR de Opus, que va siempre en `high`** (`gemini-4-neon-high`). Las auditorías de cierre de fase o por lotes van siempre en `medium` (`gemini-4-neon-medium`) y en un **worker diferente** (sesión limpia).
@@ -99,8 +99,8 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 |---|---|---|---|
 | Orquestador | Claude Opus 5.5 (`claude-opus-5-5`, medium) | Claude Code | SPEC, criterios de aceptación, revisión de tests, enrutamiento, YAGNI, smoke, commits, merges, MEMORY.md y notas de Obsidian |
 | Implementador A | Claude Haiku 5.5 (`claude-haiku-5-5`) | Subagente de Opus; worker de Orca (`--agent claude --model claude-haiku-5-5`) si la tarea es larga o visible | 1-3 ficheros de un módulo, lógica pura, fixtures, docs acotadas |
-| Implementador B | GPT-6 Luna | OpenCode, worker de Orca (`--agent opencode`) | Varios módulos, integraciones, esquemas complejos, contexto > 200 KB |
-| Documentador | GPT-6 Luna (o Haiku 5.5 si es corto) | Igual que el implementador | Docstrings y guías si cambia la API o el CLI; el README principal lo redacta Opus |
+| Implementador B | Gemini 4 Hydrogen (`gemini-4-hydrogen-medium`) | Worker de Orca: `orca agent launch --agent antigravity --model gemini-4-hydrogen-medium --surface terminal --worktree path:/Users/wesk/CampaignPilot` | Varios módulos, integraciones, esquemas complejos, contexto > 200 KB. Comparte cuota con Neon: si se agota, el respaldo es Haiku con el ticket troceado y la auditoría nunca se pospone |
+| Documentador | Hydrogen medium (o Haiku 5.5 si es corto) | Igual que el implementador | Docstrings y guías si cambia la API o el CLI; el README principal lo redacta Opus |
 | Auditor | Gemini 4 Neon (`gemini-4-neon-high` en planes y ADR; `gemini-4-neon-medium` en auditorías) | Worker de Orca: `orca agent launch --agent antigravity --model <gemini-4-neon-high \| gemini-4-neon-medium> --surface terminal --worktree path:/Users/wesk/CampaignPilot`; para auditar, **un worker distinto** del de la pre-revisión; informe en `docs/phases/audits/` | Pre-revisión de planes y ADR de Opus (`high`) y auditoría de cierre de fase o por lotes en sesión limpia (`medium`). Formato: veredicto (APROBADO / APROBADO CON CONDICIONES / BLOQUEADO), hallazgos `P0/P1/P2` × `aplicable-directo`/`escalar` y 2-3 preguntas de desafío. Nunca un «todo bien» sin mejoras |
 
 - Los workers no hacen commit ni merge, no tocan rutas protegidas y no escriben fuera del repo. Informan con `worker_done` (incluida la salida de los tests) o con `ask`.
@@ -112,6 +112,7 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 - **Lint antes de todo commit:** ningún commit sin `ruff check` y `ruff format --check` en verde, también los `test(T<N>)` en rojo. Salvo esos, todo commit (incluidos `chore` y `docs` con código) pasa `make check` completo.
 - **Commits por ruta explícita:** el Orquestador hace `git add <rutas del ticket>`. Nunca usa `git commit -a` ni `git add .` mientras haya trabajo sin commitear de otro worker.
 - No se envían mensajes adicionales a un worker ocupado.
+- Los workers nunca usan preguntas interactivas (Orca no deja que otro agente las conteste): escriben el `ask` en su informe y paran.
 - **Cortafuegos:** tras 2 rondas fallidas se cambia de A a B (o al revés) y se trocea la tarea. Si vuelve a fallar, se consulta al usuario.
 
 ### Consulta obligatoria al usuario
@@ -133,6 +134,7 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
    - **frontera negativa:** todo límite, tope o valor derivado lleva un caso negativo de frontera que caería si se quitara el límite o se escribiera el literal (se comprueba por mutación barata);
    - **bordes por rama de código:** cada denominador que pueda ser 0, cada campo validado (p. ej. `entity.base` y cada corte) y cada tipo de entrada tienen su caso, parametrizado; no se exige el producto cartesiano de dimensiones;
    - **fixtures con señal:** los datos de los casos positivos producen variación real (nada de métricas constantes que hacen pasar un stub).
+   - **coherencia cruzada:** el montaje y las entradas de cada test cumplen las reglas de los demás CA del mismo ticket (p. ej. no usar una función que otro CA prohíbe, crear los datos antes del objeto que los fija, normalizar el texto igual en el test y en la búsqueda). El Orquestador ejecuta cada test de forma aislada y lee su montaje antes del commit `test(...)`.
 
    Si los aprueba, commit `test(T<N>): tests en rojo (Entrega 1)`.
 3. **Verde (y refactor).** Implementación mínima. Si un test se cae por una regla de la spec (no por la implementación), el worker para y hace un `ask`; el Orquestador decide si cambia la spec (con el usuario) o el test. Se permite refactorizar en verde sin alterar contratos ni tests; cambiar un test exige un `ask`. Los cambios que solo son de formato del linter se declaran.
@@ -154,14 +156,15 @@ Un ticket puede autorizar de forma expresa una ruta protegida concreta a su work
 Excepción autorizada de escritura fuera del repo (solo el Orquestador, nunca los workers, y **nunca** la plantilla maestra de `Workflow/` sin permiso del usuario):
 - `~/Documents/Obsidian/Diarios de Proyectos/CampaignPilot — Diario técnico.md` (sigue `Estructura Diarios.md`; se actualiza tras cada bloque).
 - `~/Documents/Obsidian/Stacks Proyectos/CampaignPilot — Stack y servicios.md` (sigue `Plantilla Stack y Servicios.md`; se actualiza al cerrar cada fase).
-- **Cierre público híbrido (al terminar el proyecto y hacer público el repo):** archivar `AGENTS.md` y `MEMORY.md` completos (con el Prompt 1 de ajuste puntual y el Prompt 2 de fase nueva, formato FinRAG/DemandCast) en `~/Documents/Obsidian/AGENTS proyectos terminados/CampaignPilot — Archivo operativo (AGENTS y MEMORY).md`; dejar en GitHub un `AGENTS.md` público minimalista (~20 líneas, agnóstico) y retirar `MEMORY.md` (`git rm` + `.gitignore`). Es la única escritura fuera del repo además de las dos notas anteriores, y se consulta al usuario antes.
+- **Cierre público híbrido (al terminar el proyecto y hacer público el repo):** archivar `AGENTS.md` y `MEMORY.md` completos (con el Prompt 1 de ajuste puntual y el Prompt 2 de fase nueva, formato FinRAG/DemandCast) en `~/Documents/Obsidian/AGENTS proyectos terminados/CampaignPilot — Archivo operativo (AGENTS y MEMORY).md`; dejar en GitHub un `AGENTS.md` público minimalista (~20 líneas, agnóstico) y retirar del repo `MEMORY.md`, `.agents/`, `.claude/`, `opencode.json` y `skills-lock.json` (`git rm` + `.gitignore`). Es la única escritura fuera del repo además de las dos notas anteriores, y se consulta al usuario antes.
 - **Solo lectura antes de proponer pagos o infraestructura:** `~/Documents/Obsidian/Stacks Proyectos/Pagos infraestructuras.md` (se priorizan las suscripciones `Activas` compartibles a coste marginal 0 €; solo se actualiza cuando el usuario confirme un alta, cambio o baja).
 
 ### Skills
 - Cada ticket nombra las skills que el worker lee antes de la Entrega 1 (`.agents/skills/<x>/SKILL.md`).
 - `AGENTS.md` y `SPEC.md` prevalecen sobre la skill. Una skill nunca justifica una dependencia nueva: las de producción requieren ADR; las de desarrollo/test, aprobación del usuario y registro en `MEMORY.md`.
 - Se excluyen las skills que envían código o datos a servicios externos.
-- Las skills de diseño de UI se valorarán en las Fases 4 y 6.
 - **Skills instaladas y cuándo se cargan (obligatorio en el prompt de cada worker):**
   - `python-testing-patterns`: **en todos los tickets con código**, antes de la Entrega 1. Prevalecen nuestras reglas: no se usan mocks que sustituyan la lógica bajo test, y `hypothesis`, `freezegun` o `pytest-cov` solo entran con una dependencia aprobada.
   - `pydantic`: en todo ticket que toque modelos, configuración, contratos, esquemas JSON o la API. Se leen solo las secciones que apliquen (Validators, Settings Management, Serialization, JSON Schema Generation, Custom Errors, Testing Strategies). Se ignoran las de v1, Django y SQLAlchemy.
+  - `fastapi`: tickets de `src/campaignpilot/api/`. Rutas síncronas mientras el trabajo sea bloqueante; sin Asyncer, OpenTelemetry, `fastapi run` ni `app.frontend()`.
+  - `accessibility` (WCAG 2.2 AA), `frontend-design` y `seo`: solo en tickets de UI. `frontend-design` queda subordinada a la identidad de TU.3 (tokens, validador de paleta) y `seo` se limita a `web/index.html` y `web/public/` (Open Graph y Twitter Card). Se ignoran sus herramientas externas y MCP de navegador: la verificación visual la hace el Orquestador.

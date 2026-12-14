@@ -25,7 +25,10 @@ from campaignpilot.detector import load_detector_config
 from campaignpilot.llm.providers import ChatResponse, ScriptedProvider, ToolCall
 from campaignpilot.pipeline import run_pipeline
 from campaignpilot.scenarios import load_scenarios, materialize
+from campaignpilot.sql_agent.toolkit import build_sql_toolkit
 from campaignpilot.store import load_world
+from campaignpilot.system_c.redactor import RedactionDraft
+from campaignpilot.system_c.run import run_system_c
 
 SCENARIOS = Path(__file__).resolve().parents[1] / "eval" / "scenarios" / "scenarios_v0.yaml"
 
@@ -48,6 +51,8 @@ def main() -> None:
         )
     answer = agent_layer_smoke()
     loop_smoke(answer)
+    sql_agent_smoke()
+    system_c_smoke()
 
 
 def _ref(ledger: EvidenceLedger, evidence_id: str) -> EvidenceRef:
@@ -148,6 +153,127 @@ def loop_smoke(answer: AgentAnswer) -> None:
         raise SystemExit(f"Smoke del bucle: respuesta degradada ({run.degraded_reason})")
     tools = [step.tool for step in run.trace if step.kind == "tool"]
     print(f"bucle A · {len(run.trace)} pasos de traza · herramientas={tools} · verificado")
+
+
+def sql_agent_smoke() -> None:
+    """sc_001: bucle de B (run_sql + record_fact + síntesis) con ScriptedProvider offline."""
+    spec = next(s for s in load_scenarios(SCENARIOS) if s.scenario_id == "sc_001")
+    world, _ = materialize(spec)
+    conn = load_world(world)
+    answer = AgentAnswer(
+        status=AnswerStatus.answered,
+        root_causes=[RootCause.cpc_increase],
+        claims=[
+            Claim(
+                text_template="El CPA de cmp_06 en 2026-W48 fue {ev_1}.",
+                refs=[
+                    EvidenceRef(
+                        evidence_id="ev_1",
+                        metric="cpa",
+                        entity="cmp_06",
+                        period="2026-W48",
+                    )
+                ],
+            )
+        ],
+        actions=[
+            Action(
+                lever=Lever.adjust_bid,
+                target_entity="cmp_06",
+                evidence_ids=["ev_1"],
+                requires_human=True,
+            )
+        ],
+    )
+    script = [
+        ChatResponse(
+            tool_calls=[
+                ToolCall(
+                    id="sql-1",
+                    name="run_sql",
+                    arguments={
+                        "sql": (
+                            "SELECT ROUND(SUM(spend) / NULLIF(SUM(conversions), 0), 2) AS cpa "
+                            "FROM ad_metrics_daily "
+                            "WHERE campaign_id = 'cmp_06' "
+                            "AND date BETWEEN DATE '2026-11-23' AND DATE '2026-11-29'"
+                        )
+                    },
+                ),
+                ToolCall(
+                    id="fact-1",
+                    name="record_fact",
+                    arguments={
+                        "facts": [
+                            {
+                                "query_id": "q_1",
+                                "row": 0,
+                                "column": "cpa",
+                                "metric": "cpa",
+                                "entity": "cmp_06",
+                                "period": "2026-W48",
+                            }
+                        ]
+                    },
+                ),
+            ],
+            provider="scripted",
+            model="smoke",
+        ),
+        ChatResponse(content=None, provider="scripted", model="smoke"),
+        ChatResponse(content=answer.model_dump_json(), provider="scripted", model="smoke"),
+    ]
+    try:
+        channels = dict(conn.execute("SELECT campaign_id, channel FROM campaigns").fetchall())
+        toolkit, _session = build_sql_toolkit(conn)
+        run = run_agent(spec.question, conn, channels, ScriptedProvider(script), toolkit=toolkit)
+    finally:
+        conn.close()
+    if run.answer != answer or run.degraded_reason is not None:
+        raise SystemExit(f"Smoke de B: respuesta degradada ({run.degraded_reason})")
+    if not verify(run.answer, run.ledger, channels).ok:
+        raise SystemExit("Smoke de B: la respuesta no queda verificada")
+    tools = [step.tool for step in run.trace if step.kind == "tool"]
+    print(f"bucle B · {len(run.trace)} pasos de traza · herramientas={tools} · verificado")
+
+
+def system_c_smoke() -> None:
+    """sc_001: pipeline C completo con redactor y ScriptedProvider offline."""
+    spec = next(s for s in load_scenarios(SCENARIOS) if s.scenario_id == "sc_001")
+    world, _ = materialize(spec)
+    conn = load_world(world)
+    config = load_detector_config()
+    try:
+        channels = dict(conn.execute("SELECT campaign_id, channel FROM campaigns").fetchall())
+        null_run = run_system_c(spec.question, conn, channels, None, config)
+        ev = null_run.ledger.get("ev_1")
+        draft = RedactionDraft(
+            claims=[
+                Claim(
+                    text_template=(
+                        f"El {ev.metric} de {ev.entity} en {ev.period} fue {{{ev.evidence_id}}}."
+                    ),
+                    refs=[
+                        EvidenceRef(
+                            evidence_id=ev.evidence_id,
+                            metric=ev.metric,
+                            entity=ev.entity,
+                            period=ev.period,
+                        )
+                    ],
+                )
+            ]
+        )
+        provider = ScriptedProvider(
+            [ChatResponse(content=draft.model_dump_json(), provider="scripted", model="smoke")]
+        )
+        run = run_system_c(spec.question, conn, channels, provider, config)
+    finally:
+        conn.close()
+    if run.degraded_reason is not None or not verify(run.answer, run.ledger, channels).ok:
+        raise SystemExit(f"Smoke de C: respuesta no verificada ({run.degraded_reason})")
+    causes = [cause.value for cause in run.answer.root_causes]
+    print(f"pipeline C · estado={run.answer.status.value} · causas={causes} · verificado")
 
 
 if __name__ == "__main__":
