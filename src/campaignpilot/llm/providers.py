@@ -95,6 +95,24 @@ class ProviderError(Exception):
         super().__init__(f"Error de {provider}: {error_type} (HTTP {http_status})")
 
 
+class ProviderOutputValidationError(ProviderError):
+    """Error HTTP 400 de validación de salida del modelo en servidor."""
+
+    def __init__(
+        self,
+        provider: str,
+        error_type: str = "BadRequestError",
+        *,
+        kind: Literal["tool_call", "json_schema"] = "tool_call",
+        tool_name: str | None = None,
+        safe_detail: str = "",
+    ) -> None:
+        super().__init__(provider, error_type, 400)
+        self.kind: Literal["tool_call", "json_schema"] = kind
+        self.tool_name = tool_name
+        self.safe_detail = safe_detail
+
+
 def is_retryable(error: ProviderError) -> bool:
     """Indica si el error permite intentar el siguiente proveedor."""
     return error.http_status == 429 or (

@@ -17,6 +17,7 @@ from campaignpilot.llm.providers import (
     GroqProvider,
     OpenRouterProvider,
     ProviderError,
+    ProviderOutputValidationError,
     ToolCall,
     ToolSchema,
     Usage,
@@ -30,9 +31,10 @@ from campaignpilot.llm.providers import (
 class FakeSDKError(Exception):
     """Excepción con forma mínima de un error del SDK."""
 
-    def __init__(self, message, status_code=None):
+    def __init__(self, message, status_code=None, body=None):
         super().__init__(message)
         self.status_code = status_code
+        self.body = body
 
 
 class FakeCompletions:
@@ -435,3 +437,230 @@ class _T49bClient:
             )
 
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=create))
+
+
+# --- T5.7a: HTTP 400 de validación de salida del modelo en servidor ---
+
+
+def test_t57a_ca1_output_validation_error_contract_and_no_fallback():
+    """CA-1: hereda de ProviderError, http_status=400, no reintentable y sin cuerpo crudo."""
+    raw_secret = "sk-crudo-secreto"
+    error = ProviderOutputValidationError(
+        "openrouter",
+        "BadRequestError",
+        kind="tool_call",
+        tool_name="record_fact",
+        safe_detail="parameters for tool record_fact did not match schema",
+    )
+
+    assert isinstance(error, ProviderError)
+    assert error.http_status == 400
+    assert is_retryable(error) is False
+    assert error.kind == "tool_call"
+    assert error.tool_name == "record_fact"
+    assert len(error.safe_detail) <= 200
+    assert raw_secret not in str(error)
+    assert raw_secret not in error.error_type
+
+    second_calls = []
+
+    class FailingProvider:
+        name = "openrouter"
+        model = "m1"
+
+        def chat(self, req):
+            del req
+            raise error
+
+    class WorkingProvider:
+        name = "groq"
+        model = "m2"
+
+        def chat(self, req):
+            second_calls.append(req)
+            return ChatResponse(content="no debe usarse", provider=self.name, model=self.model)
+
+    with pytest.raises(ProviderOutputValidationError):
+        FallbackProvider([FailingProvider(), WorkingProvider()], []).chat(make_request())
+    assert second_calls == []
+
+
+def test_t57a_ca1_output_validation_error_truncates_safe_detail_to_200():
+    """CA-1: safe_detail nunca supera los 200 caracteres."""
+    error = ProviderOutputValidationError(
+        "groq",
+        kind="json_schema",
+        safe_detail="x" * 250,
+    )
+    assert len(error.safe_detail) <= 200
+
+
+@pytest.mark.parametrize("provider_type", [GroqProvider, OpenRouterProvider])
+@pytest.mark.parametrize(
+    ("message", "body", "expected_tool"),
+    [
+        (
+            "Error code: 400 - Upstream error from Groq: Tool call validation failed: "
+            "parameters for tool record_fact did not match schema: errors: "
+            "[/facts/0: missing properties: 'query_id']",
+            None,
+            "record_fact",
+        ),
+        (
+            "FAILED TO CALL A FUNCTION due to schema mismatch",
+            None,
+            None,
+        ),
+        (
+            "Provider returned error",
+            {"error": {"code": "tool_use_failed", "message": "tool call failed"}},
+            None,
+        ),
+        (
+            "Provider returned error",
+            {
+                "error": {
+                    "message": "Provider returned error",
+                    "metadata": {
+                        "raw": json.dumps(
+                            {
+                                "error": {
+                                    "code": "tool_use_failed",
+                                    "message": (
+                                        "Tool call validation failed: parameters for tool "
+                                        "run_sql did not match schema"
+                                    ),
+                                }
+                            }
+                        )
+                    },
+                }
+            },
+            "run_sql",
+        ),
+    ],
+)
+def test_t57a_ca2_whitelist_detects_tool_call_validation_400(
+    provider_type, message, body, expected_tool
+):
+    """CA-2: con herramientas, la lista blanca lanza ProviderOutputValidationError."""
+    tools = [ToolSchema(name="record_fact", description="Registra hechos", parameters={})]
+    client = FakeClient(error=FakeSDKError(message, status_code=400, body=body))
+
+    with pytest.raises(ProviderOutputValidationError) as exc_info:
+        provider_type(client, "modelo-test").chat(make_request(tools=tools))
+
+    assert exc_info.value.kind == "tool_call"
+    assert exc_info.value.tool_name == expected_tool
+    assert exc_info.value.http_status == 400
+
+
+@pytest.mark.parametrize("provider_type", [GroqProvider, OpenRouterProvider])
+@pytest.mark.parametrize(
+    ("message", "body"),
+    [
+        ("Failed to validate JSON against schema", None),
+        (
+            "Provider returned error",
+            {
+                "error": {
+                    "metadata": {
+                        "raw": json.dumps(
+                            {
+                                "error": {
+                                    "code": "json_validate_failed",
+                                    "message": "Failed to validate JSON",
+                                }
+                            }
+                        )
+                    }
+                }
+            },
+        ),
+    ],
+)
+def test_t57a_ca2_whitelist_detects_json_schema_validation_400(provider_type, message, body):
+    """CA-2: en síntesis sin herramientas, json_validate_failed lanza kind='json_schema'."""
+    client = FakeClient(error=FakeSDKError(message, status_code=400, body=body))
+    req = make_request(tools=None, response_schema={"type": "object"})
+
+    with pytest.raises(ProviderOutputValidationError) as exc_info:
+        provider_type(client, "modelo-test").chat(req)
+
+    assert exc_info.value.kind == "json_schema"
+    assert exc_info.value.tool_name is None
+    assert exc_info.value.http_status == 400
+
+
+@pytest.mark.parametrize(
+    ("status_code", "message", "body", "with_tools", "with_schema"),
+    [
+        (400, "Invalid API key provided", None, True, False),
+        (400, "Unsupported parameter: temperature", None, True, False),
+        (400, "context_length_exceeded: maximum context length", None, True, False),
+        (400, "messages: role 'tool' must follow assistant tool_calls", None, True, False),
+        # Frontera negativa cruzada: marcador de herramienta en petición de síntesis sin tools.
+        (
+            400,
+            "Tool call validation failed: parameters for tool record_fact did not match schema",
+            {"error": {"code": "tool_use_failed"}},
+            False,
+            True,
+        ),
+        # Frontera negativa cruzada: marcador de json_schema en petición con herramientas.
+        (
+            400,
+            "Failed to validate JSON",
+            {"error": {"code": "json_validate_failed"}},
+            True,
+            False,
+        ),
+        # Frontera negativa cruzada: marcador de json_schema sin response_schema.
+        (400, "json_validate_failed", None, False, False),
+        # Frontera negativa de estado HTTP: 500 con texto de validación no es 400.
+        (500, "Tool call validation failed", None, True, False),
+    ],
+)
+def test_t57a_ca2_non_whitelist_400_and_cross_context_remain_provider_error(
+    status_code, message, body, with_tools, with_schema
+):
+    """CA-2 (frontera negativa): otros 400 o contextos cruzados siguen siendo ProviderError."""
+    tools = (
+        [ToolSchema(name="record_fact", description="Registra", parameters={})]
+        if with_tools
+        else None
+    )
+    schema = {"type": "object"} if with_schema else None
+    client = FakeClient(error=FakeSDKError(message, status_code=status_code, body=body))
+
+    with pytest.raises(ProviderError) as exc_info:
+        GroqProvider(client, "modelo-test").chat(make_request(tools=tools, response_schema=schema))
+
+    assert type(exc_info.value) is ProviderError
+    assert exc_info.value.http_status == status_code
+
+
+def test_t57a_ca3_sanitizes_groq_word_urls_keys_and_truncates():
+    """CA-3: safe_detail extrae parte estructural, elimina Groq/URL/claves y recorta a 200."""
+    raw = (
+        "Error code: 400 - Upstream error from Groq at https://api.groq.com/openai/v1 "
+        "with key sk-abc123SECRET and Bearer tok_xyz_999: "
+        "Tool call validation failed: parameters for tool record_fact did not match schema: "
+        "errors: [/facts/0: missing properties: 'query_id', 'row', 'column', "
+        "https://evil.example/leak sk-otro999 Bearer secret_token " + "z" * 240 + "]"
+    )
+    tools = [ToolSchema(name="record_fact", description="Registra", parameters={})]
+    client = FakeClient(error=FakeSDKError(raw, status_code=400))
+
+    with pytest.raises(ProviderOutputValidationError) as exc_info:
+        OpenRouterProvider(client, "modelo-test").chat(make_request(tools=tools))
+
+    err = exc_info.value
+    assert len(err.safe_detail) <= 200
+    assert "parameters for tool record_fact" in err.safe_detail
+    assert "groq" not in err.safe_detail.lower()
+    assert "https://" not in err.safe_detail
+    assert "sk-" not in err.safe_detail
+    assert "bearer" not in err.safe_detail.lower()
+    assert "sk-abc123SECRET" not in str(err)
+    assert "https://" not in str(err)
