@@ -68,3 +68,13 @@
 - **Periodo:** `YYYY-Www`, `YYYY-MM-DD`, `YYYY-MM-DD..YYYY-MM-DD` o una comparación `<actual>/<referencia>`.
 - **Formato es-ES:** `1.234,50 €`; ctr y cvr, `2,15 %`; `delta_pct`, `+12,3 %`; `delta_abs` y `contrib_*` con signo (en ctr y cvr, en pp); horas, `14:00`.
 - **Verificador:** 13 códigos de error (`VerificationErrorCode`) y una tabla palanca → causa igual a `DEFAULT_LEVERS`. `prune_unverified` cumple la propiedad de cierre y, si poda todo, devuelve `insufficient_data`.
+
+## Agente B, sistema C y benchmark (desde la Fase 5)
+- **Herramientas de B:** `run_sql`, `record_fact` (`sql_agent.tools.build_sql_tool_specs`; `record_fact` registra de 1 a 6 celdas devueltas por `run_sql`).
+- **Perfiles del benchmark:** `haiku`, `gpt_oss`, `opus` (ADR-006; `opus` solo con el subconjunto `frontier` y los sistemas A y B).
+- **Taxonomía de fallos:** `degradado`, `rechazo_verificador`, `sintesis_invalida`, `herramienta_error`, `sql_erroneo`, `record_fact_fallido`, `error_factico`, `abstencion_indebida`, `causa_equivocada` (`evaluation.metrics.FAILURE_TAGS`).
+- **Veredictos R1:** `A compensa`, `C basta en este set`.
+- **Veredictos R2:** `A no inferior a B`, `no se demuestra la no inferioridad de A`.
+- **Veredictos R3:** `compatible con no inferioridad`, `refutada`, `no concluyente`.
+- **Validación de salida en servidor:** `ProviderOutputValidationError` (subclase de `ProviderError`, HTTP 400, no reintentable) con `kind` en `tool_call`, `json_schema`; el bucle y el redactor de C la tratan como un error recuperable dentro del presupuesto.
+- **Informe:** `scripts/bench_report.py` genera `eval/reports/BENCHMARK_ANEXO.md` y `eval/reports/benchmark.json`; la narrativa y las decisiones están en `eval/reports/BENCHMARK.md` y ADR-007.
