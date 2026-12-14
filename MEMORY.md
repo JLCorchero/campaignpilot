@@ -11,7 +11,7 @@
 - **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; renombrado desde `CPilot` el 2026-12-13; GitHub redirige y el `origin` local aún apunta a `CPilot`). `main` subida en `2641e66`; ramas `docs-memoria-ui` y `fase-5-benchmark` sin subir.
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0.
-- **Siguiente acción:** T5.7: `test` con Haiku (~1,15 $) y con `gpt-oss-120b` (OpenRouter), ambos con visto bueno del usuario, y después ADR-007 y `BENCHMARK.md`. La calibración está congelada (`eval/config/freeze_v1.json`, ADR-006, Enmienda 5) y el perfil Opus queda suprimido por coste. Ronda 3: A 81 %, B 81 % y C 58 %; R1 «A compensa»; R2 no concluyente. Gastado: 2,06 $.
+- **Siguiente acción:** T5.7: `test` con Haiku (~1,15 $) y con `gpt-oss-120b` (OpenRouter), ambos con visto bueno del usuario, y después ADR-007 y `BENCHMARK.md`. La calibración está congelada (`eval/config/freeze_v1.json`, ADR-006, Enmienda 5) y Opus se ejecuta con A y B en 30 escenarios (~18,6 $) tras recargar Anthropic y subir los topes, con visto bueno. Ronda 3: A 81 %, B 81 % y C 58 %; R1 «A compensa»; R2 no concluyente. Gastado: 2,06 $.
 - **Implementador B (decidido por el usuario el 2026-12-13):** Gemini 4 Hydrogen `gemini-4-hydrogen-medium` en Antigravity, que sustituye a Luna/OpenCode porque Copilot caduca. Piloto previo (T5.3, T5.4 y T5.5a1): rojo y verde a la primera, 0 asks y 0 correcciones de código. La promoción al Core de la plantilla (v2.3.4) la confirmó el usuario y la edita Neon/el usuario, no el Orquestador.
 
 > Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.3); aquí no se duplican.
