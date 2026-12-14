@@ -1,4 +1,4 @@
-"""CLI para puntuar ejecuciones y generar BENCHMARK.md y benchmark.json."""
+"""CLI para puntuar ejecuciones y generar el anexo BENCHMARK_ANEXO.md y benchmark.json."""
 
 import argparse
 import json
@@ -23,12 +23,16 @@ def _project_path(value: str) -> Path:
     return path if path.is_absolute() else ROOT / path
 
 
+DEFAULT_MD_PATH = "eval/reports/BENCHMARK_ANEXO.md"
+"""Anexo generado; la narrativa de `BENCHMARK.md` se escribe a mano y nunca se sobrescribe."""
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     """Punto de entrada de la CLI de generación de informes."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", nargs="+", required=True)
     parser.add_argument("--manifest", default="eval/scenarios/manifest_v1.json")
-    parser.add_argument("--md", default="eval/reports/BENCHMARK.md")
+    parser.add_argument("--md", default=DEFAULT_MD_PATH)
     parser.add_argument("--json", dest="json_path", default="eval/reports/benchmark.json")
     args = parser.parse_args(list(argv) if argv is not None else None)
 

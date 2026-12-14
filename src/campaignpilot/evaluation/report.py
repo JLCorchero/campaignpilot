@@ -263,6 +263,11 @@ def merge_runs(runs: Sequence[RunScores]) -> list[RunScores]:
         if previous is None:
             merged[key] = run
             continue
+        if (run.model, run.set_sha256) != (previous.model, previous.set_sha256):
+            raise ReportError(
+                f"No se pueden fusionar ejecuciones de {key[0]} con distinto modelo o set: "
+                f"{previous.model}/{previous.set_sha256} frente a {run.model}/{run.set_sha256}"
+            )
         scores = {**previous.scores, **run.scores}
         merged[key] = previous.model_copy(
             update={

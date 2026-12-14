@@ -13,7 +13,7 @@ OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 
 class OpenRouterBenchProvider:
-    """Stub del proveedor de evaluación de OpenRouter."""
+    """Proveedor de evaluación de OpenRouter."""
 
     name = "bench_openrouter"
 
@@ -68,7 +68,7 @@ def _provider_error(error_type: str) -> ProviderError:
 
 
 class AnthropicBenchProvider:
-    """Stub del proveedor de evaluación directo de Anthropic."""
+    """Proveedor de evaluación directo de Anthropic."""
 
     name = "bench_anthropic"
 

@@ -125,6 +125,6 @@ En `insufficient_or_out_of_scope`, una abstención cuenta como acierto aunque ve
     --runs data/bench/runs/haiku-test data/bench/runs/gpt_oss-test data/bench/runs/gpt_oss-test-B-r3 data/bench/runs/opus-frontier-B data/bench/runs/opus-frontier-A \
     --md eval/reports/BENCHMARK_ANEXO.md --json eval/reports/benchmark.json
   ```
-  El informe fusiona las ejecuciones del mismo perfil: la posterior sustituye solo a sus sistemas. `make report RUNS=…` sin `--md` escribe en `BENCHMARK.md`; no lo uses para regenerar este documento.
+  El informe fusiona las ejecuciones del mismo perfil: la posterior sustituye solo a sus sistemas. `make report RUNS=…` y la CLI escriben por defecto en `BENCHMARK_ANEXO.md`; este documento nunca se regenera.
 - Gasto total del benchmark: **20,62 $** (Anthropic 19,92 $: canario y calibración 2,05 $, `test` con Haiku 1,30 $ y Opus 16,57 $; OpenRouter 0,70 $).
 - Decisiones y enmiendas: ADR-003, ADR-006 (Enmiendas 1-5) y ADR-007.

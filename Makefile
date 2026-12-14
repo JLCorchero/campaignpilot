@@ -43,4 +43,4 @@ bench:
 	uv run --env-file .env python scripts/bench_run.py --profile $(PROFILE) --set test --systems $(SYSTEMS) $(if $(SUBSET),--subset $(SUBSET),)
 
 report:
-	uv run python scripts/bench_report.py --runs $(RUNS)
+	uv run python scripts/bench_report.py --runs $(RUNS) --md eval/reports/BENCHMARK_ANEXO.md

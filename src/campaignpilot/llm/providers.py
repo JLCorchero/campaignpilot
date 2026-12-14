@@ -394,7 +394,7 @@ _JSON_VALIDATION_MARKERS = (
 )
 _TOOL_NAME_RE = re.compile(r"parameters for tool\s+([A-Za-z0-9_.-]+)", re.IGNORECASE)
 _URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
-_SK_KEY_RE = re.compile(r"sk-[A-Za-z0-9_-]*")
+_SK_KEY_RE = re.compile(r"(?:sk-|gsk_)[A-Za-z0-9_-]*")
 _BEARER_TOKEN_RE = re.compile(r"\bbearer\s+\S+", re.IGNORECASE)
 _BEARER_WORD_RE = re.compile(r"\bbearer\b", re.IGNORECASE)
 _GROQ_WORD_RE = re.compile(r"groq", re.IGNORECASE)
