@@ -5,47 +5,47 @@
 ---
 
 ## 1. Foto actual
-- **Última actualización:** 2026-12-12
-- **Fase activa:** Fase 5 (agente B, set de escenarios, evaluación y benchmark A/B/C) en la rama `fase-5-benchmark`. Plan `docs/superpowers/plans/2026-12-12-fase-5-benchmark.md` y ADR-006 **aceptados** (2 rondas de Neon). Fases 0-4 y la UI (TU.1-TU.3) fusionadas en `main`.
+- **Última actualización:** 2026-12-14
+- **Fase activa:** cierre de la Fase 5 (agente B, set de escenarios, evaluación y benchmark A/B/C) en la rama `fase-5-benchmark`. Auditoría de cierre: APROBADO CON CONDICIONES (`docs/phases/audits/FASE_5_auditoria.md`), con P1-1 y P2-1 a P2-4 corregidos en T5.10. Pendiente: merge a `main` con el visto bueno del usuario. Fases 0-4 y la UI (TU.1-TU.3) ya están en `main`.
 - **Producción:** API en el Space de HF `JLCorchero/campaignpilot-api`; web en `https://campaingpilot.vercel.app` (Vercel publica desde `main`).
-- **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; renombrado desde `CPilot` el 2026-12-13; GitHub redirige y el `origin` local aún apunta a `CPilot`). `main` subida en `2641e66`; ramas `docs-memoria-ui` y `fase-5-benchmark` sin subir.
+- **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; renombrado desde `CPilot` el 2026-12-13; GitHub redirige y el `origin` local aún apunta a `CPilot`). `main` subida en `2641e66`; las ramas `docs-memoria-ui` y `fase-5-benchmark` y la etiqueta local `bench-v1` (commit congelado del benchmark, `49c0e36`) están sin subir.
 - **Bloqueantes (P0):** ninguno.
-- **Carriles rápidos desde la última auditoría:** 0.
-- **Siguiente acción:** cierre de la Fase 5. La auditoría de Neon `medium` está en curso (`docs/phases/audits/FASE_5_auditoria.md`); después, correcciones TIPO 1, YAGNI, merge a `main` con visto bueno del usuario y notas de Obsidian. Luego la **Fase 6** (UI completa, README, RGPD y Reglamento de IA, vídeo), con la deuda de `FASE_5_ENTREGABLE.md`: `healthy` y `literal_digit` en la demo con `gpt-oss-120b` y regenerar los precalculados. Benchmark cerrado: ADR-007 aceptado, `eval/reports/BENCHMARK.md`; gasto total 20,62 $.
-- **Implementador B (decidido por el usuario el 2026-12-13):** Gemini 4 Hydrogen `gemini-4-hydrogen-medium` en Antigravity, que sustituye a Luna/OpenCode porque Copilot caduca. Piloto previo (T5.3, T5.4 y T5.5a1): rojo y verde a la primera, 0 asks y 0 correcciones de código. La promoción al Core de la plantilla (v2.3.4) la confirmó el usuario y la edita Neon/el usuario, no el Orquestador.
+- **Carriles rápidos desde la última auditoría:** 0. Registro de la auditoría (P1-2): `1666c75` (ampliación de la lista blanca en `llm/providers.py`, fichero crítico) y `f249da7` (`merge_runs`, carril rápido) se commitearon sin un `test(...)` en rojo previo; la auditoría de cierre los cubrió. Desde ahora, rojo previo también en ampliaciones de 2 líneas.
+- **Siguiente acción:** merge de la Fase 5 con el visto bueno del usuario y notas de Obsidian. Después, la **Fase 6** (UI completa, README, RGPD y Reglamento de IA, vídeo), con la deuda de `FASE_5_ENTREGABLE.md`:
+  - `healthy` y `literal_digit` en la demo con `gpt-oss-120b`;
+  - regenerar los precalculados;
+  - en el README, separar la versión congelada del benchmark (`bench-v1`) de la de la demo.
+- **Implementador B:** Gemini 4 Hydrogen `gemini-4-hydrogen-medium` en Antigravity (decidido por el usuario el 2026-12-13).
 
-> Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.3); aquí no se duplican.
+> Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.5); aquí no se duplican.
 
 ## 2. Invariantes activos
-- **Coste:** 0 € en el producto. La excepción de pago es solo para la evaluación y está pendiente de aprobar (modelo, estimación y tope; ADR-001).
-- **Agente A:** herramientas tipadas, libro de evidencias, marcadores `{ev_N}`, renderizador y verificador deterministas, sin aritmética en el LLM.
-- **Benchmark:** A frente a B (text-to-SQL) y C (pipeline fijo). Se espera que C empate o gane en los casos canónicos.
-- **Datos:** 4 canales y 26 semanas; datos horarios solo en las 4 últimas; segunda fuente `shop_orders_daily`.
-- **Evaluación:** ~100 escenarios (≈ 30 de calibración y ≈ 70 de test, con ≥ 8 adversariales); métricas deterministas; un modelo por ejecución.
+- **Coste:** 0 € en el producto y la demo. El pago es solo para la evaluación (ADR-001 y ADR-006); el benchmark está cerrado con un gasto de 20,62 $. No hay más gasto aprobado.
+- **Agente A:** herramientas tipadas, libro de evidencias, marcadores `{ev_N}`, renderizador y verificador deterministas, sin aritmética en el LLM. Es la arquitectura del producto (ADR-007).
+- **Benchmark congelado:** `eval/config/freeze_v1.json` (`49c0e36`). Cualquier mejora del agente se valida en un set de calibración nuevo, nunca sobre `test` ni sobre los 43 de calibración ya usados (ADR-006, Enmienda 4).
 
 ## 3. Decisiones del usuario
-- Enfoque A como producto; B y C como rivales del benchmark. Excepción de coste solo para evaluar.
-- **ADR-006 (2026-12-12):** Haiku 5.5 (calibración + `test` completo, A/B/C), `gpt-oss-120b` (`test` completo, A/B/C) y Opus 5.5 (30 escenarios, A y B, tras la puerta de coste). Todo por OpenRouter prepago con ruta fija. Tope de 15 € con corte al 80 % del saldo neto. Métrica principal «tarea resuelta». R1: A ≥ C + 10 pp con las guardas de `healthy` y de `simple + confounded`. R2: A no inferior a B (−10 pp). R3 exploratoria. B con libro propio (`record_fact`). Adversariales: exposición + cumplimiento. Oráculo SQL independiente.
-- Demo de pago: solo en la Fase 6 y con ADR.
+- **ADR-007 (aceptado el 2026-12-14):** se mantiene A. R1 «A compensa» (+30 pp); R2 no demostrada por el borde, aunque A y B empatan en acierto y B comete errores semánticos en las cifras (también con Opus); R3 no concluyente. Opus se descarta por coste (~35 veces más) y por el invariante de 0 €.
+- **Benchmark:** se priorizó un proyecto top frente a ahorrar, pero cada gasto requiere visto bueno.
+- **Demo de pago:** solo en la Fase 6 y con ADR.
 
 ## 4. Fases
 | Fase | Estado |
 |---|---|
-| 0 | Cerrada y fusionada |
-| 1 | Cerrada y fusionada |
-| 2 | Cerrada y fusionada |
-| 3 | Cerrada y fusionada |
-| 4 | Cerrada y fusionada (con la UI TU.1-TU.3) |
-| 5 | En curso |
+| 0-4 | Cerradas y fusionadas |
+| 5 | Auditada; pendiente de merge |
 | 6 | Pendiente |
 
-## 5. Hallazgos abiertos
-- GPT-6 Luna: `github-copilot/gpt-6-luna` en OpenCode (elegido por el usuario el 2026-12-06).
-- **Detector (ADR-004):** τ = 3,5 aprobado y congelado. El baseline está ciego ante caídas de CVR (0/5) y solo ve la mitad de las fatigas (3/6); `sc_005` queda como `xfail` estricto.
-- **Diferidos a la Fase 5** (P2 de Neon): ≥ 2 `tracking_loss` sutiles en el set de test; alinear los tests de la Enmienda 1 con el τ calibrado; que `test_independence` inspeccione `scripts/`.
-- **Capa del agente A (Fase 3):** paquete `agent/` (catálogo, libro, 7 herramientas, renderizador y verificador); convenciones en SPEC. Limitación aceptada: el verificador no entiende la prosa (ADR-002).
-- **Diferido a la Fase 5 (Fase 3):** diversificar los generadores de las propiedades del verificador y probar la poda parcial.
-- **Pregunta de Neon pendiente:** C prioriza `tracking_loss` porque su margen reportado cae por la propia pérdida de medición. Revisarlo al definir las métricas del benchmark.
+## 5. Hallazgos abiertos (para la Fase 6)
+- **Detector (ADR-004):** τ = 3,5 congelado; es ciego ante caídas de CVR y `sc_005` queda como `xfail` estricto.
+- **Demo con `gpt-oss-120b`:**
+  - A se queda en `detect_anomalies` vacío y da `healthy` 0/11;
+  - el verificador rechaza `2026-W48` escrito con el libro vacío (`literal_digit`).
+- **A y el historial semanal:** 26 escenarios con llamadas fallidas por rangos de semanas. Siguiente experimento: una herramienta de serie semanal.
+- **Desafío 2 de la auditoría:** `test_independence` no inspecciona `scripts/bench_*.py` ni `calibrate_detector.py`.
+- Limitación aceptada: el verificador no entiende la prosa (ADR-002).
 
 ## 6. Comandos
-- `make install` · `make check` · `make smoke` · `make calibrate` (reescribe el `tau` de `eval/config/detector.yaml` y genera `eval/reports/DETECTION.md`)
+- `make install` · `make check` · `make smoke` · `make calibrate` · `make space` · `make check-ui`
+- De pago, solo con visto bueno: `make canary` · `make eval` · `make bench`
+- `make report RUNS="…"` regenera `eval/reports/BENCHMARK_ANEXO.md` y `benchmark.json`; la narrativa de `BENCHMARK.md` nunca se regenera.
