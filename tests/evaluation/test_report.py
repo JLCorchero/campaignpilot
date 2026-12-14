@@ -19,6 +19,7 @@ from campaignpilot.evaluation.report import (
     ReportError,
     RunScores,
     build_report,
+    merge_runs,
     render_markdown,
     score_run,
     summarize,
@@ -805,3 +806,44 @@ def test_t58a_build_report_merges_runs_with_later_run_overriding_systems() -> No
     # El orden importa: si la repetición va antes, la primera ejecución la sustituye.
     reversed_report = build_report([repeat_b, first], frontier_ids)
     assert reversed_report.main["gpt_oss"]["B"].task_rate == pytest.approx(0.0)
+
+
+# ---------------------------------------------------------------------------
+# T5.10 · Correcciones de la auditoría de cierre de la Fase 5
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("model", "otro-modelo"), ("set_sha256", "otro-set")],
+)
+def test_t510_merge_runs_rejects_runs_with_different_model_or_set(field: str, value: str) -> None:
+    """P2-2: no se fusionan ejecuciones del mismo perfil con distinto modelo o set."""
+    ids = ["f1", "f2"]
+    base = RunScores(
+        profile="haiku",
+        model="model-haiku",
+        set_name="test",
+        subset=None,
+        systems=["A"],
+        git_sha="sha1",
+        set_sha256="set1",
+        scores={"A": _sample_scores(ids, solved_fn=lambda i, _: True)},
+    )
+    other = base.model_copy(
+        update={
+            field: value,
+            "systems": ["B"],
+            "scores": {"B": _sample_scores(ids, solved_fn=lambda i, _: False)},
+        }
+    )
+    assert len(merge_runs([base, base.model_copy(update={"systems": ["B"]})])) == 1
+    with pytest.raises(ReportError):
+        merge_runs([base, other])
+
+
+def test_t510_make_report_writes_the_annex_not_the_narrative() -> None:
+    """P1-1: ni `make report` ni el valor por defecto de la CLI sobrescriben BENCHMARK.md."""
+    recipe = MAKEFILE_PATH.read_text(encoding="utf-8").split("\nreport:", 1)[1].split("\n\n", 1)[0]
+    assert "--md eval/reports/BENCHMARK_ANEXO.md" in recipe
+    assert getattr(bench_report, "DEFAULT_MD_PATH", None) == "eval/reports/BENCHMARK_ANEXO.md"

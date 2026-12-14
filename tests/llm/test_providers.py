@@ -661,7 +661,7 @@ def test_t57a_ca3_sanitizes_groq_word_urls_keys_and_truncates():
         "Error code: 400 - Upstream error from Groq at https://api.groq.com/openai/v1 "
         "with key sk-abc123SECRET and Bearer tok_xyz_999: "
         "Tool call validation failed: parameters for tool record_fact did not match schema: "
-        "errors: [/facts/0: missing properties: 'query_id', 'row', 'column', "
+        "errors: [/facts/0: gsk_SECRET42 missing properties: 'query_id', 'row', "
         "https://evil.example/leak sk-otro999 Bearer secret_token " + "z" * 240 + "]"
     )
     tools = [ToolSchema(name="record_fact", description="Registra", parameters={})]
@@ -678,4 +678,6 @@ def test_t57a_ca3_sanitizes_groq_word_urls_keys_and_truncates():
     assert "sk-" not in err.safe_detail
     assert "bearer" not in err.safe_detail.lower()
     assert "sk-abc123SECRET" not in str(err)
+    assert "gsk_" not in err.safe_detail
+    assert "SECRET42" not in str(err)
     assert "https://" not in str(err)
