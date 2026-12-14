@@ -750,3 +750,58 @@ def test_t56c_ca6_score_run_passes_full_prompt_including_synthesis(tmp_path: Pat
     scored = score_run(run_dir, eval_set)
     assert scored.scores["B"][0].prompt_echo is True
     assert scored.scores["C"][0].prompt_echo is False
+
+
+# ---------------------------------------------------------------------------
+# T5.8a · Fusión de ejecuciones del mismo perfil, set y subconjunto
+# ---------------------------------------------------------------------------
+
+
+def test_t58a_build_report_merges_runs_with_later_run_overriding_systems() -> None:
+    """Una ejecución posterior del mismo perfil sustituye solo a los sistemas que contiene."""
+    full_ids = ["f1", "f2", "f3", "f4", "extra1", "extra2"]
+    frontier_ids = ["f1", "f2", "f3", "f4"]
+
+    def _run(profile, subset, sys_solved, sha):
+        ids = frontier_ids if subset else full_ids
+        return RunScores(
+            profile=profile,
+            model=f"model-{profile}",
+            set_name="test",
+            subset=subset,
+            systems=sorted(sys_solved),
+            git_sha=sha,
+            set_sha256="set1",
+            scores={s: _sample_scores(ids, solved_fn=fn) for s, fn in sys_solved.items()},
+        )
+
+    first = _run(
+        "gpt_oss",
+        None,
+        {
+            "A": lambda i, _: True,
+            "B": lambda i, _: False,
+            "C": lambda i, _: i == 0,
+        },
+        "sha_old",
+    )
+    repeat_b = _run("gpt_oss", None, {"B": lambda i, _: i < 3}, "sha_new")
+    opus_b = _run("opus", "frontier", {"B": lambda i, _: i < 2}, "sha_b")
+    opus_a = _run("opus", "frontier", {"A": lambda i, _: True}, "sha_a")
+
+    report = build_report([first, repeat_b, opus_b, opus_a], frontier_ids)
+
+    # B sale de la repetición (3/6), A y C de la primera ejecución.
+    assert report.main["gpt_oss"]["B"].task_rate == pytest.approx(3 / 6)
+    assert report.main["gpt_oss"]["A"].task_rate == pytest.approx(1.0)
+    assert report.main["gpt_oss"]["C"].task_rate == pytest.approx(1 / 6)
+    assert report.r2["gpt_oss"].ci.diff == pytest.approx(1.0 - 3 / 6)
+    # Las dos ejecuciones de Opus (B y A) se combinan en un único punto por sistema.
+    pareto_opus = {(p.profile, p.system) for p in report.pareto if p.profile == "opus"}
+    assert pareto_opus == {("opus", "A"), ("opus", "B")}
+    # La procedencia conserva las cuatro ejecuciones originales.
+    assert len(report.runs) == 4
+
+    # El orden importa: si la repetición va antes, la primera ejecución la sustituye.
+    reversed_report = build_report([repeat_b, first], frontier_ids)
+    assert reversed_report.main["gpt_oss"]["B"].task_rate == pytest.approx(0.0)

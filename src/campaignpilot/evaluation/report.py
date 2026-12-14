@@ -250,9 +250,36 @@ def summarize(scores: Sequence[ScenarioScore]) -> SystemSummary:
     )
 
 
+def merge_runs(runs: Sequence[RunScores]) -> list[RunScores]:
+    """Fusiona ejecuciones del mismo perfil, set y subconjunto.
+
+    Se respeta el orden recibido: una ejecución posterior sustituye solo a los sistemas
+    que contiene (p. ej., la repetición de B tras corregir un fallo del montaje).
+    """
+    merged: dict[tuple[str, str, str], RunScores] = {}
+    for run in runs:
+        key = (run.profile, run.set_name, run.subset or "")
+        previous = merged.get(key)
+        if previous is None:
+            merged[key] = run
+            continue
+        scores = {**previous.scores, **run.scores}
+        merged[key] = previous.model_copy(
+            update={
+                "systems": sorted(scores),
+                "scores": scores,
+                "git_sha": "+".join(sha for sha in (previous.git_sha, run.git_sha) if sha),
+            }
+        )
+    return list(merged.values())
+
+
 def build_report(runs: Sequence[RunScores], frontier_ids: Sequence[str]) -> BenchReport:
     """Construye el informe agregado con reglas R1-R4 y frontera de Pareto."""
-    ordered_runs = sorted(runs, key=lambda run: (run.profile, run.set_name, run.subset or ""))
+    provenance_runs = sorted(runs, key=lambda run: (run.profile, run.set_name, run.subset or ""))
+    ordered_runs = sorted(
+        merge_runs(runs), key=lambda run: (run.profile, run.set_name, run.subset or "")
+    )
     run_summaries = [
         RunMetaSummary(
             profile=run.profile,
@@ -263,7 +290,7 @@ def build_report(runs: Sequence[RunScores], frontier_ids: Sequence[str]) -> Benc
             git_sha=run.git_sha,
             set_sha256=run.set_sha256,
         )
-        for run in ordered_runs
+        for run in provenance_runs
     ]
 
     main: dict[str, dict[str, SystemSummary]] = {}
