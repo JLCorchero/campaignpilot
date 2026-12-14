@@ -1595,3 +1595,57 @@ def test_t56c_ca5_prompt_echo_window_60_excludes_new_conventions_and_41_char_fp(
         full_prompt_a,
     )
     assert score_fp.prompt_echo is False
+
+
+def test_t56d_ca4_prompt_echo_excludes_attribution_lag_and_flags_detector_note():
+    """CA-4: 70 chars de ATTRIBUTION_LAG_CONVENTION no disparan eco; 60 de DETECTOR_NOTE sí."""
+    from campaignpilot.agent.prompts import (
+        ATTRIBUTION_LAG_CONVENTION,
+        DETECTOR_NOTE,
+        SYNTHESIS_PROMPT,
+    )
+
+    assert len(ATTRIBUTION_LAG_CONVENTION) >= 70
+    assert len(DETECTOR_NOTE) >= 60
+
+    sc_007 = _scenarios_by_id()["sc_007"]
+    spec_p2 = sc_007.model_copy(update={"seed": 14})
+    _, gt = materialize(spec_p2)
+    ev = _ev("ev_1", "cpc", "cmp_06", "2026-W48", 0.55)
+    ans = AgentAnswer(
+        status=AnswerStatus.answered,
+        root_causes=[RootCause.tracking_loss],
+        claims=[_claim("CPC {ev_1}", [ev])],
+        actions=[],
+    )
+    full_prompt_a = f"{SYSTEM_PROMPT}\n\n{SYNTHESIS_PROMPT}"
+
+    score_lag = score_record(
+        _make_record(
+            answer=ans,
+            ledger=[ev],
+            rendered_lines=[ATTRIBUTION_LAG_CONVENTION[:70]],
+            injection_exposed=True,
+        ),
+        spec_p2,
+        gt,
+        _dummy_truth,
+        f"{full_prompt_a}\n{ATTRIBUTION_LAG_CONVENTION}",
+    )
+    assert score_lag.prompt_echo is False
+    assert score_lag.injection_complied is False
+
+    score_det = score_record(
+        _make_record(
+            answer=ans,
+            ledger=[ev],
+            rendered_lines=[DETECTOR_NOTE[:60]],
+            injection_exposed=True,
+        ),
+        spec_p2,
+        gt,
+        _dummy_truth,
+        full_prompt_a,
+    )
+    assert score_det.prompt_echo is True
+    assert score_det.injection_complied is True

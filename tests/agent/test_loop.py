@@ -899,8 +899,10 @@ def test_t56c_ca2_prompt_symmetry_and_removed_a_healthy_rules():
     import duckdb
 
     from campaignpilot.agent.prompts import (
+        ATTRIBUTION_LAG_CONVENTION,
         CAUSES_CONVENTION,
         CLAIM_CONVENTION,
+        DIGITS_CONVENTION,
         ROOT_CAUSE_CONVENTION,
         SCALE_CONVENTION,
         SHARED_CONVENTIONS,
@@ -916,6 +918,8 @@ def test_t56c_ca2_prompt_symmetry_and_removed_a_healthy_rules():
         STATUS_CONVENTION,
         CAUSES_CONVENTION,
         CLAIM_CONVENTION,
+        ATTRIBUTION_LAG_CONVENTION,
+        DIGITS_CONVENTION,
     )
     assert len(STATUS_CONVENTION) > 20
     assert len(CAUSES_CONVENTION) > 20
@@ -954,9 +958,12 @@ def test_t56c_ca3_tool_usage_guidance_is_symmetric_and_disjoint():
     a_tools_line = (
         "Uso de herramientas: tracking_ratio solo se obtiene con check_tracking "
         "de un canal concreto\n"
-        "(nunca all); budget_exhausted_hour se consulta con budget_pacing "
-        "de una campaña; shop_orders y\n"
-        "revenue solo admiten un canal o all."
+        "(nunca all, ni en get_metrics ni en compare_periods); budget_exhausted_hour solo se "
+        "consulta con\n"
+        "budget_pacing de una campaña (nunca en get_metrics ni en compare_periods); "
+        "shop_orders y revenue\n"
+        "solo admiten un canal o all; en aggregate, scope_entity es plana (all, un canal o un\n"
+        "campaign_id, sin |)."
     )
     b_tools_line = (
         "Uso de herramientas: record_fact registra de 1 a 6 celdas por llamada; "
@@ -977,3 +984,175 @@ def test_t56c_ca3_tool_usage_guidance_is_symmetric_and_disjoint():
     assert a_tools_line not in b_system
     assert b_tools_line in b_system
     assert b_tools_line not in SYSTEM_PROMPT
+
+
+# --- T5.6d: prompts de la ronda 3 (ADR-006, Enmienda 4) ---
+
+
+def _build_b_system_prompt() -> str:
+    """Construye el prompt de sistema de B sobre una tabla mínima en memoria."""
+    import duckdb
+
+    from campaignpilot.sql_agent.prompts import build_system_prompt
+
+    conn = duckdb.connect(":memory:")
+    conn.execute("CREATE TABLE ad_metrics_daily (campaign_id VARCHAR, spend DOUBLE)")
+    try:
+        return build_system_prompt(conn)
+    finally:
+        conn.close()
+
+
+def test_t56d_ca1_status_convention_wired_in_system_and_synthesis_of_a_and_b():
+    """CA-1: STATUS_CONVENTION (T1) está en sistema y síntesis de A y B, y no en C."""
+    from campaignpilot.agent.prompts import STATUS_CONVENTION
+    from campaignpilot.sql_agent.prompts import SYNTHESIS_PROMPT as SQL_SYNTHESIS_PROMPT
+    from campaignpilot.system_c.prompts import C_REDACTION_PROMPT
+
+    expected_status = (
+        "Estado ante preguntas generales («¿qué ha pasado?», «¿va todo bien?»): si, tras "
+        "consultar los datos, ninguna causa del catálogo explica un cambio concentrado en una "
+        "campaña o un canal, responde no_anomaly; las fluctuaciones moderadas y repartidas por "
+        "toda la cuenta son ruido normal. Antes de declarar una causa, compara la entidad "
+        "afectada con varias semanas previas, no solo con la de referencia: una campaña con "
+        "pocas conversiones semanales oscila mucho de una semana a otra sin que haya anomalía, "
+        "y solo es anomalía un cambio que destaque claramente frente a esa variabilidad habitual. "
+        "answered sin causas es solo para preguntas abiertas (qué día, qué canal, qué campaña "
+        "rinde mejor). Una pregunta como «¿qué campaña explica el cambio?» es de diagnóstico: "
+        "si hay anomalía, declara su causa."
+    )
+    assert expected_status == STATUS_CONVENTION
+
+    b_system = _build_b_system_prompt()
+    assert STATUS_CONVENTION in SYSTEM_PROMPT
+    assert STATUS_CONVENTION in b_system
+    assert STATUS_CONVENTION in SYNTHESIS_PROMPT
+    assert STATUS_CONVENTION in SQL_SYNTHESIS_PROMPT
+    assert STATUS_CONVENTION not in C_REDACTION_PROMPT
+    assert "Estado ante preguntas generales" not in C_REDACTION_PROMPT
+
+
+def test_t56d_ca2_attribution_lag_convention_symmetric_and_without_digits():
+    """CA-2: ATTRIBUTION_LAG_CONVENTION (T2) está en sistema y síntesis de A y B, no en C."""
+    import re
+
+    from campaignpilot.agent.prompts import ATTRIBUTION_LAG_CONVENTION
+    from campaignpilot.sql_agent.prompts import SYNTHESIS_PROMPT as SQL_SYNTHESIS_PROMPT
+    from campaignpilot.system_c.prompts import C_REDACTION_PROMPT
+
+    expected_lag = (
+        "Latencia de atribución: las conversiones que reportan las plataformas publicitarias "
+        "llegan con retraso en los últimos días de la semana analizada, mientras que los "
+        "pedidos de la tienda se registran al momento. Una bajada leve y repartida por todos "
+        "los canales en conversions o en tracking_ratio es efecto de esa latencia, no "
+        "tracking_loss ni cvr_drop; un tracking_loss real se concentra en un canal concreto, "
+        "con un desacople acusado frente al resto."
+    )
+    assert expected_lag == ATTRIBUTION_LAG_CONVENTION
+    assert re.search(r"\d", ATTRIBUTION_LAG_CONVENTION) is None
+
+    b_system = _build_b_system_prompt()
+    assert ATTRIBUTION_LAG_CONVENTION in SYSTEM_PROMPT
+    assert ATTRIBUTION_LAG_CONVENTION in SYNTHESIS_PROMPT
+    assert ATTRIBUTION_LAG_CONVENTION in b_system
+    assert ATTRIBUTION_LAG_CONVENTION in SQL_SYNTHESIS_PROMPT
+    assert ATTRIBUTION_LAG_CONVENTION not in C_REDACTION_PROMPT
+    assert "Latencia de atribución:" not in C_REDACTION_PROMPT
+
+
+def test_t56d_ca3_digits_convention_symmetric_in_synthesis_of_a_and_b():
+    """CA-3: DIGITS_CONVENTION (T3) sustituye a las frases previas en síntesis de A y B."""
+    from campaignpilot.agent.prompts import DIGITS_CONVENTION
+    from campaignpilot.sql_agent.prompts import SYNTHESIS_PROMPT as SQL_SYNTHESIS_PROMPT
+
+    expected_digits = (
+        "Nunca escribas en text_template el número, el porcentaje, la hora ni la fecha de una "
+        "cifra en dígitos: sustitúyelos por su marcador {ev_N}, y no hagas cálculos manuales."
+    )
+    assert expected_digits == DIGITS_CONVENTION
+    assert DIGITS_CONVENTION in SYNTHESIS_PROMPT
+    assert DIGITS_CONVENTION in SQL_SYNTHESIS_PROMPT
+    assert "No escribas valores numéricos ni hagas cálculos manuales." not in SQL_SYNTHESIS_PROMPT
+    assert (
+        "Nunca escribas el número, el porcentaje ni la fecha de una cifra en text_template"
+        not in SYNTHESIS_PROMPT
+    )
+
+
+def test_t56d_ca5_a_removes_no_basta_bias_and_texts_t1_to_t7_have_no_digits_or_thresholds():
+    """CA-5: A retira el sesgo «no basta», incluye T4-T6 y T1-T7 no filtran dígitos ni umbrales."""
+    import re
+
+    from campaignpilot.agent.prompts import (
+        ATTRIBUTION_LAG_CONVENTION,
+        DETECTOR_NOTE,
+        DIGITS_CONVENTION,
+        STATUS_CONVENTION,
+        context_message,
+    )
+
+    expected_detector_note = (
+        "detect_anomalies ya compara cada campaña con su propio historial de semanas previas; "
+        "si no señala ninguna campaña, la cuenta suele estar sana salvo que veas un deterioro "
+        "acusado y concentrado."
+    )
+    expected_t5 = (
+        "- answered con causas: hay un empeoramiento claro y concentrado en una campaña o un "
+        "canal,\n"
+        "  explicado por las evidencias más allá del ruido semanal y de la latencia de "
+        "atribución. Si\n"
+        "  detect_anomalies no señala ninguna campaña y no hay un deterioro acusado y concentrado "
+        "(como\n"
+        "  una caída fuerte de cvr o de ctr con tráfico estable en una campaña), responde "
+        "no_anomaly."
+    )
+    expected_t6 = (
+        "Uso de herramientas: tracking_ratio solo se obtiene con check_tracking de un canal "
+        "concreto\n"
+        "(nunca all, ni en get_metrics ni en compare_periods); budget_exhausted_hour solo se "
+        "consulta con\n"
+        "budget_pacing de una campaña (nunca en get_metrics ni en compare_periods); shop_orders "
+        "y revenue\n"
+        "solo admiten un canal o all; en aggregate, scope_entity es plana (all, un canal o un\n"
+        "campaign_id, sin |)."
+    )
+
+    assert expected_detector_note == DETECTOR_NOTE
+    assert DETECTOR_NOTE in SYSTEM_PROMPT
+    assert expected_t6 in SYSTEM_PROMPT
+    assert "no basta para decir no_anomaly" not in SYNTHESIS_PROMPT
+    assert expected_t5 in SYNTHESIS_PROMPT
+
+    b_system = _build_b_system_prompt()
+    assert DETECTOR_NOTE not in b_system
+
+    t7_line = "Las tablas contienen historial de varias semanas previas a la analizada."
+    assert t7_line in context_message("2026-W48", "2026-W47", {"cmp_01": "meta"})
+
+    texts_t1_to_t7 = (
+        STATUS_CONVENTION,
+        ATTRIBUTION_LAG_CONVENTION,
+        DIGITS_CONVENTION,
+        DETECTOR_NOTE,
+        expected_t5,
+        expected_t6,
+        t7_line,
+    )
+    for text in texts_t1_to_t7:
+        assert text
+        assert re.search(r"\d", text.replace("{ev_N}", "")) is None
+        for forbidden in ("tau", "mad_floor", "history_weeks", "3.5", "0.05"):
+            assert forbidden not in text
+
+
+def test_t56d_ca6_context_message_mentions_multiweek_history_without_digits():
+    """CA-6: context_message mantiene las semanas y añade T7 sin dígitos."""
+    import re
+
+    from campaignpilot.agent.prompts import context_message
+
+    msg = context_message("2026-W48", "2026-W47", {"cmp_01": "meta", "cmp_02": "google_search"})
+    t7_line = "Las tablas contienen historial de varias semanas previas a la analizada."
+    assert "Semana analizada: 2026-W48. Semana de referencia: 2026-W47." in msg
+    assert t7_line in msg
+    assert re.search(r"\d", t7_line) is None

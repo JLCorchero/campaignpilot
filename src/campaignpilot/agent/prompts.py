@@ -61,6 +61,9 @@ CLAIM_CONVENTION = (
     "no añadas claims narrativos sin referencias: integra la conclusión en un claim que cite "
     "evidencias."
 )
+ATTRIBUTION_LAG_CONVENTION = ""
+DIGITS_CONVENTION = ""
+DETECTOR_NOTE = ""
 SHARED_CONVENTIONS: tuple[str, ...] = (
     ROOT_CAUSE_CONVENTION,
     SCALE_CONVENTION,
