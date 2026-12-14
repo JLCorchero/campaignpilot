@@ -697,7 +697,7 @@ def test_t44a_prompts_forbid_literal_numbers_and_explain_healthy_week():
     """Sin números literales en el texto y cómo confirmar una semana sana con evidencia."""
     from campaignpilot.agent.prompts import STATUS_CONVENTION
 
-    assert "nunca escribas el número" in SYNTHESIS_PROMPT.lower()
+    assert "nunca escribas en text_template el número" in SYNTHESIS_PROMPT.lower()
     assert "no_anomaly" in SYNTHESIS_PROMPT
     assert STATUS_CONVENTION in SYNTHESIS_PROMPT
 

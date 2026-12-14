@@ -14,8 +14,8 @@ from campaignpilot.sql_agent.engine import ToolError as SqlToolError
 from campaignpilot.sql_agent.toolkit import build_sql_toolkit
 from campaignpilot.sql_agent.tools import RecordFactArgs, SqlResult, run_sql
 
-SYSTEM_PROMPT_SHA256 = "af56970ccf1fc76a897c8a9ff106f1d4a0de8f5b5c6b7fce3255dc2f7f899e36"
-SYNTHESIS_PROMPT_SHA256 = "e0c818bbd1e537f47ebe077a3c6a6f4608ffaf01d21aa9fc7141f98881f041ba"
+SYSTEM_PROMPT_SHA256 = "3a7273125d2f0c89cd998a7f1a9dbd74d583dbc86499532226e07ff919171422"
+SYNTHESIS_PROMPT_SHA256 = "6437d72276fd8794022fba8601d4f178b1455b901d98a8a019e3e4978f3dbb33"
 
 
 def _wrapped_payload(content: str) -> dict:
