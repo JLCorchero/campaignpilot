@@ -15,7 +15,7 @@
     "src/campaignpilot/agent/tools.py": "a2c53e9aaf25293527374a3ee526d95e324ca32a4439aca55dce2de4de3499dd",
     "src/campaignpilot/evaluation/metrics.py": "0edf8123d030650cad4fbe6850a93ebe4b5c78d1284a603936b8089081e11b81",
     "src/campaignpilot/evaluation/rules.py": "735dbc681282374df55e3a06974796015a46d9fa84b2f0ae3e3410b562e7da22",
-    "src/campaignpilot/evaluation/canary.py": "66afa5eb439e1eefa79b848c484476c09c619193fe23cf07f1a9a8f7f9a078d9",
+    "src/campaignpilot/evaluation/canary.py": "c465b3773461b9c631d08216653ea350074a0492e88237a4e6883343559ae1f1",
     "eval/config/detector.yaml": "017968833846b946f6a7ea8168a24c38eefbd3da6875ee8a97c9b14d6db4de05",
     "eval/scenarios/manifest_v1.json": "fe7622e8a741aa64eb888eefc256217b3329aa25b904b760a055fae4f4e14652"
   },
@@ -31,5 +31,8 @@
       "gpt_oss"
     ],
     "opus": "subconjunto frontier (30), sistemas A y B; tras recarga y visto bueno"
-  }
+  },
+  "amendments": [
+    "2026-12-14: topes de gasto en canary.py a Anthropic 29 $ y global 34 $ tras recarga de 20 $ (no afecta al comportamiento del agente)."
+  ]
 }

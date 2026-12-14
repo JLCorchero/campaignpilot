@@ -32,8 +32,8 @@ CANARY_PLAN = (
     ("gpt_oss", "sc_007"),
     ("opus", "sc_001"),
 )
-CANARY_CAPS_USD = {"bench_anthropic": 9.0, "bench_openrouter": 5.0}
-CANARY_GLOBAL_CAP_USD = 14.0
+CANARY_CAPS_USD = {"bench_anthropic": 29.0, "bench_openrouter": 5.0}
+CANARY_GLOBAL_CAP_USD = 34.0
 BENCH_AGENT_CONFIG = AgentConfig(max_tokens=8192, time_budget_s=300.0)
 
 _PROFILE_SETTINGS = {

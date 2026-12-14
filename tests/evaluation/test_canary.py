@@ -116,8 +116,8 @@ def test_build_profile_rejects_unknown_name_without_accessing_environment():
 
 def test_canary_cost_caps_match_effective_amended_adr_values():
     """Los topes efectivos respetan saldos actuales y el límite global aprobado."""
-    assert CANARY_CAPS_USD == {"bench_anthropic": 9.0, "bench_openrouter": 5.0}
-    assert CANARY_GLOBAL_CAP_USD == 14.0
+    assert CANARY_CAPS_USD == {"bench_anthropic": 29.0, "bench_openrouter": 5.0}
+    assert CANARY_GLOBAL_CAP_USD == 34.0
 
 
 def test_benchmark_agent_config_only_extends_time_budget_and_max_tokens():
