@@ -5,14 +5,19 @@ import { readFileSync } from 'node:fs'
 // @ts-expect-error El tsconfig de la UI excluye tipos Node; Node 26 ejecuta el test nativamente.
 import test from 'node:test'
 import {
+  buildDecisionCards,
   buildDeclarationItems,
   buildFrontierRows,
   buildKpiStrip,
   buildMainRows,
+  buildParetoPoints,
   buildRuleRows,
   declarationKindLabel,
+  paretoLayout,
   parseBenchmark,
   type BenchmarkData,
+  type ParetoEntry,
+  type ParetoPoint,
 } from './benchmark.ts'
 
 function loadBenchmarkRaw(): Record<string, unknown> {
@@ -215,4 +220,220 @@ test('buildKpiStrip omite las cifras que faltan en el JSON', () => {
   if (!parsed.ok) throw new Error(parsed.error)
   const data: BenchmarkData = { ...parsed.data, main: {}, r1: {} }
   assert.deepEqual(buildKpiStrip(data), [])
+})
+
+test('CA-1 (T6.11): parseBenchmark y buildParetoPoints devuelven los 8 puntos reales en orden fijo', () => {
+  const raw = loadBenchmarkRaw()
+  const rawPareto = raw.pareto as ParetoEntry[]
+  const data = loadBenchmarkData()
+  assert.equal(data.pareto.length, 8)
+
+  const points = buildParetoPoints(data)
+  assert.equal(points.length, 8)
+  assert.deepEqual(
+    points.map((point) => `${point.profile}/${point.system}`),
+    [
+      'haiku/A',
+      'haiku/B',
+      'haiku/C',
+      'gpt_oss/A',
+      'gpt_oss/B',
+      'gpt_oss/C',
+      'opus/A',
+      'opus/B',
+    ],
+  )
+
+  for (const point of points) {
+    const source = rawPareto.find((entry) => entry.profile === point.profile && entry.system === point.system)
+    if (!source) throw new Error(`Falta entrada ${point.profile}/${point.system} en benchmark.json`)
+    assert.equal(point.costUsd, source.cost_usd)
+    assert.equal(point.taskRate, source.task_rate)
+    assert.equal(point.dominated, source.dominated)
+    assert.equal(point.official, point.profile === data.official_profile)
+  }
+
+  const haikuA = points[0]!
+  assert.equal(haikuA.label, 'A · Claude Haiku 5.5')
+  assert.equal(haikuA.costLabel, '0,1777 $')
+  assert.equal(haikuA.taskLabel, '73,3 %')
+  assert.equal(haikuA.official, true)
+  assert.equal(haikuA.dominated, false)
+
+  const opusA = points[6]!
+  assert.equal(opusA.label, 'A · Claude Opus 5.5')
+  assert.equal(opusA.costLabel, '6,1639 $')
+  assert.equal(opusA.taskLabel, '86,7 %')
+  assert.equal(opusA.official, false)
+})
+
+test('CA-1 (T6.11): parseBenchmark rechaza entradas pareto inválidas (fronteras negativas)', () => {
+  const cases: Array<{ name: string; mutate: (pareto: Array<Record<string, unknown>>) => void }> = [
+    { name: 'perfil desconocido', mutate: (pareto) => { pareto[0]!.profile = 'sonnet' } },
+    { name: 'sistema desconocido', mutate: (pareto) => { pareto[0]!.system = 'D' } },
+    { name: 'cost_usd negativo', mutate: (pareto) => { pareto[0]!.cost_usd = -0.001 } },
+    { name: 'cost_usd cero (sin escala logarítmica)', mutate: (pareto) => { pareto[0]!.cost_usd = 0 } },
+    { name: 'cost_usd NaN', mutate: (pareto) => { pareto[0]!.cost_usd = Number.NaN } },
+    { name: 'task_rate negativo', mutate: (pareto) => { pareto[0]!.task_rate = -0.01 } },
+    { name: 'task_rate > 1', mutate: (pareto) => { pareto[0]!.task_rate = 1.001 } },
+    { name: 'task_rate Infinity', mutate: (pareto) => { pareto[0]!.task_rate = Number.POSITIVE_INFINITY } },
+    { name: 'dominated no booleano', mutate: (pareto) => { pareto[0]!.dominated = 'true' } },
+  ]
+
+  for (const testCase of cases) {
+    const raw = loadBenchmarkRaw()
+    testCase.mutate(raw.pareto as Array<Record<string, unknown>>)
+    assert.equal(parseBenchmark(raw).ok, false, `Debe rechazar: ${testCase.name}`)
+  }
+
+  const rawMissing = loadBenchmarkRaw()
+  delete rawMissing.pareto
+  assert.equal(parseBenchmark(rawMissing).ok, false, 'Debe rechazar pareto ausente')
+})
+
+test('CA-2 (T6.11): paretoLayout escala X en logaritmo (coste) e Y lineal dentro de la caja interior', () => {
+  const sample: ParetoPoint[] = [
+    {
+      profile: 'gpt_oss',
+      system: 'B',
+      costUsd: 1,
+      taskRate: 0,
+      dominated: false,
+      official: false,
+      label: 'B · gpt-oss-120b',
+      costLabel: '1,0000 $',
+      taskLabel: '0,0 %',
+    },
+    {
+      profile: 'haiku',
+      system: 'A',
+      costUsd: 10,
+      taskRate: 0.5,
+      dominated: false,
+      official: true,
+      label: 'A · Claude Haiku 5.5',
+      costLabel: '10,0000 $',
+      taskLabel: '50,0 %',
+    },
+    {
+      profile: 'opus',
+      system: 'A',
+      costUsd: 100,
+      taskRate: 1,
+      dominated: false,
+      official: false,
+      label: 'A · Claude Opus 5.5',
+      costLabel: '100,0000 $',
+      taskLabel: '100,0 %',
+    },
+  ]
+
+  const layout = paretoLayout(sample, {
+    width: 500,
+    height: 300,
+    padding: { top: 20, right: 30, bottom: 40, left: 50 },
+  })
+  assert.equal(layout.points.length, 3)
+  assert.equal(layout.points[0]!.x, 50)
+  assert.equal(layout.points[0]!.y, 260)
+  assert.equal(layout.points[1]!.x, 260)
+  assert.equal(layout.points[1]!.y, 140)
+  assert.equal(layout.points[2]!.x, 470)
+  assert.equal(layout.points[2]!.y, 20)
+
+  assert.deepEqual(
+    layout.yTicks.map((tick) => tick.value),
+    [0, 0.25, 0.5, 0.75, 1],
+  )
+  assert.deepEqual(
+    layout.yTicks.map((tick) => tick.label),
+    ['0 %', '25 %', '50 %', '75 %', '100 %'],
+  )
+  assert.equal(layout.yTicks[0]!.pos, 260)
+  assert.equal(layout.yTicks[4]!.pos, 20)
+  // Marcas del eje X en potencias de 10 dentro del rango (escala logarítmica).
+  assert.deepEqual(
+    layout.xTicks.map((tick) => tick.value),
+    [1, 10, 100],
+  )
+  assert.deepEqual(
+    layout.xTicks.map((tick) => tick.pos),
+    [50, 260, 470],
+  )
+  assert.ok(layout.xTicks.length >= 2)
+  assert.ok(layout.xTicks.every((tick) => Number.isFinite(tick.pos) && tick.label.length > 0))
+})
+
+test('CA-2 (T6.11): paretoLayout maneja costes iguales y lista vacía sin NaN', () => {
+  const equalCosts: ParetoPoint[] = [
+    {
+      profile: 'haiku',
+      system: 'A',
+      costUsd: 2.5,
+      taskRate: 0.8,
+      dominated: false,
+      official: true,
+      label: 'A · Claude Haiku 5.5',
+      costLabel: '2,5000 $',
+      taskLabel: '80,0 %',
+    },
+    {
+      profile: 'haiku',
+      system: 'C',
+      costUsd: 2.5,
+      taskRate: 0.4,
+      dominated: true,
+      official: true,
+      label: 'C · Claude Haiku 5.5',
+      costLabel: '2,5000 $',
+      taskLabel: '40,0 %',
+    },
+  ]
+  const centered = paretoLayout(equalCosts, { width: 400, height: 200, padding: 20 })
+  assert.equal(centered.points.length, 2)
+  assert.equal(centered.points[0]!.x, 200)
+  assert.equal(centered.points[1]!.x, 200)
+
+  const empty = paretoLayout([], { width: 400, height: 200, padding: 20 })
+  assert.deepEqual(empty.points, [])
+  assert.deepEqual(empty.xTicks, [])
+})
+
+test('CA-3 (T6.11): buildDecisionCards devuelve R1, R2 y R3 con tono explícito e IC95 en pp', () => {
+  const data = loadBenchmarkData()
+  const cards = buildDecisionCards(data)
+  assert.deepEqual(
+    cards.map((card) => card.ruleId),
+    ['R1', 'R2', 'R3'],
+  )
+  assert.equal(cards[0]!.verdict, 'A compensa')
+  assert.equal(cards[0]!.ciFormatted, '+30,0 pp [+17,1; +42,9]')
+  assert.equal(cards[0]!.tone, 'positive')
+
+  assert.equal(cards[1]!.verdict, 'no se demuestra la no inferioridad de A')
+  assert.equal(cards[1]!.ciFormatted, '+1,4 pp [−10,0; +12,9]')
+  assert.equal(cards[1]!.tone, 'neutral')
+
+  assert.equal(cards[2]!.verdict, 'no concluyente')
+  assert.equal(cards[2]!.ciFormatted, '−10,0 pp [−23,3; +3,3]')
+  assert.equal(cards[2]!.tone, 'neutral')
+})
+
+test('CA-3 (T6.11): buildDecisionCards asigna neutral a un veredicto desconocido y negative a veredicto negativo', () => {
+  const raw = loadBenchmarkRaw()
+  const r1 = raw.r1 as Record<string, { decision: { verdict: string } }>
+  r1.haiku!.decision.verdict = 'veredicto_desconocido_a_proposito'
+  const r3 = raw.r3 as { verdict: string }
+  r3.verdict = 'refutada'
+
+  const parsed = parseBenchmark(raw)
+  assert.equal(parsed.ok, true)
+  if (!parsed.ok) return
+
+  const cards = buildDecisionCards(parsed.data)
+  assert.equal(cards.length, 3)
+  assert.equal(cards[0]!.verdict, 'veredicto_desconocido_a_proposito')
+  assert.equal(cards[0]!.tone, 'neutral')
+  assert.equal(cards[2]!.verdict, 'refutada')
+  assert.equal(cards[2]!.tone, 'negative')
 })

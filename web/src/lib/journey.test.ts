@@ -21,7 +21,7 @@ test('CA-6: conserva intentos de síntesis, abstención y evidencias citadas', (
   assert.deepEqual(sc003.evidence.evidenceIds, ['ev_1', 'ev_4', 'ev_7', 'ev_8', 'ev_9'])
 })
 
-test('CA-7: precalculado señala caché y live redondea latencias a milisegundos', () => {
+test('CA-7: precalculado omite latencias (null) y live redondea latencias a milisegundos', () => {
   const precomputed = buildJourney(loadScenario('sc_003'))
   const latencyLabels = [
     precomputed.question.latencyLabel,
@@ -31,7 +31,7 @@ test('CA-7: precalculado señala caché y live redondea latencias a milisegundos
     precomputed.answer.latencyLabel,
   ]
   assert.ok(latencyLabels.length > 0)
-  assert.ok(latencyLabels.every((label) => label === 'caché'))
+  assert.ok(latencyLabels.every((label) => label === null))
 
   const liveResponse = { ...loadScenario('sc_003'), mode: 'live' as const }
   const live = buildJourney(liveResponse)
@@ -42,7 +42,7 @@ test('CA-7: precalculado señala caché y live redondea latencias a milisegundos
     ...live.verifier.map((attempt) => attempt.latencyLabel),
     live.answer.latencyLabel,
   ]
-  assert.ok(liveLabels.every((label) => /^\d+ ms$/.test(label)))
+  assert.ok(liveLabels.every((label) => typeof label === 'string' && /^\d+ ms$/.test(label)))
   assert.ok(liveLabels.includes('35 ms'), '34,856 ms debe redondearse a 35 ms')
   assert.ok(liveLabels.every((label) => label !== '1.276769005926326 ms'))
 })

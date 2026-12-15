@@ -12,7 +12,8 @@ interface AgentJourneyProps {
   onEvidenceClick: (evidenceId: string) => void
 }
 
-function Latency({ label }: { label: string }) {
+function Latency({ label }: { label: string | null }) {
+  if (!label) return null
   return <span className="journey-latency"><Clock3 size={13} aria-hidden="true" />{label}</span>
 }
 

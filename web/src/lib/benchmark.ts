@@ -41,6 +41,67 @@ export interface BenchmarkDeclaration {
   text: string
 }
 
+export interface ParetoEntry {
+  profile: BenchmarkProfile
+  system: BenchmarkSystem
+  cost_usd: number
+  task_rate: number
+  dominated: boolean
+}
+
+export interface ParetoPoint {
+  profile: BenchmarkProfile
+  system: BenchmarkSystem
+  costUsd: number
+  taskRate: number
+  dominated: boolean
+  official: boolean
+  label: string
+  costLabel: string
+  taskLabel: string
+}
+
+export interface ParetoPadding {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+
+export interface ParetoBox {
+  width: number
+  height: number
+  padding: number | ParetoPadding
+}
+
+export interface PositionedParetoPoint extends ParetoPoint {
+  x: number
+  y: number
+}
+
+export interface ParetoTick {
+  value: number
+  label: string
+  pos: number
+}
+
+export interface ParetoLayout {
+  points: PositionedParetoPoint[]
+  xTicks: ParetoTick[]
+  yTicks: ParetoTick[]
+}
+
+export type DecisionTone = 'positive' | 'negative' | 'neutral'
+
+export interface DecisionCard {
+  ruleId: 'R1' | 'R2' | 'R3'
+  title: string
+  verdict: string
+  ciFormatted: string
+  tone: DecisionTone
+  note?: string
+}
+
 export interface BenchmarkData {
   official_profile: BenchmarkProfile
   main: Record<string, Partial<Record<BenchmarkSystem, BenchmarkMetrics>>>
@@ -48,6 +109,7 @@ export interface BenchmarkData {
   r1: Record<string, R1Entry>
   r2: Record<string, R2Entry>
   r3: R3Entry
+  pareto: ParetoEntry[]
   declarations: BenchmarkDeclaration[]
 }
 
@@ -294,6 +356,7 @@ export function parseBenchmark(raw: unknown): ParseBenchmarkResult {
       r1,
       r2,
       r3,
+      pareto: [],
       declarations,
     },
   }
@@ -465,4 +528,16 @@ export function buildKpiStrip(data: BenchmarkData): BenchmarkKpi[] {
     kpis.push({ id: 'cost_a', label: 'Coste por tarea resuelta · A', value: formatNullableCostUsd(metricsA.cost_per_solved) })
   }
   return kpis
+}
+
+export function buildParetoPoints(_data: BenchmarkData): ParetoPoint[] {
+  return []
+}
+
+export function paretoLayout(_points: readonly ParetoPoint[], _box: ParetoBox): ParetoLayout {
+  return { points: [], xTicks: [], yTicks: [] }
+}
+
+export function buildDecisionCards(_data: BenchmarkData): DecisionCard[] {
+  return []
 }
