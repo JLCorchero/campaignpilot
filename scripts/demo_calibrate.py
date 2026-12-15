@@ -13,6 +13,7 @@ from typing import Any
 from campaignpilot.detector import load_detector_config
 from campaignpilot.evaluation.demo_profile import (
     DEMO_AGENT_CONFIG,
+    build_demo_paid_provider,
     build_demo_provider,
     build_demo_toolkit,
     make_demo_bench_profile,
@@ -111,6 +112,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--min-interval", type=float, default=8.0)
     parser.add_argument("--variant", choices=("con_serie", "sin_serie"), default="con_serie")
     parser.add_argument("--half", type=int, choices=(0, 1), default=None)
+    parser.add_argument(
+        "--provider",
+        choices=("groq_free", "openrouter_groq"),
+        default="groq_free",
+    )
+    parser.add_argument("--canary", type=int, default=None)
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     full_set_name = _SET_MAP[args.set_name]
@@ -121,20 +128,26 @@ def main(argv: Sequence[str] | None = None) -> None:
     except ValueError as error:
         parser.error(str(error))
 
-    default_out = (
-        f"data/demo_calibration/runs/dev-{args.variant}"
-        if args.set_name == "dev"
-        else f"data/demo_calibration/runs/holdout-b{args.block}-{args.variant}"
-    )
+    suffix = "-orq" if args.provider == "openrouter_groq" else ""
+    if args.canary is not None and args.set_name == "dev":
+        default_out = f"data/demo_calibration/runs/dev-{args.variant}{suffix}-canary"
+    elif args.set_name == "dev":
+        default_out = f"data/demo_calibration/runs/dev-{args.variant}{suffix}"
+    else:
+        default_out = f"data/demo_calibration/runs/holdout-b{args.block}-{args.variant}{suffix}"
     out_dir = _project_path(args.out or default_out)
     cache_dir = _project_path(args.cache)
 
     try:
-        groq = build_demo_provider(os.environ)
-        paced = PacedProvider(groq, min_interval_s=args.min_interval)
+        if args.provider == "openrouter_groq":
+            raw = build_demo_paid_provider(os.environ)
+            profile = make_demo_bench_profile("demo_openrouter_groq")
+        else:
+            raw = build_demo_provider(os.environ)
+            profile = make_demo_bench_profile("demo_groq")
+        paced = PacedProvider(raw, min_interval_s=args.min_interval)
         miss_counter = _CallCounter(paced)
         provider = _CallCounter(CachedProvider(miss_counter, cache_dir))
-        profile = make_demo_bench_profile("demo_groq")
         toolkit = build_demo_toolkit(args.variant)
         eval_set = load_eval_set(
             ROOT / "eval" / "scenarios" / "manifest_demo_v1.json",
@@ -181,7 +194,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "completed": summary.completed,
         "http_calls": paced.http_calls,
         "cache_hits": max(0, provider.calls - miss_counter.calls),
-        "models_seen": sorted(getattr(groq, "models_seen", set())),
+        "models_seen": sorted(getattr(raw, "models_seen", set())),
     }
     out_dir.mkdir(parents=True, exist_ok=True)
     with (out_dir / "sessions.jsonl").open("a", encoding="utf-8") as handle:

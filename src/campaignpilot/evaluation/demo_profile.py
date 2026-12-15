@@ -21,6 +21,7 @@ DEMO_PROFILES: dict[str, dict[str, Any]] = {
     }
 }
 
+DEMO_PAID_CAP_USD = 0.0  # Stub Entrega 1
 DEMO_ALLOWED_SETS = frozenset({"calibration_demo_dev", "calibration_demo_holdout"})
 DEMO_ALLOWED_SYSTEMS = frozenset({"A"})
 DEMO_AGENT_CONFIG = AgentConfig(max_tokens=4096, time_budget_s=900.0)
@@ -57,7 +58,17 @@ def validate_demo_run(
 
 
 def make_demo_bench_profile(name: str = "demo_groq") -> BenchProfile:
-    """Stub inicial: construye el `BenchProfile` de coste cero para la demo."""
+    """Stub inicial: construye el `BenchProfile` de calibración de la demo."""
+    if name == "demo_openrouter_groq":
+        return BenchProfile(
+            name="stub",
+            model="stub",
+            provider_name="groq",
+            route=None,
+            price_in=0.0,
+            price_out=0.0,
+            zero_cost=True,
+        )
     spec = DEMO_PROFILES[name]
     return BenchProfile(
         name=name,
@@ -68,6 +79,39 @@ def make_demo_bench_profile(name: str = "demo_groq") -> BenchProfile:
         price_out=0.0,
         zero_cost=True,
     )
+
+
+class _StubPaidProvider:
+    """Stub mínimo para Entrega 1 (rojo)."""
+
+    name = "stub_paid"
+    model = "stub"
+    price_in_usd_per_mtok = 0.0
+    price_out_usd_per_mtok = 0.0
+
+    def __init__(self) -> None:
+        self.models_seen: set[str] = set()
+
+    def chat(self, _req: Any) -> Any:
+        from campaignpilot.llm.providers import ChatResponse, Usage
+
+        return ChatResponse(
+            content="",
+            tool_calls=[],
+            usage=Usage(tokens_in=0, tokens_out=0),
+            provider=self.name,
+            model=self.model,
+        )
+
+
+def build_demo_paid_provider(
+    environ: Mapping[str, str],
+    *,
+    client_factory: Callable[[SecretStr, str], Any] | None = None,
+) -> Any:
+    """Stub Entrega 1: construye el proveedor de pago para calibración."""
+    del environ, client_factory
+    return _StubPaidProvider()
 
 
 def build_demo_provider(
