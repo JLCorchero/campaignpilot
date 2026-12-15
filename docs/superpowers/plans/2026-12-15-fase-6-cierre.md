@@ -98,6 +98,7 @@
   3. las huellas de B y C no cambian.
 
 ### T6.6 — `holdout` ciego, todo o nada
+- *(Enmienda 1 de ADR-008: cada bloque se ejecuta en dos mitades emparejadas de 5+5 escenarios, por el cupo de 100 peticiones al día de Groq.)*
 - Línea base y candidato sobre `holdout`, emparejados en 4 bloques diarios estratificados de 10 escenarios cada uno, aplicando la regla de ADR-008 §5 con su IC95 por *bootstrap* pareado. El reparto de los bloques se fija en T6.1, con el manifiesto.
 - Hasta ese momento nadie lee resultados ni trazas de `holdout`.
 - **Resultado:** la sección final de `DEMO_CALIBRATION.md` y una enmienda de ADR-008 con el veredicto.

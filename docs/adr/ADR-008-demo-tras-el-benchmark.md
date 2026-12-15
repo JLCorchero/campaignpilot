@@ -121,3 +121,20 @@ La Enmienda 4 de ADR-006 exige validar cualquier mejora del agente en un set de 
 - **Revertir solo las partes que fallen en `holdout`:** sería selección *post hoc* sobre `holdout`.
 - **Validar en `test` o en la calibración ya usada:** viola la Enmienda 4.
 - **OpenRouter de pago para la calibración de la demo:** la demo es de 0 € y corre en Groq.
+
+## Enmienda 1 (2026-12-15): cupo de 100 peticiones al día de Groq
+- **Hecho medido:** el límite que manda para `openai/gpt-oss-120b` en Groq gratuito es de **100 peticiones al día** (ventana deslizante de 24 h), no de tokens. Al agotarse, Groq devuelve 429 con `retry-after: 864`. Consulta de Neon (high) en `docs/phases/audits/T6.5_cuota_rpd_neon.md`.
+- **Decisiones del usuario:**
+  - **Opción 4:**
+    - mismo modelo y proveedor (0 €);
+    - ablación secuencial en `dev`: primero `sin_serie`, con las rondas de prompt solo sobre esa variante;
+    - después **siempre** `con_serie` sobre el prompt ganador, para cumplir el §5 tal como está escrito, **sin** regla de salida anticipada.
+  - **`holdout` en medios bloques de 5+5:**
+    - cada bloque de 10 del manifiesto se parte en dos mitades emparejadas (línea base y candidato el mismo día), por orden del manifiesto;
+    - los bloques y la regla de aceptación no cambian;
+    - así se deja margen para la API desplegada, que comparte el cupo.
+- **Robustez (T6.5b):** antes de volver a llamar a Groq se añaden tres cosas:
+  - una parada limpia ante el cupo diario, sin reintentos;
+  - la detección de `modelo_distinto`;
+  - una huella de identidad del agente para reanudar entre días, y un registro de sesión con la fecha UTC, las peticiones reales y los modelos vistos.
+- **Consecuencia:** la calibración ocupa unos 2-3 días en `dev` y unos 8 medios días en `holdout`. Mientras tanto avanzan el README, la UI y el cierre.

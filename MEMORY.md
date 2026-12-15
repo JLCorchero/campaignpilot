@@ -11,10 +11,16 @@
 - **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; renombrado desde `CPilot` el 2026-12-13; GitHub redirige y el `origin` local aún apunta a `CPilot`). `main` subida en `2550f25`, con la rama `fase-5-benchmark` y la etiqueta `bench-v1` (commit congelado del benchmark, `49c0e36`).
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0. Registro de la auditoría (P1-2): `1666c75` (ampliación de la lista blanca en `llm/providers.py`, fichero crítico) y `f249da7` (`merge_runs`, carril rápido) se commitearon sin un `test(...)` en rojo previo; la auditoría de cierre los cubrió. Desde ahora, rojo previo también en ampliaciones de 2 líneas.
-- **Siguiente acción:** T6.0 (congelación ligada a `bench-v1-final`, etiqueta local sin subir), T6.1 (sets `calibration_demo`), T6.2 (perfil `demo_groq` y línea base en `dev`) y la parte de datos de T6.8 antes de tocar los prompts de A. Deuda heredada:
-  - `healthy` y `literal_digit` en la demo con `gpt-oss-120b`;
-  - regenerar los precalculados;
-  - en el README, separar la versión congelada del benchmark (`bench-v1`) de la de la demo.
+- **Siguiente acción:** T6.5b, la parada limpia ante el cupo de Groq. Después:
+  - reanudar `dev-sin_serie` cuando se recargue el cupo;
+  - rondas de prompt solo sobre `sin_serie`;
+  - `dev-con_serie` sobre el prompt ganador;
+  - T6.6 en medios bloques de 5+5 (Enmienda 1 de ADR-008).
+  - Mientras tanto avanzan T6.9 (README) y el cierre.
+- **Estado de la Fase 6:** commiteados T6.0-T6.4, T6.8b, T6.5 (prompts de la ronda 1 y `--variant`), T6.5a (3 etiquetas `insufficient_data` corregidas) y el retoque de UI (KPI y píldora).
+  - **Línea base de `dev`:** 50,0 % (12/24), con `healthy` en 0/6.
+  - **Cupo real de Groq:** 100 peticiones al día, unas 4 por escenario.
+  - **Pendiente para T6.7:** bajar `daily_limit` a 15 y responder con HTTP 429 cuando Groq devuelva 429 (P1-3 de Neon; ruta protegida, se consulta al usuario).
 - **Implementador B:** Gemini 4 Hydrogen `gemini-4-hydrogen-medium` en Antigravity (decidido por el usuario el 2026-12-13).
 
 > Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.5); aquí no se duplican.
