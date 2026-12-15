@@ -5,13 +5,13 @@
 ---
 
 ## 1. Foto actual
-- **Última actualización:** 2026-12-14
-- **Fase activa:** cierre de la Fase 5 (agente B, set de escenarios, evaluación y benchmark A/B/C) en la rama `fase-5-benchmark`. Auditoría de cierre: APROBADO CON CONDICIONES (`docs/phases/audits/FASE_5_auditoria.md`), con P1-1 y P2-1 a P2-4 corregidos en T5.10. Pendiente: merge a `main` con el visto bueno del usuario. Fases 0-4 y la UI (TU.1-TU.3) ya están en `main`.
+- **Última actualización:** 2026-12-15
+- **Fase activa:** Fase 6 (UI completa, README, RGPD y Reglamento de IA, vídeo y cierre público) en la rama `fase-6-cierre`. Plan de fase pendiente de redactar y pre-revisar. Fases 0-5 fusionadas en `main` (Fase 5 en `2550f25`).
 - **Producción:** API en el Space de HF `JLCorchero/campaignpilot-api`; web en `https://campaingpilot.vercel.app` (Vercel publica desde `main`).
-- **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; renombrado desde `CPilot` el 2026-12-13; GitHub redirige y el `origin` local aún apunta a `CPilot`). `main` subida en `2641e66`; las ramas `docs-memoria-ui` y `fase-5-benchmark` y la etiqueta local `bench-v1` (commit congelado del benchmark, `49c0e36`) están sin subir.
+- **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; renombrado desde `CPilot` el 2026-12-13; GitHub redirige y el `origin` local aún apunta a `CPilot`). `main` subida en `2550f25`, con la rama `fase-5-benchmark` y la etiqueta `bench-v1` (commit congelado del benchmark, `49c0e36`).
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0. Registro de la auditoría (P1-2): `1666c75` (ampliación de la lista blanca en `llm/providers.py`, fichero crítico) y `f249da7` (`merge_runs`, carril rápido) se commitearon sin un `test(...)` en rojo previo; la auditoría de cierre los cubrió. Desde ahora, rojo previo también en ampliaciones de 2 líneas.
-- **Siguiente acción:** merge de la Fase 5 con el visto bueno del usuario y notas de Obsidian. Después, la **Fase 6** (UI completa, README, RGPD y Reglamento de IA, vídeo), con la deuda de `FASE_5_ENTREGABLE.md`:
+- **Siguiente acción:** plan de la Fase 6 (0A) con las decisiones del usuario → pre-revisión de Neon en high → aprobación. Deuda heredada de `FASE_5_ENTREGABLE.md`:
   - `healthy` y `literal_digit` en la demo con `gpt-oss-120b`;
   - regenerar los precalculados;
   - en el README, separar la versión congelada del benchmark (`bench-v1`) de la de la demo.
@@ -33,8 +33,8 @@
 | Fase | Estado |
 |---|---|
 | 0-4 | Cerradas y fusionadas |
-| 5 | Auditada; pendiente de merge |
-| 6 | Pendiente |
+| 5 | Cerrada y fusionada (2026-12-14) |
+| 6 | En curso |
 
 ## 5. Hallazgos abiertos (para la Fase 6)
 - **Detector (ADR-004):** τ = 3,5 congelado; es ciego ante caídas de CVR y `sc_005` queda como `xfail` estricto.
