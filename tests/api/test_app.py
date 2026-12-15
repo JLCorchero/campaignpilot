@@ -11,7 +11,7 @@ from campaignpilot.agent.evidence import EvidenceLedger
 from campaignpilot.agent.tools import ComparePeriodsArgs, compare_periods
 from campaignpilot.api.app import ApiConfig, create_app
 from campaignpilot.contracts import AgentAnswer, AnswerStatus, Claim, EvidenceRef, RootCause
-from campaignpilot.llm.providers import ChatResponse, ScriptedProvider, ToolCall
+from campaignpilot.llm.providers import ChatResponse, ProviderError, ScriptedProvider, ToolCall
 from campaignpilot.scenarios import load_scenarios, materialize
 from campaignpilot.store import load_world
 
@@ -21,6 +21,9 @@ _TODAY = date(2026, 12, 12)
 _ORIGIN = "http://localhost:5173"
 _LIMIT_MESSAGE = (
     "Se ha alcanzado el límite de preguntas en vivo de hoy. Prueba el modo precalculado."
+)
+_PROVIDER_LIMIT_MESSAGE = (
+    "El modelo gratuito ha agotado su cupo por ahora. Prueba el modo precalculado."
 )
 _FAKE_KEY = "sk-falsa-ca3-0123456789abcdef"
 _FORBIDDEN_KEYS = {
@@ -450,3 +453,46 @@ def test_preflight_desde_otro_origen_no_recibe_la_cabecera(tmp_path):
         },
     )
     assert "access-control-allow-origin" not in response.headers
+
+
+# --- T6.7: cupo del proveedor y límite diario de la demo ---
+
+
+class _FailingProvider:
+    """Proveedor que falla en la primera llamada con un `ProviderError` dado."""
+
+    name = "groq"
+    model = "openai/gpt-oss-120b"
+
+    def __init__(self, error_type: str, http_status: int | None) -> None:
+        self.error_type = error_type
+        self.http_status = http_status
+
+    def chat(self, req):
+        raise ProviderError(self.name, self.error_type, self.http_status)
+
+
+def test_limite_diario_por_defecto_es_15(tmp_path):
+    config = ApiConfig(
+        scenarios_path=_SCENARIOS,
+        precomputed_dir=tmp_path / "precomputed",
+        counter_path=tmp_path / "contador.json",
+    )
+    assert config.daily_limit == 15
+
+
+@pytest.mark.parametrize("error_type", ["cuota_diaria", "RateLimitError"])
+def test_429_del_proveedor_en_vivo_da_429_con_sugerencia(tmp_path, error_type):
+    client = _client(_config(tmp_path), lambda: _FailingProvider(error_type, 429))
+    response = _ask(client, mode="live")
+    assert response.status_code == 429
+    assert response.json() == {"detail": _PROVIDER_LIMIT_MESSAGE}
+    assert response.json()["detail"] != _LIMIT_MESSAGE
+
+
+@pytest.mark.parametrize("http_status", [500, 503, None])
+def test_otro_error_del_proveedor_sigue_degradando_con_200(tmp_path, http_status):
+    client = _client(_config(tmp_path), lambda: _FailingProvider("APIError", http_status))
+    response = _ask(client, mode="live")
+    assert response.status_code == 200
+    assert response.json()["status"] == "insufficient_data"
