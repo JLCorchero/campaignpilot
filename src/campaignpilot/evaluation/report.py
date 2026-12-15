@@ -4,9 +4,9 @@ import functools
 import json
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from campaignpilot.agent.prompts import SYNTHESIS_PROMPT as A_SYNTHESIS_PROMPT
 from campaignpilot.agent.prompts import SYSTEM_PROMPT
@@ -104,20 +104,33 @@ class RunMetaSummary(BaseModel):
     set_sha256: str = ""
 
 
+DeclarationKind = Literal[
+    "oficial", "descriptivo", "distorsion", "desglose", "version", "limitacion"
+]
+
+
 class Declaration(BaseModel):
     """Declaración estructurada que acompaña a las cifras (ADR-008 §6)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    id: str
-    kind: str
+    id: str = Field(min_length=1)
+    kind: DeclarationKind
     applies_to: list[str]
-    text: str
+    text: str = Field(min_length=1)
 
 
 def load_declarations(path: Path) -> list[Declaration]:
-    """Lee las declaraciones del benchmark (stub)."""
-    return []
+    """Lee y valida las declaraciones; lanza `ReportError` si el fichero no es válido."""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        declarations = [Declaration.model_validate(item) for item in raw]
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError, ValidationError) as error:
+        raise ReportError(f"Declaraciones no válidas en {path}: {error}") from error
+    ids = [declaration.id for declaration in declarations]
+    if len(ids) != len(set(ids)):
+        raise ReportError(f"Declaraciones con id repetido en {path}")
+    return declarations
 
 
 class BenchReport(BaseModel):
@@ -303,6 +316,7 @@ def build_report(
     frontier_ids: Sequence[str],
     *,
     declarations: Sequence[Declaration] = (),
+    official_profile: str = "haiku",
 ) -> BenchReport:
     """Construye el informe agregado con reglas R1-R4 y frontera de Pareto."""
     provenance_runs = sorted(runs, key=lambda run: (run.profile, run.set_name, run.subset or ""))
@@ -396,6 +410,16 @@ def build_report(
             )
         )
 
+    frontier: dict[str, dict[str, SystemSummary]] = {}
+    for run in ordered_runs:
+        summaries = {
+            system: summarize(
+                [score for score in run.scores.get(system, []) if score.scenario_id in frontier_set]
+            )
+            for system in sorted(run.systems)
+        }
+        frontier.setdefault(run.profile, {}).update(summaries)
+
     return BenchReport(
         runs=run_summaries,
         main=main,
@@ -403,6 +427,9 @@ def build_report(
         r2=r2,
         r3=r3,
         pareto=pareto,
+        official_profile=official_profile,
+        frontier=frontier,
+        declarations=list(declarations),
     )
 
 

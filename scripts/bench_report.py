@@ -9,6 +9,7 @@ from campaignpilot.evaluation.report import (
     ReportError,
     RunScores,
     build_report,
+    load_declarations,
     score_run,
     write_report,
 )
@@ -34,6 +35,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--manifest", default="eval/scenarios/manifest_v1.json")
     parser.add_argument("--md", default=DEFAULT_MD_PATH)
     parser.add_argument("--json", dest="json_path", default="eval/reports/benchmark.json")
+    parser.add_argument("--declarations", default="eval/reports/benchmark_declarations.json")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     manifest_path = _project_path(args.manifest)
@@ -55,7 +57,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             )
             scored_runs.append(score_run(run_dir, eval_set))
 
-        report = build_report(scored_runs, frontier_ids)
+        declarations = load_declarations(_project_path(args.declarations))
+        report = build_report(scored_runs, frontier_ids, declarations=declarations)
         write_report(report, md_path, json_path)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, EvalSetError, ReportError) as error:
         parser.error(str(error))
