@@ -138,3 +138,22 @@ La Enmienda 4 de ADR-006 exige validar cualquier mejora del agente en un set de 
   - la detección de `modelo_distinto`;
   - una huella de identidad del agente para reanudar entre días, y un registro de sesión con la fecha UTC, las peticiones reales y los modelos vistos.
 - **Consecuencia:** la calibración ocupa unos 2-3 días en `dev` y unos 8 medios días en `holdout`. Mientras tanto avanzan el README, la UI y el cierre.
+
+## Enmienda 2 (2026-12-15): calibración de pago puntual en Groq Developer
+- **Decisión del usuario (aprobada el 2026-12-15):** la calibración restante se ejecuta en **Groq Developer** con el **mismo modelo**, `openai/gpt-oss-120b`. Cubre:
+  - la ablación en `dev`;
+  - el `holdout` de T6.6, con línea base y candidato;
+  - los precalculados de T6.7.
+- **Coste:**
+  - **tarifa oficial:** 0,33 $ por millón de tokens de entrada (0,17 $ en caché) y 0,71 $ por millón de salida;
+  - **estimación:** unos 0,8 $ (de 0,6 a 1,5 $) para unas 184 ejecuciones y ~2,2 M de tokens;
+  - **tope duro:** 5 $;
+  - **0 € recurrentes.**
+- **Condiciones:**
+  1. **Clave de una organización de Groq aparte** (`GROQ_CALIBRATION_API_KEY`), con un *Spend Limit* de 5 $ fijado por el usuario. La demo desplegada y su modo en vivo siguen con la clave gratuita: **el invariante 1 (demo a 0 €) no cambia**.
+  2. **Segunda barrera local:** `MeteredProvider` con `CostLedger` y un tope de 5 $ en un perfil `demo_groq_paid` (T6.5c).
+  3. **Identidad:** mismo proveedor y modelo, comprobados con `completion.model` (T6.5b). El nivel de servicio queda en `sessions.jsonl`.
+  4. **`holdout`:** los medios bloques de la Enmienda 1 dejan de hacer falta. Cada bloque de 10 se ejecuta emparejado en una sola sesión, con línea base y candidato el mismo día.
+  5. **Alta del servicio:** se apunta en `Pagos infraestructuras.md` cuando el usuario confirme que la ha dado de alta.
+- **Validez:** el emparejamiento de T6.6 en la misma sesión neutraliza cualquier diferencia entre niveles de servicio. La línea base de `dev` (nivel gratuito) se usa solo para orientar las rondas, nunca para la regla de aceptación.
+- **Calendario estimado:** cierre de la Fase 6 hacia el 18-19 de diciembre.

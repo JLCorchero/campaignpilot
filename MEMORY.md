@@ -11,12 +11,11 @@
 - **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; renombrado desde `CPilot` el 2026-12-13; GitHub redirige y el `origin` local aún apunta a `CPilot`). `main` subida en `2550f25`, con la rama `fase-5-benchmark` y la etiqueta `bench-v1` (commit congelado del benchmark, `49c0e36`).
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0. Registro de la auditoría (P1-2): `1666c75` (ampliación de la lista blanca en `llm/providers.py`, fichero crítico) y `f249da7` (`merge_runs`, carril rápido) se commitearon sin un `test(...)` en rojo previo; la auditoría de cierre los cubrió. Desde ahora, rojo previo también en ampliaciones de 2 líneas.
-- **Siguiente acción:** T6.5b, la parada limpia ante el cupo de Groq. Después:
-  - reanudar `dev-sin_serie` cuando se recargue el cupo;
-  - rondas de prompt solo sobre `sin_serie`;
-  - `dev-con_serie` sobre el prompt ganador;
-  - T6.6 en medios bloques de 5+5 (Enmienda 1 de ADR-008).
-  - Mientras tanto avanzan T6.9 (README) y el cierre.
+- **Siguiente acción:** T6.5b (parada limpia ante el cupo) y después T6.5c (perfil `demo_groq_paid` con medidor y tope de 5 $; clave `GROQ_CALIBRATION_API_KEY` de una organización aparte). Gasto aprobado por el usuario el 2026-12-15 (Enmienda 2 de ADR-008; estimación de ~0,8 $). Después:
+  - la ablación en `dev`: primero `sin_serie`, con hasta 3 rondas; luego `con_serie`;
+  - T6.6 con bloques de 10 emparejados;
+  - T6.7.
+  - Mientras tanto avanzan T6.9 (README) y el vídeo (propuesta con HyperFrames, pendiente de respuesta del usuario).
 - **Estado de la Fase 6:** commiteados T6.0-T6.4, T6.8b, T6.5 (prompts de la ronda 1 y `--variant`), T6.5a (3 etiquetas `insufficient_data` corregidas) y el retoque de UI (KPI y píldora).
   - **Línea base de `dev`:** 50,0 % (12/24), con `healthy` en 0/6.
   - **Cupo real de Groq:** 100 peticiones al día, unas 4 por escenario.
