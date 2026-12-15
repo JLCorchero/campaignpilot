@@ -12,12 +12,15 @@ import {
   buildMainRows,
   buildParetoPoints,
   buildRuleRows,
+  buildTestBars,
   declarationKindLabel,
+  paretoFrontierPath,
   paretoLayout,
   parseBenchmark,
   type BenchmarkData,
   type ParetoEntry,
   type ParetoPoint,
+  type PositionedParetoPoint,
 } from './benchmark.ts'
 
 function loadBenchmarkRaw(): Record<string, unknown> {
@@ -213,6 +216,10 @@ test('buildKpiStrip resume el perfil oficial sin calcular cifras nuevas', () => 
   assert.equal(kpis[2].value, '+30,0 pp')
   assert.equal(kpis[3].value, '0,0076 $')
   assert.ok(kpis.every((kpi) => kpi.label.length > 0))
+  assert.equal(kpis[0].context, 'Pipeline fijo C: 47,1 %')
+  assert.equal(kpis[1].context, 'Text-to-SQL B: 6,6 %')
+  assert.equal(kpis[2].context, 'IC95 [+17,1; +42,9] pp')
+  assert.equal(kpis[3].context, 'B: 0,0150 $ · C: 0,0027 $')
 })
 
 test('buildKpiStrip omite las cifras que faltan en el JSON', () => {
@@ -436,4 +443,111 @@ test('CA-3 (T6.11): buildDecisionCards asigna neutral a un veredicto desconocido
   assert.equal(cards[0]!.tone, 'neutral')
   assert.equal(cards[2]!.verdict, 'refutada')
   assert.equal(cards[2]!.tone, 'negative')
+})
+
+test('CA-3 (T6.12): buildTestBars devuelve A, B y C del perfil oficial con valores del JSON y referencia C', () => {
+  const data = loadBenchmarkData()
+  const officialMain = data.main[data.official_profile]!
+  const result = buildTestBars(data)
+
+  assert.deepEqual(
+    result.bars.map((bar) => bar.system),
+    ['A', 'B', 'C'],
+  )
+  assert.equal(result.bars[0]!.taskRate, officialMain.A!.task_rate)
+  assert.equal(result.bars[0]!.taskLabel, '77,1 %')
+  assert.equal(result.bars[0]!.factualErrorLabel, '0,0 %')
+  assert.equal(result.bars[0]!.factualTone, 'verified')
+  assert.equal(result.bars[0]!.costLabel, '0,0076 $')
+
+  assert.equal(result.bars[1]!.taskRate, officialMain.B!.task_rate)
+  assert.equal(result.bars[1]!.taskLabel, '75,7 %')
+  assert.equal(result.bars[1]!.factualErrorLabel, '6,6 %')
+  assert.equal(result.bars[1]!.factualTone, 'caution')
+  assert.equal(result.bars[1]!.costLabel, '0,0150 $')
+
+  assert.equal(result.bars[2]!.taskRate, officialMain.C!.task_rate)
+  assert.equal(result.bars[2]!.taskLabel, '47,1 %')
+  assert.equal(result.bars[2]!.factualErrorLabel, '0,0 %')
+  assert.equal(result.bars[2]!.factualTone, 'verified')
+  assert.equal(result.bars[2]!.costLabel, '0,0027 $')
+
+  assert.deepEqual(result.reference, {
+    system: 'C',
+    taskRate: officialMain.C!.task_rate,
+    label: '47,1 %',
+  })
+})
+
+test('CA-3 (T6.12): buildTestBars maneja factual_error_rate null y ausencia de C', () => {
+  const data = loadBenchmarkData()
+  const copyNull = structuredClone(data)
+  copyNull.main[copyNull.official_profile]!.B!.factual_error_rate = null
+  const resNull = buildTestBars(copyNull)
+  assert.equal(resNull.bars[1]!.factualTone, 'none')
+  assert.equal(resNull.bars[1]!.factualErrorLabel, '—')
+
+  const copyNoC = structuredClone(data)
+  delete copyNoC.main[copyNoC.official_profile]!.C
+  const resNoC = buildTestBars(copyNoC)
+  assert.deepEqual(
+    resNoC.bars.map((bar) => bar.system),
+    ['A', 'B'],
+  )
+  assert.equal(resNoC.reference, null)
+})
+
+test('CA-5 (T6.12): buildKpiStrip deja context vacío si falta B o C de referencia', () => {
+  const data = loadBenchmarkData()
+  const copyNoB = structuredClone(data)
+  delete copyNoB.main[copyNoB.official_profile]!.B
+  const kpis = buildKpiStrip(copyNoB)
+  const factualKpi = kpis.find((kpi) => kpi.id === 'factual_error_a')
+  if (!factualKpi) throw new Error('Falta factual_error_a')
+  assert.equal(factualKpi.context, '')
+})
+
+function makePositionedPoint(
+  x: number,
+  y: number,
+  dominated: boolean,
+): PositionedParetoPoint {
+  return {
+    profile: 'haiku',
+    system: 'A',
+    costUsd: 1,
+    taskRate: 0.5,
+    dominated,
+    official: true,
+    label: 'A · Claude Haiku 5.5',
+    costLabel: '1,0000 $',
+    taskLabel: '50,0 %',
+    x,
+    y,
+  }
+}
+
+test('CA-6 (T6.12): paretoFrontierPath excluye dominados, ordena por x (desempate y) y cierra en baselineY', () => {
+  const points: PositionedParetoPoint[] = [
+    makePositionedPoint(300, 40, false),
+    makePositionedPoint(150, 120, true), // dominado intercalado: no entra
+    makePositionedPoint(50, 150, false),
+    makePositionedPoint(150, 80, false),
+    makePositionedPoint(150, 60, false), // mismo x=150, menor y primero
+  ]
+  const path = paretoFrontierPath(points, 200)
+  assert.equal(
+    path,
+    'M 50.00 200.00 L 50.00 150.00 L 150.00 60.00 L 150.00 80.00 L 300.00 40.00 L 300.00 200.00 Z',
+  )
+})
+
+test('CA-6 (T6.12): paretoFrontierPath devuelve null con menos de 2 puntos no dominados', () => {
+  const single = [
+    makePositionedPoint(50, 100, false),
+    makePositionedPoint(120, 140, true),
+    makePositionedPoint(200, 160, true),
+  ]
+  assert.equal(paretoFrontierPath(single, 200), null)
+  assert.equal(paretoFrontierPath([], 200), null)
 })

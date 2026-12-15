@@ -543,6 +543,7 @@ export interface BenchmarkKpi {
   id: 'task_rate_a' | 'factual_error_a' | 'r1_diff' | 'cost_a'
   label: string
   value: string
+  context: string
 }
 
 /** Cifras clave del perfil oficial, ya servidas por benchmark.json (solo se formatean). */
@@ -553,14 +554,14 @@ export function buildKpiStrip(data: BenchmarkData): BenchmarkKpi[] {
   const r1Entry = data.r1[official]
   const kpis: BenchmarkKpi[] = []
   if (metricsA) {
-    kpis.push({ id: 'task_rate_a', label: `Tarea resuelta · A (${label})`, value: formatPercent(metricsA.task_rate) })
-    kpis.push({ id: 'factual_error_a', label: 'Error fáctico · A', value: formatNullablePercent(metricsA.factual_error_rate) })
+    kpis.push({ id: 'task_rate_a', label: `Tarea resuelta · A (${label})`, value: formatPercent(metricsA.task_rate), context: '' })
+    kpis.push({ id: 'factual_error_a', label: 'Error fáctico · A', value: formatNullablePercent(metricsA.factual_error_rate), context: '' })
   }
   if (r1Entry) {
-    kpis.push({ id: 'r1_diff', label: 'A frente a C (R1)', value: formatSignedPp(r1Entry.overall_ci.diff) })
+    kpis.push({ id: 'r1_diff', label: 'A frente a C (R1)', value: formatSignedPp(r1Entry.overall_ci.diff), context: '' })
   }
   if (metricsA) {
-    kpis.push({ id: 'cost_a', label: 'Coste por tarea resuelta · A', value: formatNullableCostUsd(metricsA.cost_per_solved) })
+    kpis.push({ id: 'cost_a', label: 'Coste por tarea resuelta · A', value: formatNullableCostUsd(metricsA.cost_per_solved), context: '' })
   }
   return kpis
 }
@@ -731,4 +732,42 @@ export function buildDecisionCards(data: BenchmarkData): DecisionCard[] {
   })
 
   return cards
+}
+
+export type FactualTone = 'verified' | 'caution' | 'none'
+
+export interface TestBar {
+  system: BenchmarkSystem
+  taskRate: number
+  taskLabel: string
+  factualErrorLabel: string
+  factualTone: FactualTone
+  costLabel: string
+}
+
+export interface TestBarReference {
+  system: 'C'
+  taskRate: number
+  label: string
+}
+
+export interface TestBars {
+  bars: TestBar[]
+  reference: TestBarReference | null
+}
+
+/** Barras del perfil oficial en el conjunto principal (n = 70) y referencia C. */
+export function buildTestBars(data: BenchmarkData): TestBars {
+  void data
+  return { bars: [], reference: null }
+}
+
+/** Trazado SVG cerrado bajo la frontera de Pareto no dominada. */
+export function paretoFrontierPath(
+  points: readonly PositionedParetoPoint[],
+  baselineY: number,
+): string | null {
+  void points
+  void baselineY
+  return ''
 }
