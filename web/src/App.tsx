@@ -320,7 +320,7 @@ function App() {
           <span className="brand-name">Campaign<span>Pilot</span></span>
         </a>
         <span className="topbar-product">PAID MEDIA AUDIT</span>
-        <div className="view-tabs" role="tablist" aria-label="Vistas principales" onKeyDown={handleViewTabKeyDown}>
+        <div className="view-tabs" data-active={activeView} role="tablist" aria-label="Vistas principales" onKeyDown={handleViewTabKeyDown}>
           <button
             type="button"
             id="app-tab-analyst"

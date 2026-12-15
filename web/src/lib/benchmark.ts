@@ -440,3 +440,29 @@ const DECLARATION_KIND_LABELS: Record<string, string> = {
 export function declarationKindLabel(kind: string): string {
   return DECLARATION_KIND_LABELS[kind] ?? kind
 }
+
+export interface BenchmarkKpi {
+  id: 'task_rate_a' | 'factual_error_a' | 'r1_diff' | 'cost_a'
+  label: string
+  value: string
+}
+
+/** Cifras clave del perfil oficial, ya servidas por benchmark.json (solo se formatean). */
+export function buildKpiStrip(data: BenchmarkData): BenchmarkKpi[] {
+  const official = data.official_profile
+  const label = PROFILE_LABELS[official] ?? official
+  const metricsA = data.main[official]?.A
+  const r1Entry = data.r1[official]
+  const kpis: BenchmarkKpi[] = []
+  if (metricsA) {
+    kpis.push({ id: 'task_rate_a', label: `Tarea resuelta · A (${label})`, value: formatPercent(metricsA.task_rate) })
+    kpis.push({ id: 'factual_error_a', label: 'Error fáctico · A', value: formatNullablePercent(metricsA.factual_error_rate) })
+  }
+  if (r1Entry) {
+    kpis.push({ id: 'r1_diff', label: 'A frente a C (R1)', value: formatSignedPp(r1Entry.overall_ci.diff) })
+  }
+  if (metricsA) {
+    kpis.push({ id: 'cost_a', label: 'Coste por tarea resuelta · A', value: formatNullableCostUsd(metricsA.cost_per_solved) })
+  }
+  return kpis
+}

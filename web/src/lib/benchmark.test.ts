@@ -7,6 +7,7 @@ import test from 'node:test'
 import {
   buildDeclarationItems,
   buildFrontierRows,
+  buildKpiStrip,
   buildMainRows,
   buildRuleRows,
   declarationKindLabel,
@@ -192,4 +193,26 @@ test('declarationKindLabel muestra las etiquetas con tilde y deja pasar las desc
   assert.equal(declarationKindLabel('limitacion'), 'Limitación')
   assert.equal(declarationKindLabel('version'), 'Versión')
   assert.equal(declarationKindLabel('otro'), 'otro')
+})
+
+test('buildKpiStrip resume el perfil oficial sin calcular cifras nuevas', () => {
+  const parsed = parseBenchmark(loadBenchmarkRaw())
+  if (!parsed.ok) throw new Error(parsed.error)
+  const kpis = buildKpiStrip(parsed.data)
+  assert.deepEqual(
+    kpis.map((kpi) => kpi.id),
+    ['task_rate_a', 'factual_error_a', 'r1_diff', 'cost_a'],
+  )
+  assert.equal(kpis[0].value, '77,1 %')
+  assert.equal(kpis[1].value, '0,0 %')
+  assert.equal(kpis[2].value, '+30,0 pp')
+  assert.equal(kpis[3].value, '0,0076 $')
+  assert.ok(kpis.every((kpi) => kpi.label.length > 0))
+})
+
+test('buildKpiStrip omite las cifras que faltan en el JSON', () => {
+  const parsed = parseBenchmark(loadBenchmarkRaw())
+  if (!parsed.ok) throw new Error(parsed.error)
+  const data: BenchmarkData = { ...parsed.data, main: {}, r1: {} }
+  assert.deepEqual(buildKpiStrip(data), [])
 })

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import {
   buildDeclarationItems,
   buildFrontierRows,
+  buildKpiStrip,
   buildMainRows,
   buildRuleRows,
   declarationKindLabel,
@@ -85,6 +86,7 @@ export function BenchmarkView() {
     )
   }
 
+  const kpis = buildKpiStrip(state.data)
   const mainRows = buildMainRows(state.data)
   const ruleRows = buildRuleRows(state.data)
   const frontierRows = buildFrontierRows(state.data)
@@ -96,6 +98,16 @@ export function BenchmarkView() {
         <div>
           <p className="eyebrow">EVALUACIÓN REPRODUCIBLE</p>
           <h1 id="benchmark-title">Benchmark A / B / C</h1>
+          {kpis.length > 0 && (
+            <dl className="kpi-strip" aria-label="Cifras clave del perfil oficial">
+              {kpis.map((kpi) => (
+                <div key={kpi.id} className="kpi-item">
+                  <dt>{kpi.label}</dt>
+                  <dd>{kpi.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </div>
         <span className="version-badge">
           <CheckCircle2 size={14} aria-hidden="true" />
