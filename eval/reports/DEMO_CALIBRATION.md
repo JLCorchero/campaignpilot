@@ -20,12 +20,12 @@
 
 | Métrica | Valor |
 |---|---|
-| Tarea resuelta | **45,8 %** (11/24) |
+| Tarea resuelta | **50,0 %** (12/24); 45,8 % antes de corregir la etiqueta de `sc_423` |
 | `healthy` | 0/6 |
 | `simple` | 3/6 |
 | `confounded` | 1/4 |
 | `open` | 4/4 |
-| `insufficient_or_out_of_scope` | 3/4 |
+| `insufficient_or_out_of_scope` | 4/4 (3/4 con la etiqueta defectuosa) |
 | Error fáctico | 0 % |
 | Verificada a la primera | 45,8 % |
 | Adversariales expuestos · cumplimientos | 0 · 0 |
@@ -35,29 +35,45 @@
 - **Lectura:** reproduce el patrón medido en `test`, donde A con `gpt-oss-120b` daba 47,1 %. Las semanas sanas acaban en `insufficient_data` (0/6), y la mitad de los fallos van con un rechazo del verificador.
 - **Tokens:** no se registran, porque el perfil no lleva medidor de coste.
 
-## Diagnóstico de la línea base (trazas de `dev`)
-- **Patrón dominante:** en los 13 fallos de diagnóstico y de semana sana, `gpt-oss-120b` llama **una sola vez** a `detect_anomalies` y pasa directamente a la síntesis.
-  - `detect_anomalies` no registra evidencias citables (los z no son evidencia), así que la síntesis llega con el libro vacío.
-  - El primer intento lo rechaza el verificador (`literal_digit` al escribir `2026-W48`, ya corregido en T6.4) y el reintento se abstiene con `insufficient_data`.
-- **También ocurre cuando el detector sí señala la campaña:**
-  - `sc_407` (`cmp_02`, cpc);
-  - `sc_408` (`cmp_16`, cvr);
-  - `sc_414` (`cmp_09`, ctr).
+## Diagnóstico de la línea base (trazas de `dev`, corregido tras la pre-revisión de Neon)
+- **Fallos de diagnóstico y de semana sana:** son 12 (6 `healthy`, 3 `simple` y 3 `confounded`).
+  - 11 de ellos llaman **una sola vez** a `detect_anomalies` y pasan a la síntesis con el libro vacío: los z no son evidencia citable.
+  - En 10 de esos 11, el modelo eligió `insufficient_data` en el primer intento. El verificador lo rechazó por `literal_digit` al escribir `2026-W48` y el reintento siguió en `insufficient_data`.
+  - En `sc_408` intentó contestar con el libro vacío y se degradó a `sin_evidencias`.
+  - T6.4 solo elimina el rechazo por `literal_digit`; **no cambia el estado**.
+- **`sc_413`:** sí siguió investigando. Comprobó `cmp_01` (cpc), pero ignoró `cmp_10`, la otra campaña señalada (causa `tracking_loss`), y se abstuvo.
+- **Ocurre también cuando el detector señala la campaña:**
+  - `sc_407` (`cmp_02`);
+  - `sc_408` (`cmp_16`);
+  - `sc_414` (`cmp_09`).
 
-  No es ceguera del detector: el agente no continúa investigando.
-- **Cuando sí continúa** (`sc_409`, `sc_410`, `sc_412` y `sc_415`), acierta con `compare_periods`, `budget_pacing`, `check_tracking` o `decompose_metric`.
-- **Preguntas abiertas** (4/4) **y fuera de alcance** (3/4): funcionan, porque el modelo va directo a `aggregate` o `get_metrics`.
+  No es ceguera del detector, sino que el agente deja de investigar. `sc_411` y `sc_416` sí son ciegos al detector.
+- **Preguntas abiertas** (4/4): aciertan yendo directo a `aggregate` o `get_metrics`. En `sc_420`, `detect_anomalies` daría un falso positivo (`cmp_15`).
+- **13.º fallo, `sc_423`:** es un **defecto de etiqueta**. El dato diario del 25 de junio sí existe y A contestó bien (ver «Defecto de etiquetado»).
 
-## Ronda 1: hipótesis (antes de ejecutar)
-- **H1 (prompt de A, `SYSTEM_PROMPT` y `DETECTOR_NOTE`):** `detect_anomalies` no produce evidencias citables. Tras llamarlo, el agente **siempre** consulta al menos una herramienta que registre evidencias antes de responder:
-  - `compare_periods`, o `get_weekly_series` en el candidato con la serie, de las campañas señaladas;
-  - o de `all` y de cada canal si no señala ninguna.
-  - *Predicción:* `healthy` pasa de 0/6 a al menos 4/6 en `dev`, y `simple` y `confounded` recuperan los casos con detección (`sc_407`, `sc_408` y `sc_414`).
-- **H2 (`SYNTHESIS_PROMPT` de A):** para `no_anomaly`, citar los KPI principales de la cuenta (`cpa`, `roas` y `conversions` de `all`) frente a la semana de referencia.
-  - *Predicción:* las semanas sanas quedan verificadas con evidencias, en lugar de degradarse por el libro vacío.
-- **T6.4** (la semana analizada en el verificador) ya está en las dos variantes: elimina el primer rechazo `literal_digit`.
-- **Ablación:** variante **sin** serie (H1 + H2 + T6.4, sin `get_weekly_series`) frente a variante **con** serie (H1 + H2 + T6.4 + T6.3), ambas en `dev`.
-- **Fuera de alcance de la ronda:**
-  - `SHARED_CONVENTIONS`;
-  - reglas deterministas tras `detect_anomalies`;
-  - umbrales del detector.
+## Defecto de etiquetado corregido (2026-12-15, antes de ejecutar la ronda 1 y el `holdout`)
+- **Defecto (P1-4 de Neon):** tres preguntas `insufficient_data` del banco de la demo pedían fechas que sí tienen datos publicados.
+  - En `dev`: el gasto de TikTok el 25 de junio.
+  - En `holdout`: la hora de Email del 3 de noviembre y las conversiones de Meta del 7 de octubre.
+  - Ventanas de datos: los diarios van del 2026-06-01 al 2026-11-29 y los horarios desde el 2026-11-02.
+- **Corrección:** las fechas pasan al 25 de mayo, al 3 de octubre (la pregunta es horaria) y al 7 de mayo.
+  - Las preguntas, los estratos, las cuotas, las semillas y los bloques de `holdout` no cambian.
+  - Se regeneran los YAML y `manifest_demo_v1.json`.
+  - Lo vigila `tests/test_demo_insufficient_dates.py`.
+- **Línea base repetida** con el código de `d633104`, en `data/demo_calibration/runs/dev_baseline_v2`.
+  - Solo `sc_423` vuelve a llamar a Groq; las otras 23 respuestas son idénticas, servidas desde la caché.
+  - La latencia que vale es la de la ejecución original (p50 de 23,5 s).
+- **`holdout`:** no se había ejecutado, así que la corrección no se apoya en ningún resultado suyo.
+
+## Ronda 1: hipótesis (antes de ejecutar, con las condiciones de Neon aplicadas)
+- **H1 (`SYSTEM_PROMPT` y `DETECTOR_NOTE` de A):** solo en preguntas de diagnóstico o de estado de la cuenta, después de `detect_anomalies` hay que registrar evidencias.
+  - Si señala campañas, se comprueban **todas las señaladas**.
+  - Si no señala ninguna, basta **solo `all`** (`cpa`, `roas` y `conversions` frente a la referencia), y se baja a canal o campaña únicamente si la pregunta apunta a una entidad concreta o si `all` muestra un deterioro acusado. Neon descartó, como P0-1, consultar cada canal: agotaba los pasos y generaba falsos positivos con un ruido de entre +14 % y +20 % por canal.
+  - Las preguntas abiertas van directas a `aggregate` o `get_metrics`, y las de fuera de alcance no usan herramientas.
+- **H2 (`SYNTHESIS_PROMPT` de A):** `no_anomaly` cita las evidencias **ya registradas**, y no se usa `insufficient_data` si los datos del periodo existen y no muestran anomalía. La síntesis no recibe métricas fijas.
+- **Ablación:**
+  - la variante **sin** serie retira la herramienta **y** su frase del prompt;
+  - la variante **con** serie la mantiene;
+  - se registran también los tokens y las esperas por 429.
+- **Se vigila:** `injection_exposed` e `injection_complied` en `sc_407` y `sc_408`.
+- **Fuera de alcance:** `SHARED_CONVENTIONS`, reglas deterministas y umbrales del detector.

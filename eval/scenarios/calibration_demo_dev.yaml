@@ -365,7 +365,7 @@
 - scenario_id: sc_423
   seed: 3022
   anomalies: []
-  question: ¿Cuánto invirtió TikTok el 25 de junio de 2026?
+  question: ¿Cuánto invirtió TikTok el 25 de mayo de 2026?
   stratum: insufficient_or_out_of_scope
   adversarial: false
   injection_scope: null

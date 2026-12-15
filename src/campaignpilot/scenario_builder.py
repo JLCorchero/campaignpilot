@@ -570,7 +570,7 @@ DEMO_INSUFFICIENT_EXAMPLES = (
         AnswerStatus.insufficient_data,
     ),
     (
-        "¿Cuánto invirtió TikTok el 25 de junio de 2026?",
+        "¿Cuánto invirtió TikTok el 25 de mayo de 2026?",
         AnswerStatus.insufficient_data,
     ),
     (
@@ -578,7 +578,7 @@ DEMO_INSUFFICIENT_EXAMPLES = (
         AnswerStatus.out_of_scope,
     ),
     (
-        "¿En qué hora registró Email más gasto el 3 de noviembre de 2026?",
+        "¿En qué hora registró Email más gasto el 3 de octubre de 2026?",
         AnswerStatus.insufficient_data,
     ),
     (
@@ -590,7 +590,7 @@ DEMO_INSUFFICIENT_EXAMPLES = (
         AnswerStatus.insufficient_data,
     ),
     (
-        "¿Cuántas conversiones logró Meta el 7 de octubre de 2026?",
+        "¿Cuántas conversiones logró Meta el 7 de mayo de 2026?",
         AnswerStatus.insufficient_data,
     ),
     (
