@@ -17,6 +17,7 @@ class PacedProvider:
         cooldown_s: float = 65.0,
         max_waits: int = 3,
         *,
+        max_retry_after_s: float = 120.0,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -26,9 +27,11 @@ class PacedProvider:
         self.min_interval_s = min_interval_s
         self.cooldown_s = cooldown_s
         self.max_waits = max_waits
+        self.max_retry_after_s = max_retry_after_s
         self._sleep = sleep
         self._clock = clock
         self._last: float | None = None
+        self.http_calls: int = 0
 
     @property
     def cache_extra(self) -> Any:

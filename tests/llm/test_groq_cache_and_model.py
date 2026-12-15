@@ -132,3 +132,19 @@ def test_groq_provider_sends_configured_reasoning_effort_and_defaults_to_low():
     client_openrouter = _FakeClient()
     OpenRouterProvider(client_openrouter, "openai/gpt-oss-120b").chat(_sample_request())
     assert "reasoning_effort" not in client_openrouter.completions.calls[0]
+
+
+def test_groq_provider_records_models_seen_only_on_valid_completion():
+    """P2-1: `GroqProvider.models_seen` registra modelos válidos y no los rechazados."""
+    ok_client = _FakeClient(returned_model="openai/gpt-oss-120b")
+    provider = GroqProvider(ok_client, "openai/gpt-oss-120b")
+    assert provider.models_seen == set()
+
+    provider.chat(_sample_request())
+    assert provider.models_seen == {"openai/gpt-oss-120b"}
+
+    bad_client = _FakeClient(returned_model="llama-3.3-70b-versatile")
+    bad_provider = GroqProvider(bad_client, "openai/gpt-oss-120b")
+    with pytest.raises(ProviderError):
+        bad_provider.chat(_sample_request())
+    assert bad_provider.models_seen == set()

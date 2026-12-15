@@ -133,3 +133,74 @@ def test_paced_provider_propagates_non_429_without_retry(status):
     assert exc_info.value.http_status == status
     assert inner.calls == 1
     assert clock.sleeps == []
+
+
+@pytest.mark.parametrize(
+    ("error_type", "retry_after_s"),
+    [
+        ("cuota_diaria", 864.0),
+        ("cuota_diaria", None),
+        ("RateLimitError", 500.0),
+    ],
+)
+def test_ca3_paced_provider_stops_immediately_on_daily_quota_without_sleep(
+    capsys, error_type, retry_after_s
+):
+    """CA-3: `cuota_diaria` o `retry_after_s > max_retry_after_s` duerme 0 veces y relanza."""
+    clock = _FakeClock(start=100.0)
+    err = ProviderError("groq", error_type, 429, retry_after_s=retry_after_s)
+    inner = _StubProvider([err, _sample_response("no debe alcanzarse")])
+    paced = PacedProvider(
+        inner,
+        min_interval_s=0.0,
+        cooldown_s=65.0,
+        max_waits=3,
+        max_retry_after_s=120.0,
+        sleep=clock.sleep,
+        clock=clock,
+    )
+
+    with pytest.raises(ProviderError) as exc_info:
+        paced.chat(_sample_request())
+
+    assert exc_info.value is err
+    assert inner.calls == 1
+    assert paced.http_calls == 1
+    assert clock.sleeps == []
+    captured = capsys.readouterr()
+    assert "cuota" in captured.out.lower() or "cupo" in captured.out.lower()
+    if retry_after_s is not None:
+        assert str(int(retry_after_s)) in captured.out
+
+
+@pytest.mark.parametrize(
+    ("retry_after_s", "min_interval_s", "max_retry_after_s", "expected_sleep"),
+    [
+        (7.0, 0.0, 120.0, 8.0),
+        (2.0, 8.0, 120.0, 8.0),
+        (119.5, 0.0, 120.0, 120.0),
+        (120.0, 0.0, 120.0, 120.0),
+    ],
+)
+def test_ca3_paced_provider_uses_bounded_retry_after_for_transient_429(
+    retry_after_s, min_interval_s, max_retry_after_s, expected_sleep
+):
+    """CA-3: 429 transitorio con `retry_after_s` duerme acotado por `max_retry_after_s`."""
+    clock = _FakeClock(start=100.0)
+    err = ProviderError("groq", "RateLimitError", 429, retry_after_s=retry_after_s)
+    inner = _StubProvider([err, _sample_response("recuperado")])
+    paced = PacedProvider(
+        inner,
+        min_interval_s=min_interval_s,
+        cooldown_s=65.0,
+        max_waits=3,
+        max_retry_after_s=max_retry_after_s,
+        sleep=clock.sleep,
+        clock=clock,
+    )
+
+    response = paced.chat(_sample_request())
+    assert response.content == "recuperado"
+    assert inner.calls == 2
+    assert paced.http_calls == 2
+    assert clock.sleeps == [pytest.approx(expected_sleep)]

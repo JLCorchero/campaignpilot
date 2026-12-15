@@ -525,6 +525,7 @@ def test_ca8_demo_calibrate_variant_default_out_and_run_meta(
     """CA-8: `--variant` fija carpeta por defecto con variante y la registra en `run_meta.json`."""
     demo_calibrate = _load_demo_calibrate_module()
 
+    monkeypatch.setattr("time.sleep", lambda _s: None)
     monkeypatch.setattr(demo_calibrate, "ROOT", tmp_path)
     monkeypatch.setattr(
         demo_calibrate,
@@ -555,3 +556,291 @@ def test_ca8_demo_calibrate_rejects_invalid_variant():
     with pytest.raises(SystemExit) as exc_info:
         demo_calibrate.main(["--set", "dev", "--variant", "invalida"])
     assert exc_info.value.code != 0
+
+
+# --- CA-6, CA-7, CA-8 (T6.5b): huella de identidad, sessions.jsonl y --half ---
+
+_IDENTITY_REL_PATHS = (
+    "src/campaignpilot/agent/catalog.py",
+    "src/campaignpilot/agent/loop.py",
+    "src/campaignpilot/agent/prompts.py",
+    "src/campaignpilot/agent/tools.py",
+    "src/campaignpilot/agent/verifier.py",
+    "src/campaignpilot/agent/evidence.py",
+    "src/campaignpilot/agent/render.py",
+    "src/campaignpilot/llm/providers.py",
+    "src/campaignpilot/llm/pacing.py",
+    "src/campaignpilot/llm/cache.py",
+    "src/campaignpilot/evaluation/demo_profile.py",
+)
+
+
+def _populate_identity_tree(base: Path) -> None:
+    for rel in _IDENTITY_REL_PATHS:
+        target = base / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(f"# {rel}\n", encoding="utf-8")
+    for unrelated in ("web/src/App.tsx", "docs/README.md"):
+        target = base / unrelated
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("inicial\n", encoding="utf-8")
+
+
+def test_ca6_agent_fingerprint_ignores_docs_web_and_detects_prompts_change(tmp_path):
+    """CA-6: la huella `agent-<sha256>` ignora `web/` y `docs/`, pero cambia con `prompts.py`."""
+    demo_calibrate = _load_demo_calibrate_module()
+    _populate_identity_tree(tmp_path)
+
+    fp_initial = demo_calibrate.compute_agent_fingerprint(root=tmp_path)
+    assert re.fullmatch(r"agent-[0-9a-f]{64}", fp_initial)
+
+    (tmp_path / "web" / "src" / "App.tsx").write_text("cambio ui\n", encoding="utf-8")
+    (tmp_path / "docs" / "README.md").write_text("cambio docs\n", encoding="utf-8")
+    assert demo_calibrate.compute_agent_fingerprint(root=tmp_path) == fp_initial
+
+    (tmp_path / "src" / "campaignpilot" / "agent" / "prompts.py").write_text(
+        "cambio prompt\n", encoding="utf-8"
+    )
+    fp_changed = demo_calibrate.compute_agent_fingerprint(root=tmp_path)
+    assert fp_changed != fp_initial
+    assert re.fullmatch(r"agent-[0-9a-f]{64}", fp_changed)
+
+
+def test_ca6_resume_succeeds_across_git_commits_with_same_agent_fingerprint(tmp_path, monkeypatch):
+    """CA-6: reanudar con la misma huella no lanza `RunMismatchError` aunque cambie `git_head`."""
+    demo_calibrate = _load_demo_calibrate_module()
+    _populate_identity_tree(tmp_path)
+    specs = load_scenarios(SCENARIOS_V0)[:2]
+
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+    monkeypatch.setattr(demo_calibrate, "ROOT", tmp_path)
+    monkeypatch.setattr(demo_calibrate, "build_demo_provider", lambda _env: OfflineBenchDouble())
+    monkeypatch.setattr(
+        demo_calibrate,
+        "load_eval_set",
+        lambda _manifest, set_name, block=None: EvalSet(
+            name=set_name, specs=specs, sha256="sha-ca6", subset=None
+        ),
+    )
+    monkeypatch.setattr(demo_calibrate, "load_detector_config", load_detector_config)
+
+    monkeypatch.setattr(demo_calibrate, "_git_head_sha", lambda: "commit-dia-1")
+    demo_calibrate.main(["--set", "dev", "--variant", "sin_serie", "--min-interval", "0"])
+
+    # Simula un commit de docs/UI al día siguiente con la misma huella de agente.
+    monkeypatch.setattr(demo_calibrate, "_git_head_sha", lambda: "commit-dia-2")
+    demo_calibrate.main(["--set", "dev", "--variant", "sin_serie", "--min-interval", "0"])
+
+    meta_path = tmp_path / "data" / "demo_calibration" / "runs" / "dev-sin_serie" / "run_meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    assert meta["git_sha"].startswith("agent-")
+    assert meta["git_sha"] == demo_calibrate.compute_agent_fingerprint(root=tmp_path)
+
+
+def test_ca7_sessions_jsonl_logs_cold_vs_warm_cache_and_models_seen(tmp_path, monkeypatch):
+    """CA-7: `sessions.jsonl` registra cada ejecución y separa `http_calls` de `cache_hits`."""
+    demo_calibrate = _load_demo_calibrate_module()
+    _populate_identity_tree(tmp_path)
+    specs = load_scenarios(SCENARIOS_V0)[:2]
+
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+    monkeypatch.setattr(demo_calibrate, "ROOT", tmp_path)
+    monkeypatch.setattr(demo_calibrate, "build_demo_provider", lambda _env: OfflineBenchDouble())
+    monkeypatch.setattr(
+        demo_calibrate,
+        "load_eval_set",
+        lambda _manifest, set_name, block=None: EvalSet(
+            name=set_name, specs=specs, sha256="sha-ca7-sess", subset=None
+        ),
+    )
+    monkeypatch.setattr(demo_calibrate, "_git_head_sha", lambda: "deadbeef")
+    monkeypatch.setattr(demo_calibrate, "load_detector_config", load_detector_config)
+
+    # 1.ª invocación: caché fría -> http_calls > 0, cache_hits == 0.
+    demo_calibrate.main(["--set", "dev", "--variant", "sin_serie", "--min-interval", "0"])
+    # 2.ª invocación (borrando resultados para re-ejecutar el agente contra la misma caché):
+    results_dir = tmp_path / "data" / "demo_calibration" / "runs" / "dev-sin_serie" / "results"
+    shutil.rmtree(results_dir)
+    demo_calibrate.main(["--set", "dev", "--variant", "sin_serie", "--min-interval", "0"])
+
+    sessions_path = (
+        tmp_path / "data" / "demo_calibration" / "runs" / "dev-sin_serie" / "sessions.jsonl"
+    )
+    assert sessions_path.is_file()
+    lines = [
+        json.loads(line)
+        for line in sessions_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len(lines) == 2
+
+    expected_keys = {
+        "started_at_utc",
+        "finished_at_utc",
+        "git_head",
+        "agent_fingerprint",
+        "variant",
+        "set",
+        "block",
+        "half",
+        "stopped_reason",
+        "completed",
+        "http_calls",
+        "cache_hits",
+        "models_seen",
+    }
+    for entry in lines:
+        assert expected_keys.issubset(entry.keys())
+        assert entry["git_head"] == "deadbeef"
+        assert entry["variant"] == "sin_serie"
+        assert entry["set"] == "dev"
+        assert entry["block"] is None
+        assert entry["half"] is None
+
+    cold, warm = lines
+    assert cold["http_calls"] > 0
+    assert cold["cache_hits"] == 0
+    assert warm["http_calls"] == 0
+    assert warm["cache_hits"] == cold["http_calls"]
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--set", "holdout", "--half", "0"],
+        ["--set", "dev", "--half", "0"],
+        ["--set", "dev", "--half", "1"],
+        ["--set", "holdout", "--block", "0", "--half", "2"],
+    ],
+)
+def test_ca8_demo_calibrate_rejects_invalid_half_combinations(tmp_path, monkeypatch, capsys, argv):
+    """CA-8 (frontera negativa): `--half` sin `--block` o con `--set dev` falla."""
+    demo_calibrate = _load_demo_calibrate_module()
+    _populate_identity_tree(tmp_path)
+    monkeypatch.setattr(demo_calibrate, "ROOT", tmp_path)
+    monkeypatch.setattr(demo_calibrate, "build_demo_provider", lambda _env: OfflineBenchDouble())
+    monkeypatch.setattr(
+        demo_calibrate,
+        "load_eval_set",
+        lambda _manifest, set_name, block=None: _small_demo_eval_set(set_name),
+    )
+    monkeypatch.setattr(demo_calibrate, "_git_head_sha", lambda: "deadbeef")
+    monkeypatch.setattr(demo_calibrate, "load_detector_config", load_detector_config)
+    with pytest.raises(SystemExit) as exc_info:
+        demo_calibrate.main(argv)
+    assert exc_info.value.code != 0
+    error_line = capsys.readouterr().err.strip().splitlines()[-1].lower()
+    assert "half" in error_line or "block" in error_line or "bloque" in error_line
+
+
+def test_ca8_half_splits_block_disjointly_into_same_out_dir_without_half_in_meta(
+    tmp_path, monkeypatch
+):
+    """CA-8: `--half 0` y `--half 1` particionan el bloque en [0:5] y [5:10] en la misma carpeta."""
+    demo_calibrate = _load_demo_calibrate_module()
+    _populate_identity_tree(tmp_path)
+    full_block = load_eval_set(MANIFEST_DEMO, "calibration_demo_holdout", block=0)
+    assert len(full_block.specs) == 10
+
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+    monkeypatch.setattr(demo_calibrate, "ROOT", tmp_path)
+    monkeypatch.setattr(demo_calibrate, "build_demo_provider", lambda _env: OfflineBenchDouble())
+    monkeypatch.setattr(
+        demo_calibrate,
+        "load_eval_set",
+        lambda _manifest, _set_name, block=None: full_block,
+    )
+    monkeypatch.setattr(demo_calibrate, "_git_head_sha", lambda: "deadbeef")
+    monkeypatch.setattr(demo_calibrate, "load_detector_config", load_detector_config)
+
+    demo_calibrate.main(
+        [
+            "--set",
+            "holdout",
+            "--block",
+            "0",
+            "--half",
+            "0",
+            "--variant",
+            "sin_serie",
+            "--min-interval",
+            "0",
+        ]
+    )
+    out_dir = tmp_path / "data" / "demo_calibration" / "runs" / "holdout-b0-sin_serie"
+    half0_ids = {path.stem for path in (out_dir / "results" / "A").glob("*.json")}
+    assert half0_ids == {spec.scenario_id for spec in full_block.specs[:5]}
+
+    demo_calibrate.main(
+        [
+            "--set",
+            "holdout",
+            "--block",
+            "0",
+            "--half",
+            "1",
+            "--variant",
+            "sin_serie",
+            "--min-interval",
+            "0",
+        ]
+    )
+    all_ids = {path.stem for path in (out_dir / "results" / "A").glob("*.json")}
+    half1_ids = all_ids - half0_ids
+    assert half1_ids == {spec.scenario_id for spec in full_block.specs[5:10]}
+    assert half0_ids.isdisjoint(half1_ids)
+    assert all_ids == {spec.scenario_id for spec in full_block.specs}
+
+    meta = json.loads((out_dir / "run_meta.json").read_text(encoding="utf-8"))
+    assert "half" not in meta
+
+
+def test_ca8_demo_calibrate_exits_zero_with_spanish_message_on_daily_quota(
+    tmp_path, monkeypatch, capsys
+):
+    """CA-8: parada por `cuota_diaria` devuelve código 0 y mensaje en español."""
+    from campaignpilot.llm.pacing import PacedProvider
+    from campaignpilot.llm.providers import ProviderError
+
+    demo_calibrate = _load_demo_calibrate_module()
+    _populate_identity_tree(tmp_path)
+    specs = load_scenarios(SCENARIOS_V0)[:1]
+
+    class _QuotaProvider:
+        name = "groq"
+        model = "openai/gpt-oss-120b"
+
+        def __init__(self) -> None:
+            self.models_seen: set[str] = set()
+
+        def chat(self, _req):
+            raise ProviderError("groq", "cuota_diaria", 429, retry_after_s=864.0)
+
+    monkeypatch.setattr(
+        demo_calibrate,
+        "PacedProvider",
+        lambda inner, **kw: PacedProvider(inner, sleep=lambda _s: None, **kw),
+    )
+    monkeypatch.setattr(
+        demo_calibrate,
+        "run_bench",
+        lambda *a, **kw: run_bench(*a, sleep=lambda _s: None, **kw),
+    )
+    monkeypatch.setattr(demo_calibrate, "ROOT", tmp_path)
+    monkeypatch.setattr(demo_calibrate, "build_demo_provider", lambda _env: _QuotaProvider())
+    monkeypatch.setattr(
+        demo_calibrate,
+        "load_eval_set",
+        lambda _manifest, set_name, block=None: EvalSet(
+            name=set_name, specs=specs, sha256="sha-ca8-quota", subset=None
+        ),
+    )
+    monkeypatch.setattr(demo_calibrate, "_git_head_sha", lambda: "deadbeef")
+    monkeypatch.setattr(demo_calibrate, "load_detector_config", load_detector_config)
+
+    demo_calibrate.main(["--set", "dev", "--variant", "sin_serie", "--min-interval", "0"])
+
+    captured = capsys.readouterr()
+    assert "Cupo diario de Groq agotado: reanuda cuando se recargue" in captured.out
+    assert "864" in captured.out
+    assert "el progreso está en la caché" in captured.out

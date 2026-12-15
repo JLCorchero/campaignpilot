@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from campaignpilot.config import Settings
 
 LLM_HTTP_TIMEOUT_S = 30.0
+DAILY_QUOTA_THRESHOLD_S = 120.0
 
 
 class _Model(BaseModel):
@@ -89,10 +90,18 @@ class _ChatProvider(Protocol):
 class ProviderError(Exception):
     """Error saneado de proveedor, sin conservar el mensaje crudo del SDK."""
 
-    def __init__(self, provider: str, error_type: str, http_status: int | None = None) -> None:
+    def __init__(
+        self,
+        provider: str,
+        error_type: str,
+        http_status: int | None = None,
+        *,
+        retry_after_s: float | None = None,
+    ) -> None:
         self.provider = provider
         self.error_type = error_type
         self.http_status = http_status
+        self.retry_after_s = retry_after_s
         super().__init__(f"Error de {provider}: {error_type} (HTTP {http_status})")
 
 
@@ -137,6 +146,7 @@ class GroqProvider:
         self.model = model
         self.temperature = temperature
         self.reasoning_effort = reasoning_effort
+        self.models_seen: set[str] = set()
 
     @property
     def cache_extra(self) -> dict[str, Any]:

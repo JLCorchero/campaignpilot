@@ -659,7 +659,7 @@ def test_run_bench_stops_after_exhausting_backoff_and_resumes_cleanly(tmp_path):
 
 @pytest.mark.parametrize(
     "error_type",
-    ["modelo_desconocido", "origen_distinto", "origen_desconocido"],
+    ["modelo_desconocido", "modelo_distinto", "origen_distinto", "origen_desconocido"],
 )
 def test_run_bench_stops_immediately_on_model_identity_errors(tmp_path, error_type):
     """Los errores de identidad del modelo paran con `modelo` sin guardar ni reintentar."""
@@ -712,6 +712,53 @@ def test_run_bench_saves_non_transient_provider_error_as_normal_result(tmp_path)
     assert result_path.is_file()
     payload = json.loads(result_path.read_text(encoding="utf-8"))
     assert payload["degraded_reason"] == "proveedor:BadRequestError"
+
+
+def test_ca4_run_bench_stops_immediately_on_daily_quota_without_backoff(tmp_path):
+    """CA-4: `cuota_diaria` en el escenario 2 para al instante sin backoff ni guardar el 2.º."""
+    eval_set = _make_eval_set(("sc_001", "sc_002"))
+    inner_double = OfflineBenchDouble()
+    cached_ref = None
+
+    class _ScopeAwareSpy:
+        name = inner_double.name
+        model = inner_double.model
+
+        def __init__(self) -> None:
+            self.scenario2_calls = 0
+
+        def chat(self, req):
+            assert cached_ref is not None
+            if cached_ref.scope == "sc_002":
+                self.scenario2_calls += 1
+                raise ProviderError("groq", "cuota_diaria", 429, retry_after_s=864.0)
+            return inner_double.chat(req)
+
+    scope_spy = _ScopeAwareSpy()
+    cached_ref = _compose_provider(tmp_path, scope_spy)
+    out_dir = tmp_path / "run"
+    sleeps: list[float] = []
+    summary = run_bench(
+        eval_set,
+        _make_profile(),
+        cached_ref,
+        out_dir,
+        systems=("A",),
+        git_sha="git-1",
+        detector_config=load_detector_config(),
+        agent_config=AgentConfig(time_budget_s=300.0),
+        sleep=sleeps.append,
+        backoff_s=(5.0, 15.0, 45.0),
+    )
+
+    assert summary.stopped_reason == "cuota_diaria"
+    assert summary.completed == {"A": 1}
+    assert sleeps == []
+    assert scope_spy.scenario2_calls == 1
+    assert (out_dir / "results" / "A" / "sc_001.json").is_file()
+    assert not (out_dir / "results" / "A" / "sc_002.json").is_file()
+    summary_payload = json.loads((out_dir / "run_summary.json").read_text(encoding="utf-8"))
+    assert summary_payload["stopped_reason"] == "cuota_diaria"
 
 
 # ---------------------------------------------------------------------------

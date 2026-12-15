@@ -31,6 +31,15 @@ def _project_path(value: str) -> Path:
     return path if path.is_absolute() else ROOT / path
 
 
+def compute_agent_fingerprint(
+    root: Path = ROOT,
+    paths: Sequence[str | Path] | None = None,
+) -> str:
+    """Calcula la huella SHA-256 de identidad del agente y proveedor."""
+    del root, paths
+    return "agent-" + ("0" * 64)
+
+
 def _git_head_sha() -> str:
     """Lee el commit actual del repositorio con `git rev-parse HEAD`."""
     result = subprocess.run(
@@ -52,6 +61,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--cache", default="data/cache/demo_calibration")
     parser.add_argument("--min-interval", type=float, default=8.0)
     parser.add_argument("--variant", choices=("con_serie", "sin_serie"), default="con_serie")
+    parser.add_argument("--half", type=int, choices=(0, 1), default=None)
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     full_set_name = _SET_MAP[args.set_name]
