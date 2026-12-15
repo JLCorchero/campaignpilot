@@ -17,7 +17,7 @@
   - la ablación en `dev`: primero `sin_serie`, con hasta 3 rondas; luego `con_serie`;
   - T6.6 con bloques de 10 emparejados;
   - T6.7.
-  - Mientras tanto avanzan T6.9 (README) y el vídeo con HyperFrames, **sin voz en off** (la voz local Kokoro sonaba demasiado sintética): textos del guion en pantalla y música baja. Empieza tras la renovación del plan de Claude (≈13:10, hora de Madrid, del 2026-12-15).
+  - Mientras tanto avanzan T6.9 (README) y el vídeo con HyperFrames, **sin voz en off** (la voz local Kokoro sonaba demasiado sintética): textos del guion en pantalla y música baja. **Se hace cuando la UI esté cerrada** (decisión del usuario del 2026-12-15: puede proponer más ideas de UI), es decir, después de T6.7 (precalculados nuevos y despliegue).
 - **Estado de la Fase 6:** commiteados T6.0-T6.4, T6.8b, T6.5 (prompts de la ronda 1 y `--variant`), T6.5a (3 etiquetas `insufficient_data` corregidas) y el retoque de UI (KPI y píldora).
   - **Línea base de `dev`:** 50,0 % (12/24), con `healthy` en 0/6.
   - **Cupo real de Groq:** 100 peticiones al día, unas 4 por escenario.
