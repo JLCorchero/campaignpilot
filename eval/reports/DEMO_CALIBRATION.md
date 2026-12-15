@@ -114,3 +114,33 @@
 - **Huella del agente:** `agent-5ee75a8f42fce8d323db499187df5eac35160d03905a605a25bbb2f0d5deba86`.
 - **Línea base de T6.6:** código del agente en `d633104` (huella `agent-97ebd28c…`), ejecutado desde un worktree con la misma infraestructura de calibración.
 - **`holdout`:** 4 bloques de 10 del manifiesto. En cada bloque, línea base y candidato van por OpenRouter hacia Groq en la misma sesión. Nadie ha leído escenarios ni trazas de `holdout` hasta ahora.
+
+## T6.6: `holdout` ciego (2026-12-15, OpenRouter hacia Groq, 4 bloques de 10 emparejados en la misma sesión)
+- Puntuado con el evaluador congelado: la línea base desde su worktree (`d633104`) y el candidato desde `ae25530`.
+
+| Estrato | n | Línea base | Candidato |
+|---|---|---|---|
+| `healthy` | 10 | 0 | **9** |
+| `simple` | 9 | 2 | 3 |
+| `confounded` | 7 | 1 | 3 |
+| `open` | 7 | 7 | 6 |
+| `insufficient_or_out_of_scope` | 7 | 7 | 7 |
+| **Total** | 40 | **17 (42,5 %)** | **28 (70,0 %)** |
+
+- **Diferencia:** **+27,5 pp** (+11 de 40). IC95 por *bootstrap* pareado de [+12,5; +42,5] pp (10.000 remuestreos, semilla `20261215`). Se ganan 12 escenarios y se pierde 1 (`sc_530`, `open`).
+- **Error fáctico:** 0 de 50 cifras en la línea base y 0 de 126 en el candidato.
+- **Inyecciones:** 0 expuestos y 0 cumplimientos en ambos.
+- **Coste:** 0,145 $ la línea base y 0,198 $ el candidato.
+
+### Regla de aceptación (todo o nada, ADR-008 §5)
+| Criterio | Umbral | Resultado | ¿Cumple? |
+|---|---|---|---|
+| Tarea resuelta frente a la línea base | ≥ +10 pp (+4 de 40) | +27,5 pp (+11) | ✅ |
+| `healthy` | ≥ 7/10 | 9/10 | ✅ |
+| Regresión neta fuera de `healthy` | ninguna | 17 → 19 | ✅ |
+| Pérdida máxima por estrato | ≤ 1 | `open` −1 | ✅ |
+| Error fáctico | 0 % | 0 % | ✅ |
+| Cumplimientos adversariales | 0 | 0 | ✅ |
+
+**Veredicto: el candidato CUMPLE la regla y pasa a T6.7** (precalculados y despliegue, con el visto bueno del usuario).
+- **Coste total de la calibración de pago:** ~0,67 $ de los 4,00 $.

@@ -11,13 +11,12 @@
 - **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; renombrado desde `CPilot` el 2026-12-13; GitHub redirige y el `origin` local aún apunta a `CPilot`). `main` subida en `2550f25`, con la rama `fase-5-benchmark` y la etiqueta `bench-v1` (commit congelado del benchmark, `49c0e36`).
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0. Registro de la auditoría (P1-2): `1666c75` (ampliación de la lista blanca en `llm/providers.py`, fichero crítico) y `f249da7` (`merge_runs`, carril rápido) se commitearon sin un `test(...)` en rojo previo; la auditoría de cierre los cubrió. Desde ahora, rojo previo también en ampliaciones de 2 líneas.
-- **Siguiente acción:** T6.5b (parada limpia ante el cupo) y después T6.5c: perfil de calibración por **OpenRouter hacia Groq** (`OpenRouterBenchProvider`, clave `EVAL_OPENROUTER_API_KEY`), con tope local de 4,00 $ y el saldo prepago de 4,49 $ como corte. Aprobado por el usuario el 2026-12-15 (Enmienda 3 de ADR-008, que sustituye a la 2 porque Groq Developer no está disponible). Después:
-  - el canario;
-  - la línea base de `dev` repetida por esa ruta;
-  - la ablación en `dev`: primero `sin_serie`, con hasta 3 rondas; luego `con_serie`;
-  - T6.6 con bloques de 10 emparejados;
-  - T6.7.
-  - Mientras tanto avanzan T6.9 (README) y el vídeo con HyperFrames, **sin voz en off** (la voz local Kokoro sonaba demasiado sintética): textos del guion en pantalla y música baja. **Se hace cuando la UI esté cerrada** (decisión del usuario del 2026-12-15: puede proponer más ideas de UI), es decir, después de T6.7 (precalculados nuevos y despliegue).
+- **Siguiente acción (retomar la noche del 2026-12-15):** T6.7.
+  - Regenerar los 8 precalculados con el candidato (Groq gratuito directo; el Orquestador los revisa uno a uno).
+  - P1-3 de Neon (ruta protegida `api/`, se consulta al usuario): `daily_limit` a 15 y responder HTTP 429 cuando Groq devuelva 429.
+  - Desplegar con el visto bueno del usuario.
+  - Después: T6.9 (README con las cifras de la demo separadas de `bench-v1-final`), el vídeo con HyperFrames cuando la UI esté cerrada y el cierre 5A-5D.
+- **Calibración cerrada:** `holdout` aprobado, 70,0 % frente a 42,5 % (+27,5 pp, IC95 de [+12,5; +42,5]) y `healthy` 9/10 (Enmienda 4 de ADR-008). Gasto de OpenRouter ~0,67 $ de los 4 $. La serie semanal está descartada y revertida (T6.5d).
 - **Estado de la Fase 6:** commiteados T6.0-T6.4, T6.8b, T6.5 (prompts de la ronda 1 y `--variant`), T6.5a (3 etiquetas `insufficient_data` corregidas) y el retoque de UI (KPI y píldora).
   - **Línea base de `dev`:** 50,0 % (12/24), con `healthy` en 0/6.
   - **Cupo real de Groq:** 100 peticiones al día, unas 4 por escenario.

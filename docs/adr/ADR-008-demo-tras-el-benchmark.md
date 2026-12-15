@@ -179,3 +179,9 @@ La Enmienda 4 de ADR-006 exige validar cualquier mejora del agente en un set de 
   - 0 € recurrentes;
   - bloques de 10 emparejados en `holdout`;
   - alta en `Pagos infraestructuras.md` tras la confirmación del usuario.
+
+## Enmienda 4 (2026-12-15): veredicto del `holdout`
+- **Candidato:** prompts de la ronda 1 sin serie semanal, más T6.4.
+- **Resultado:** 70,0 % frente al 42,5 % de la línea base (+27,5 pp, IC95 de [+12,5; +42,5]), con `healthy` 9/10, error fáctico 0 % y 0 cumplimientos adversariales.
+- **Cumple los seis criterios** de la regla todo o nada, así que se despliega en T6.7. El detalle está en `eval/reports/DEMO_CALIBRATION.md`.
+- **Serie semanal:** descartada por la ablación (T6.5d revierte T6.3).
