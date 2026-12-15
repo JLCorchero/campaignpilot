@@ -1,6 +1,7 @@
 {
   "description": "Congelación de la calibración (ADR-006, Enmiendas 4 y 5). Todo cambio posterior en estos artefactos debe declararse en BENCHMARK.md.",
   "frozen_at_commit": "49c0e36b1e8ed6f71cf500b839a61cc29f6857dd",
+  "valid_at": "bench-v1-final",
   "calibration_run": "data/bench/runs/haiku-calibration-r3",
   "prompts": {
     "A.system": "3a7273125d2f0c89cd998a7f1a9dbd74d583dbc86499532226e07ff919171422",
@@ -34,6 +35,7 @@
   },
   "amendments": [
     "2026-12-14: topes de gasto en canary.py a Anthropic 29 $ y global 34 $ tras recarga de 20 $ (no afecta al comportamiento del agente).",
-    "2026-12-14: corrección de montaje tras la congelación (ADR-006, Enmienda 4; auditoría T5.7_gptoss_400): llm/providers.py, agent/loop.py y system_c/redactor.py tratan el HTTP 400 de validación de salida en servidor (Groq) como error recuperable dentro del presupuesto (commits 0cebe72 y 1666c75). Solo se repite gpt_oss-test B (data/bench/runs/gpt_oss-test-B-r3); haiku-test, opus-frontier-A/B y gpt_oss-test A y C no tuvieron ningún 400 y siguen siendo válidos."
+    "2026-12-14: corrección de montaje tras la congelación (ADR-006, Enmienda 4; auditoría T5.7_gptoss_400): llm/providers.py, agent/loop.py y system_c/redactor.py tratan el HTTP 400 de validación de salida en servidor (Groq) como error recuperable dentro del presupuesto (commits 0cebe72 y 1666c75). Solo se repite gpt_oss-test B (data/bench/runs/gpt_oss-test-B-r3); haiku-test, opus-frontier-A/B y gpt_oss-test A y C no tuvieron ningún 400 y siguen siendo válidos.",
+    "2026-12-15 (ADR-008 §1): las huellas de 'files' se comprueban contra la etiqueta bench-v1-final (2550f25), que reproduce el benchmark publicado; 'frozen_at_commit' (bench-v1) queda como registro de la congelación de la calibración. Desde la Fase 6, main evoluciona para la demo y las huellas de los prompts de A dejan de describir HEAD."
   ]
 }
