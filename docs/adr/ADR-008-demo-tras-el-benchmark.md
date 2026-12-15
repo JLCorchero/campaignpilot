@@ -157,3 +157,25 @@ La Enmienda 4 de ADR-006 exige validar cualquier mejora del agente en un set de 
   5. **Alta del servicio:** se apunta en `Pagos infraestructuras.md` cuando el usuario confirme que la ha dado de alta.
 - **Validez:** el emparejamiento de T6.6 en la misma sesión neutraliza cualquier diferencia entre niveles de servicio. La línea base de `dev` (nivel gratuito) se usa solo para orientar las rondas, nunca para la regla de aceptación.
 - **Calendario estimado:** cierre de la Fase 6 hacia el 18-19 de diciembre.
+
+## Enmienda 3 (2026-12-15): Groq Developer no está disponible; se calibra con OpenRouter hacia Groq
+- **Hecho:** Groq no permite subir al plan Developer ahora mismo («temporarily unavailable due to high demand»). La Enmienda 2 no se puede aplicar.
+- **Decisión del usuario (aprobada el 2026-12-15):** la calibración de pago (ablación en `dev`, `holdout` y, si hace falta, la línea base de `dev` repetida) va por **OpenRouter hacia Groq**, con el saldo prepago ya cargado (4,49 $).
+  - **Mismo modelo:** `openai/gpt-oss-120b`.
+  - **Mismo servidor:** `provider: {order: ["groq"], allow_fallbacks: false}`.
+  - **Mismos parámetros:** `temperature` 0 y razonamiento `low`.
+  - **Comprobación del origen** con `completion.provider`: es `OpenRouterBenchProvider`, el del perfil `gpt_oss` del benchmark de la Fase 5.
+  - **Clave:** `EVAL_OPENROUTER_API_KEY`, separada de la demo.
+- **Topes:**
+  - local, de **4,00 $** en `CostLedger`;
+  - el saldo prepago de 4,49 $ como corte duro.
+  - **Estimación:** de 0,8 a 1,5 $.
+- **Comparabilidad:**
+  - un canario de 2-3 escenarios antes de gastar en serio;
+  - la línea base de `dev` se repite por esta ruta, para que la ablación compare por la misma ruta;
+  - en `holdout`, línea base y candidato van por la misma ruta y en la misma sesión.
+- **La demo desplegada y los precalculados siguen en Groq gratuito directo (0 €).** La diferencia, solo de intermediario, queda declarada en el README.
+- **Sustituye** a la Enmienda 2 en el proveedor y el tope. Lo demás de la Enmienda 2 se mantiene:
+  - 0 € recurrentes;
+  - bloques de 10 emparejados en `holdout`;
+  - alta en `Pagos infraestructuras.md` tras la confirmación del usuario.

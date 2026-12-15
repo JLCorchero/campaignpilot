@@ -11,11 +11,13 @@
 - **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; renombrado desde `CPilot` el 2026-12-13; GitHub redirige y el `origin` local aún apunta a `CPilot`). `main` subida en `2550f25`, con la rama `fase-5-benchmark` y la etiqueta `bench-v1` (commit congelado del benchmark, `49c0e36`).
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0. Registro de la auditoría (P1-2): `1666c75` (ampliación de la lista blanca en `llm/providers.py`, fichero crítico) y `f249da7` (`merge_runs`, carril rápido) se commitearon sin un `test(...)` en rojo previo; la auditoría de cierre los cubrió. Desde ahora, rojo previo también en ampliaciones de 2 líneas.
-- **Siguiente acción:** T6.5b (parada limpia ante el cupo) y después T6.5c (perfil `demo_groq_paid` con medidor y tope de 5 $; clave `GROQ_CALIBRATION_API_KEY` de una organización aparte). Gasto aprobado por el usuario el 2026-12-15 (Enmienda 2 de ADR-008; estimación de ~0,8 $). Después:
+- **Siguiente acción:** T6.5b (parada limpia ante el cupo) y después T6.5c: perfil de calibración por **OpenRouter hacia Groq** (`OpenRouterBenchProvider`, clave `EVAL_OPENROUTER_API_KEY`), con tope local de 4,00 $ y el saldo prepago de 4,49 $ como corte. Aprobado por el usuario el 2026-12-15 (Enmienda 3 de ADR-008, que sustituye a la 2 porque Groq Developer no está disponible). Después:
+  - el canario;
+  - la línea base de `dev` repetida por esa ruta;
   - la ablación en `dev`: primero `sin_serie`, con hasta 3 rondas; luego `con_serie`;
   - T6.6 con bloques de 10 emparejados;
   - T6.7.
-  - Mientras tanto avanzan T6.9 (README) y el vídeo (propuesta con HyperFrames, pendiente de respuesta del usuario).
+  - Mientras tanto avanzan T6.9 (README) y el vídeo con HyperFrames, **sin voz en off** (la voz local Kokoro sonaba demasiado sintética): textos del guion en pantalla y música baja. Empieza tras la renovación del plan de Claude (≈13:10, hora de Madrid, del 2026-12-15).
 - **Estado de la Fase 6:** commiteados T6.0-T6.4, T6.8b, T6.5 (prompts de la ronda 1 y `--variant`), T6.5a (3 etiquetas `insufficient_data` corregidas) y el retoque de UI (KPI y píldora).
   - **Línea base de `dev`:** 50,0 % (12/24), con `healthy` en 0/6.
   - **Cupo real de Groq:** 100 peticiones al día, unas 4 por escenario.
