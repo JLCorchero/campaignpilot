@@ -13,10 +13,12 @@ from campaignpilot.agent.tools import (
     AggregateArgs,
     ComparePeriodsArgs,
     GetMetricsArgs,
+    GetWeeklySeriesArgs,
     ToolError,
     aggregate,
     compare_periods,
     get_metrics,
+    get_weekly_series,
 )
 from campaignpilot.contracts import RootCause
 from campaignpilot.generator.anomalies import AnomalySpec, inject
@@ -134,6 +136,10 @@ def test_ca_1_2_contratos_de_entrada_y_registry() -> None:
             AggregateArgs(scope_entity="all", period=W48, dim="device", metric="spend"),
             "scope_entity",
         ),
+        (
+            GetWeeklySeriesArgs(entity=CAMPAIGN_ID, metrics=["spend"], weeks="2026-W47..2026-W48"),
+            "entity",
+        ),
     )
     for model, field in cases:
         with pytest.raises(ValidationError):
@@ -144,6 +150,7 @@ def test_ca_1_2_contratos_de_entrada_y_registry() -> None:
         "get_metrics": (GetMetricsArgs, get_metrics),
         "compare_periods": (ComparePeriodsArgs, compare_periods),
         "aggregate": (AggregateArgs, aggregate),
+        "get_weekly_series": (GetWeeklySeriesArgs, get_weekly_series),
     }
     assert set(TOOL_REGISTRY) == {
         "get_metrics",
@@ -153,6 +160,7 @@ def test_ca_1_2_contratos_de_entrada_y_registry() -> None:
         "budget_pacing",
         "check_tracking",
         "detect_anomalies",
+        "get_weekly_series",
     }
     for name, (args_model, fn) in expected.items():
         spec = TOOL_REGISTRY[name]

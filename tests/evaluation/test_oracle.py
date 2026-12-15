@@ -15,12 +15,14 @@ from campaignpilot.agent.tools import (
     ComparePeriodsArgs,
     DecomposeMetricArgs,
     GetMetricsArgs,
+    GetWeeklySeriesArgs,
     aggregate,
     budget_pacing,
     check_tracking,
     compare_periods,
     decompose_metric,
     get_metrics,
+    get_weekly_series,
 )
 from campaignpilot.evaluation.oracle import OracleValue, truth, within_tolerance
 from campaignpilot.scenarios import load_scenarios, materialize
@@ -29,6 +31,7 @@ from campaignpilot.store import load_world
 ROOT = Path(__file__).resolve().parents[2]
 SCENARIOS_V0 = ROOT / "eval" / "scenarios" / "scenarios_v0.yaml"
 TEST_V1 = ROOT / "eval" / "scenarios" / "test_v1.yaml"
+CALIBRATION_DEMO_DEV = ROOT / "eval" / "scenarios" / "calibration_demo_dev.yaml"
 
 _CA1_COMPARE_ENTITIES = (
     "all",
@@ -381,5 +384,48 @@ def test_budget_exhausted_hour_median_and_zero_spend_day():
         assert result.status == "ok"
         assert result.value is not None
         assert within_tolerance(result.value, 7.5)
+    finally:
+        conn.close()
+
+
+_DEV_SCENARIO_IDS = [item.scenario_id for item in load_scenarios(CALIBRATION_DEMO_DEV)]
+
+
+@pytest.mark.parametrize("scenario_id", _DEV_SCENARIO_IDS)
+def test_ca7_get_weekly_series_coincide_con_oraculo_en_calibration_demo_dev(scenario_id: str):
+    """CA-7 (T6.3): `get_weekly_series` coincide con `oracle.truth` en los 24 escenarios `dev`."""
+    conn, _ = _load_scenario_conn(CALIBRATION_DEMO_DEV, scenario_id)
+    try:
+        ledger = EvidenceLedger()
+        get_weekly_series(
+            conn,
+            ledger,
+            GetWeeklySeriesArgs(
+                entity="all",
+                metrics=["spend", "clicks", "ctr", "cpa"],
+                weeks="2026-W45..2026-W48",
+            ),
+        )
+        get_weekly_series(
+            conn,
+            ledger,
+            GetWeeklySeriesArgs(
+                entity="meta",
+                metrics=["revenue", "shop_orders"],
+                weeks="2026-W46..2026-W48",
+            ),
+        )
+        entries = ledger.entries()
+        assert len(entries) == 4 * 4 + 3 * 2
+        for entry in entries:
+            result = truth(conn, entry.metric, entry.entity, entry.period)
+            assert result.status == "ok", (
+                f"{scenario_id} {entry.metric} {entry.entity} {entry.period}: {result}"
+            )
+            assert result.value is not None
+            assert within_tolerance(entry.value, result.value), (
+                f"{scenario_id} {entry.metric} {entry.entity} {entry.period}: "
+                f"tool={entry.value} oracle={result.value}"
+            )
     finally:
         conn.close()

@@ -76,6 +76,30 @@ class GetMetricsResult(ToolModel):
     metrics: list[MetricResult]
 
 
+class GetWeeklySeriesArgs(ToolModel):
+    """Argumentos para consultar una serie semanal de métricas base."""
+
+    entity: str = Field(min_length=1)
+    metrics: list[str]
+    weeks: str = Field(min_length=1)
+
+
+class WeeklySeriesPoint(ToolModel):
+    """Valor semanal de una métrica con su periodo simple y su evidencia."""
+
+    week: str = Field(min_length=1)
+    metric: str = Field(min_length=1)
+    value: EvidenceValue
+
+
+class GetWeeklySeriesResult(ToolModel):
+    """Resultado de `get_weekly_series`."""
+
+    entity: str
+    weeks: str
+    series: list[WeeklySeriesPoint]
+
+
 class PeriodComparison(ToolModel):
     """Valores comparables de una métrica y sus derivadas."""
 
@@ -214,6 +238,14 @@ def get_metrics(conn: object, ledger: EvidenceLedger, args: GetMetricsArgs) -> G
         evidence = _record(ledger, metric, args.entity, args.period, value)
         results.append(MetricResult(metric=metric, value=evidence))
     return GetMetricsResult(entity=args.entity, period=args.period, metrics=results)
+
+
+def get_weekly_series(
+    conn: object, ledger: EvidenceLedger, args: GetWeeklySeriesArgs
+) -> GetWeeklySeriesResult:
+    """Consulta una serie semanal de métricas base y registra evidencias de forma atómica."""
+    _ = (conn, ledger)
+    return GetWeeklySeriesResult(entity=args.entity, weeks=args.weeks, series=[])
 
 
 def compare_periods(

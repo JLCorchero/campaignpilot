@@ -195,3 +195,9 @@ def parse_period(period: str) -> PeriodRef:
     if reference.kind != actual.kind:
         raise ValueError(f"Las dos partes de la comparación deben ser del mismo tipo: {period}")
     return PeriodRef(kind=actual.kind, start=actual.start, end=actual.end, reference=reference)
+
+
+def parse_week_range(text: str) -> tuple[str, ...]:
+    """Valida un rango `YYYY-Www..YYYY-Www` y devuelve sus semanas ISO en orden."""
+    _ = text
+    return ()
