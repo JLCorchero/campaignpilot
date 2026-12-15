@@ -140,12 +140,28 @@ class GroqProvider:
 
     @property
     def cache_extra(self) -> dict[str, Any]:
-        """Stub inicial: pendiente de exponer `temperature` y `reasoning_effort`."""
-        return {}
+        """Parámetros efectivos de Groq que forman parte de la clave de caché."""
+        return {
+            "temperature": self.temperature,
+            "reasoning_effort": self.reasoning_effort,
+        }
+
+    def _inspect_completion(self, completion: Any) -> None:
+        """Valida que la respuesta devuelta pertenezca al modelo solicitado."""
+        response_model = getattr(completion, "model", None)
+        if not isinstance(response_model, str) or not response_model.strip():
+            raise ProviderError(self.name, "modelo_desconocido")
+        if response_model != self.model:
+            raise ProviderError(self.name, "modelo_distinto")
 
     def chat(self, req: ChatRequest) -> ChatResponse:
         """Envía una solicitud normalizada a Groq y sanea errores del SDK."""
-        return _chat(self, req, reasoning_effort=True)
+        return _chat(
+            self,
+            req,
+            reasoning_effort=True,
+            inspect_completion=self._inspect_completion,
+        )
 
 
 class OpenRouterProvider:
@@ -180,7 +196,7 @@ def _chat(
     if provider.temperature is not None:
         kwargs["temperature"] = provider.temperature
     if reasoning_effort:
-        kwargs["reasoning_effort"] = "low"
+        kwargs["reasoning_effort"] = getattr(provider, "reasoning_effort", "low")
     if extra_body is not None:
         kwargs["extra_body"] = extra_body
     if req.tools:

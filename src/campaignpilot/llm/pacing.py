@@ -4,7 +4,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from campaignpilot.llm.providers import ChatRequest, ChatResponse
+from campaignpilot.llm.providers import ChatRequest, ChatResponse, ProviderError
 
 
 class PacedProvider:
@@ -28,13 +28,26 @@ class PacedProvider:
         self.max_waits = max_waits
         self._sleep = sleep
         self._clock = clock
-        self._last = 0.0
+        self._last: float | None = None
 
     @property
     def cache_extra(self) -> Any:
-        """Stub inicial: pendiente de propagar `cache_extra` del proveedor interno."""
-        return None
+        """Propaga `cache_extra` del proveedor interno si existe."""
+        return getattr(self.inner, "cache_extra", None)
 
     def chat(self, req: ChatRequest) -> ChatResponse:
-        """Stub inicial: pendiente de aplicar ritmo y reintentos ante 429."""
-        return self.inner.chat(req)
+        """Espacia las llamadas y reintenta ante HTTP 429 hasta `max_waits` veces."""
+        for attempt in range(self.max_waits + 1):
+            if self._last is not None:
+                wait = self.min_interval_s - (self._clock() - self._last)
+                if wait > 0:
+                    self._sleep(wait)
+            self._last = self._clock()
+            try:
+                return self.inner.chat(req)
+            except ProviderError as error:
+                if error.http_status != 429 or attempt == self.max_waits:
+                    raise
+                print(f"    429 de {error.provider}: espero {self.cooldown_s:.0f} s")
+                self._sleep(self.cooldown_s)
+        raise AssertionError("inalcanzable")

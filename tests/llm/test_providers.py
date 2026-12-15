@@ -42,6 +42,7 @@ class FakeCompletions:
 
     def __init__(self, response=None, error=None):
         self.response = response or SimpleNamespace(
+            model="modelo-test",
             choices=[
                 SimpleNamespace(
                     message=SimpleNamespace(
@@ -296,6 +297,7 @@ def test_sdk_error_does_not_leak_raw_secret_message():
 def test_provider_maps_tool_turn_messages_and_omits_response_format(provider_type):
     """Los turnos assistant/tool viajan en formato OpenAI y sin esquema no hay response_format."""
     text_response = SimpleNamespace(
+        model="m",
         choices=[SimpleNamespace(message=SimpleNamespace(content="hecho", tool_calls=None))],
         usage=SimpleNamespace(prompt_tokens=3, completion_tokens=2),
     )
@@ -344,6 +346,7 @@ def test_provider_maps_tool_turn_messages_and_omits_response_format(provider_typ
 def test_malformed_or_non_object_tool_arguments_are_returned_as_invalid_json_data(raw_arguments):
     """JSON inválido o válido pero no-objeto vuelve al bucle como dato de error."""
     response = SimpleNamespace(
+        model="modelo-test",
         choices=[
             SimpleNamespace(
                 message=SimpleNamespace(
@@ -432,6 +435,7 @@ class _T49bClient:
         def create(**kwargs):
             self.sent = kwargs
             return SimpleNamespace(
+                model="modelo-test",
                 choices=[SimpleNamespace(message=SimpleNamespace(content="ok", tool_calls=None))],
                 usage=SimpleNamespace(prompt_tokens=1, completion_tokens=1),
             )

@@ -8,7 +8,6 @@ Uso:
 
 import argparse
 import json
-import time
 from pathlib import Path
 
 from campaignpilot.agent.loop import AgentConfig, run_agent
@@ -16,6 +15,7 @@ from campaignpilot.api.app import response_from_run
 from campaignpilot.config import get_settings
 from campaignpilot.contracts import AgentAnswer
 from campaignpilot.llm.cache import CachedProvider
+from campaignpilot.llm.pacing import PacedProvider
 from campaignpilot.llm.providers import (
     ChatMessage,
     ChatRequest,
@@ -31,40 +31,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SCENARIOS = ROOT / "eval" / "scenarios" / "scenarios_v0.yaml"
 OUT_DIR = ROOT / "eval" / "precomputed"
 CACHE_DIR = ROOT / "data" / "cache" / "llm"
-
-
-class PacedProvider:
-    """Ritmo explícito para la cuota gratuita de Groq (solo en este script, visible en consola).
-
-    Espera `min_interval_s` entre llamadas y, ante un 429, espera `cooldown_s` y reintenta
-    hasta `max_waits` veces. No es un reintento oculto del SDK: el producto no lo usa.
-    """
-
-    def __init__(
-        self, inner, min_interval_s: float = 8.0, cooldown_s: float = 65.0, max_waits: int = 3
-    ):
-        self.inner = inner
-        self.name = inner.name
-        self.model = inner.model
-        self.min_interval_s = min_interval_s
-        self.cooldown_s = cooldown_s
-        self.max_waits = max_waits
-        self._last = 0.0
-
-    def chat(self, req):
-        for attempt in range(self.max_waits + 1):
-            wait = self.min_interval_s - (time.monotonic() - self._last)
-            if wait > 0:
-                time.sleep(wait)
-            self._last = time.monotonic()
-            try:
-                return self.inner.chat(req)
-            except ProviderError as error:
-                if error.http_status != 429 or attempt == self.max_waits:
-                    raise
-                print(f"    429 de {error.provider}: espero {self.cooldown_s:.0f} s")
-                time.sleep(self.cooldown_s)
-        raise AssertionError("inalcanzable")
 
 
 def run_scenarios(*, write: bool) -> int:

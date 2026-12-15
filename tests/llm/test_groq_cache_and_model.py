@@ -10,6 +10,7 @@ from campaignpilot.llm.providers import (
     ChatMessage,
     ChatRequest,
     GroqProvider,
+    OpenRouterProvider,
     ProviderError,
     is_retryable,
 )
@@ -114,3 +115,20 @@ def test_groq_provider_rejects_mismatched_or_missing_model_without_caching(
     assert is_retryable(exc_info.value) is False
     assert raw_secret not in str(exc_info.value)
     assert list(tmp_path.glob("*.json")) == []
+
+
+def test_groq_provider_sends_configured_reasoning_effort_and_defaults_to_low():
+    """Regresión: Groq envía `reasoning_effort` (`'low'` por defecto) y OpenRouter no."""
+    client_default = _FakeClient()
+    GroqProvider(client_default, "openai/gpt-oss-120b").chat(_sample_request())
+    assert client_default.completions.calls[0]["reasoning_effort"] == "low"
+
+    client_medium = _FakeClient()
+    GroqProvider(client_medium, "openai/gpt-oss-120b", reasoning_effort="medium").chat(
+        _sample_request()
+    )
+    assert client_medium.completions.calls[0]["reasoning_effort"] == "medium"
+
+    client_openrouter = _FakeClient()
+    OpenRouterProvider(client_openrouter, "openai/gpt-oss-120b").chat(_sample_request())
+    assert "reasoning_effort" not in client_openrouter.completions.calls[0]
