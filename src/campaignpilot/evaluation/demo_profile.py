@@ -1,4 +1,4 @@
-"""Perfil de calibración de la demo (`demo_groq`) a coste 0 €."""
+"""Perfiles de calibración de la demo (`demo_groq` a coste 0 € y `demo_openrouter_groq` de pago)."""
 
 from collections.abc import Callable, Mapping
 from typing import Any, Literal
@@ -9,6 +9,7 @@ from pydantic import SecretStr
 from campaignpilot.agent.loop import AgentConfig, Toolkit
 from campaignpilot.agent.prompts import SYNTHESIS_PROMPT, SYSTEM_PROMPT_NO_SERIES
 from campaignpilot.agent.tools import TOOL_REGISTRY
+from campaignpilot.evaluation.canary import build_profile
 from campaignpilot.evaluation.runner import BenchProfile
 from campaignpilot.llm.providers import LLM_HTTP_TIMEOUT_S, GroqProvider
 
@@ -21,7 +22,7 @@ DEMO_PROFILES: dict[str, dict[str, Any]] = {
     }
 }
 
-DEMO_PAID_CAP_USD = 0.0  # Stub Entrega 1
+DEMO_PAID_CAP_USD = 4.0
 DEMO_ALLOWED_SETS = frozenset({"calibration_demo_dev", "calibration_demo_holdout"})
 DEMO_ALLOWED_SYSTEMS = frozenset({"A"})
 DEMO_AGENT_CONFIG = AgentConfig(max_tokens=4096, time_budget_s=900.0)
@@ -58,17 +59,19 @@ def validate_demo_run(
 
 
 def make_demo_bench_profile(name: str = "demo_groq") -> BenchProfile:
-    """Stub inicial: construye el `BenchProfile` de calibración de la demo."""
+    """Construye el `BenchProfile` de calibración de la demo."""
     if name == "demo_openrouter_groq":
         return BenchProfile(
-            name="stub",
-            model="stub",
-            provider_name="groq",
-            route=None,
-            price_in=0.0,
-            price_out=0.0,
-            zero_cost=True,
+            name="demo_openrouter_groq",
+            model="openai/gpt-oss-120b",
+            provider_name="bench_openrouter",
+            route="groq",
+            price_in=0.33,
+            price_out=0.71,
+            zero_cost=False,
         )
+    if name not in DEMO_PROFILES:
+        raise ValueError(f"Perfil de demo desconocido: {name}")
     spec = DEMO_PROFILES[name]
     return BenchProfile(
         name=name,
@@ -81,37 +84,13 @@ def make_demo_bench_profile(name: str = "demo_groq") -> BenchProfile:
     )
 
 
-class _StubPaidProvider:
-    """Stub mínimo para Entrega 1 (rojo)."""
-
-    name = "stub_paid"
-    model = "stub"
-    price_in_usd_per_mtok = 0.0
-    price_out_usd_per_mtok = 0.0
-
-    def __init__(self) -> None:
-        self.models_seen: set[str] = set()
-
-    def chat(self, _req: Any) -> Any:
-        from campaignpilot.llm.providers import ChatResponse, Usage
-
-        return ChatResponse(
-            content="",
-            tool_calls=[],
-            usage=Usage(tokens_in=0, tokens_out=0),
-            provider=self.name,
-            model=self.model,
-        )
-
-
 def build_demo_paid_provider(
     environ: Mapping[str, str],
     *,
     client_factory: Callable[[SecretStr, str], Any] | None = None,
 ) -> Any:
-    """Stub Entrega 1: construye el proveedor de pago para calibración."""
-    del environ, client_factory
-    return _StubPaidProvider()
+    """Construye `OpenRouterBenchProvider` en ruta `groq` con `canary.build_profile`."""
+    return build_profile("gpt_oss", environ, client_factory=client_factory)
 
 
 def build_demo_provider(

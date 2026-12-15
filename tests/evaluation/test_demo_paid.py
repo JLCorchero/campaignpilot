@@ -91,7 +91,9 @@ class _FakeOpenRouterClient:
             ChatMessage(role=msg["role"], content=msg.get("content") or "")
             for msg in kwargs["messages"]
         ]
-        response = self.double.chat(ChatRequest(messages=messages))
+        response = self.double.chat(
+            ChatRequest(messages=messages, max_tokens=kwargs.get("max_tokens", 1024))
+        )
         tool_calls = [
             SimpleNamespace(
                 id=tc.id,
