@@ -1,13 +1,16 @@
 """Genera los sets de evaluación v1 y su manifiesto de hashes."""
 
+import argparse
 import hashlib
 import json
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
 import yaml
 
 from campaignpilot.scenario_builder import (
+    build_calibration_demo_sets,
     build_calibration_v2_set,
     build_calibration_v3_set,
     build_test_set,
@@ -97,10 +100,64 @@ def render_artifacts() -> dict[str, bytes]:
     }
 
 
+def _stratified_holdout_blocks(holdout_scenarios) -> list[list[str]]:
+    """Reparte los 40 escenarios del holdout en 4 bloques diarios estratificados de 10."""
+    ordered = sorted(
+        holdout_scenarios,
+        key=lambda scenario: (scenario.stratum.value, scenario.scenario_id),
+    )
+    blocks: list[list[str]] = [[] for _ in range(4)]
+    for idx, scenario in enumerate(ordered):
+        blocks[idx % 4].append(scenario.scenario_id)
+    return [sorted(block) for block in blocks]
+
+
+def _stratum_counts(scenarios) -> dict[str, int]:
+    """Devuelve el recuento determinista por estrato."""
+    counts = Counter(scenario.stratum.value for scenario in scenarios)
+    return {stratum: counts[stratum] for stratum in sorted(counts)}
+
+
 def render_demo_artifacts(seed: int = 3000) -> dict[str, bytes]:
     """Devuelve los YAML de demo y `manifest_demo_v1.json` como bytes reproducibles."""
-    _ = seed
-    return {}
+    dev_scenarios, holdout_scenarios = build_calibration_demo_sets(seed=seed)
+    dev_bytes = _render_yaml(dev_scenarios)
+    holdout_bytes = _render_yaml(holdout_scenarios)
+    dev_sha = hashlib.sha256(dev_bytes).hexdigest()
+    holdout_sha = hashlib.sha256(holdout_bytes).hexdigest()
+
+    holdout_blocks = _stratified_holdout_blocks(holdout_scenarios)
+    blocks_bytes = json.dumps(holdout_blocks, ensure_ascii=False, separators=(",", ":")).encode(
+        "utf-8"
+    )
+    manifest = {
+        "files": {
+            "calibration_demo_dev.yaml": dev_sha,
+            "calibration_demo_holdout.yaml": holdout_sha,
+        },
+        "sets": {
+            "calibration_demo_dev": {
+                "file": "calibration_demo_dev.yaml",
+                "sha256": dev_sha,
+                "ids": [scenario.scenario_id for scenario in dev_scenarios],
+                "stratum_counts": _stratum_counts(dev_scenarios),
+            },
+            "calibration_demo_holdout": {
+                "file": "calibration_demo_holdout.yaml",
+                "sha256": holdout_sha,
+                "ids": [scenario.scenario_id for scenario in holdout_scenarios],
+                "stratum_counts": _stratum_counts(holdout_scenarios),
+            },
+        },
+        "holdout_blocks": holdout_blocks,
+        "holdout_blocks_sha256": hashlib.sha256(blocks_bytes).hexdigest(),
+    }
+    manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    return {
+        "calibration_demo_dev.yaml": dev_bytes,
+        "calibration_demo_holdout.yaml": holdout_bytes,
+        "manifest_demo_v1.json": manifest_bytes,
+    }
 
 
 def write_demo_artifacts(output_dir: Path = OUTPUT_DIR, seed: int = 3000) -> dict[str, bytes]:
@@ -112,8 +169,19 @@ def write_demo_artifacts(output_dir: Path = OUTPUT_DIR, seed: int = 3000) -> dic
     return artifacts
 
 
-def main() -> None:
-    """Escribe exclusivamente los artefactos declarados de T5.1."""
+def main(argv: list[str] | None = None) -> None:
+    """Escribe los artefactos v1 o los de demo según `--demo`, sin mezclarlos."""
+    parser = argparse.ArgumentParser(description="Genera los sets de evaluación y sus manifiestos.")
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Genera exclusivamente los artefactos de calibration_demo y manifest_demo_v1.json.",
+    )
+    args = parser.parse_args(argv)
+    if args.demo:
+        write_demo_artifacts()
+        return
+
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     for filename, contents in render_artifacts().items():
         (OUTPUT_DIR / filename).write_bytes(contents)

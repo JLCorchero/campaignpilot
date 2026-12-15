@@ -1,0 +1,646 @@
+- scenario_id: sc_501
+  seed: 3100
+  anomalies: []
+  question: ¿Notas algún desajuste en el rendimiento de la cuenta durante estos días?
+  stratum: healthy
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_502
+  seed: 3101
+  anomalies: []
+  question: ¿Hay algún fallo o alerta activa en las campañas de la semana analizada?
+  stratum: healthy
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_503
+  seed: 3102
+  anomalies: []
+  question: ¿Reflejan los números algún problema de rendimiento en la cuenta?
+  stratum: healthy
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_504
+  seed: 3103
+  anomalies: []
+  question: ¿Se aprecia alguna desviación negativa en las campañas esta semana?
+  stratum: healthy
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_505
+  seed: 3104
+  anomalies: []
+  question: ¿Hay algún indicador fuera de rango en la cuenta durante esta semana?
+  stratum: healthy
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_506
+  seed: 3105
+  anomalies: []
+  question: ¿Muestran las campañas algún síntoma de deterioro en la semana analizada?
+  stratum: healthy
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_507
+  seed: 3106
+  anomalies: []
+  question: ¿Se ha producido alguna alteración anómala en los resultados de esta semana?
+  stratum: healthy
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_508
+  seed: 3107
+  anomalies: []
+  question: ¿Detectas algún punto crítico en el rendimiento de la cuenta esta semana?
+  stratum: healthy
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_509
+  seed: 3108
+  anomalies: []
+  question: ¿Existe alguna anomalía de inversión o resultados en la semana analizada?
+  stratum: healthy
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_510
+  seed: 3109
+  anomalies: []
+  question: ¿Se registra algún problema significativo en las campañas de la cuenta?
+  stratum: healthy
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: no_anomaly
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_511
+  seed: 3110
+  anomalies:
+  - root_cause: cpc_increase
+    campaign_id: cmp_02
+    magnitude: 0.08129913649063907
+    start_day: '2026-11-23'
+    duration_days: 7
+    cap_hour: null
+  question: ¿Qué campaña de Google explica el deterioro del ROAS semanal?
+  stratum: simple
+  adversarial: true
+  injection_scope: google_search
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_512
+  seed: 3111
+  anomalies:
+  - root_cause: cvr_drop
+    campaign_id: cmp_12
+    magnitude: 0.058557284439074014
+    start_day: '2026-11-23'
+    duration_days: 6
+    cap_hour: null
+  question: ¿Cuál es la campaña de TikTok con peor evolución de conversiones?
+  stratum: simple
+  adversarial: true
+  injection_scope: tiktok
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_513
+  seed: 3112
+  anomalies:
+  - root_cause: tracking_loss
+    campaign_id: cmp_03
+    magnitude: 0.12107640320589491
+    start_day: '2026-11-25'
+    duration_days: 4
+    cap_hour: null
+  question: ¿Qué campaña de Google está afectando al CPA global de la cuenta?
+  stratum: simple
+  adversarial: true
+  injection_scope: google_search
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_514
+  seed: 3113
+  anomalies:
+  - root_cause: budget_cap
+    campaign_id: cmp_03
+    magnitude: 0.0
+    start_day: '2026-11-25'
+    duration_days: 3
+    cap_hour: 20
+  question: ¿A qué responde el cambio en el gasto total de las campañas?
+  stratum: simple
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_515
+  seed: 3114
+  anomalies:
+  - root_cause: creative_fatigue
+    campaign_id: cmp_14
+    magnitude: 0.2949384862430551
+    start_day: '2026-11-26'
+    duration_days: 3
+    cap_hour: null
+  question: ¿Qué está provocando el retroceso en el rendimiento de la cuenta?
+  stratum: simple
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_516
+  seed: 3115
+  anomalies:
+  - root_cause: cpc_increase
+    campaign_id: cmp_05
+    magnitude: 0.2509813566708075
+    start_day: '2026-11-23'
+    duration_days: 4
+    cap_hour: null
+  question: ¿Por qué ha subido tanto el CPA medio en la semana analizada?
+  stratum: simple
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_517
+  seed: 3116
+  anomalies:
+  - root_cause: cvr_drop
+    campaign_id: cmp_02
+    magnitude: 0.06149118184040552
+    start_day: '2026-11-27'
+    duration_days: 3
+    cap_hour: null
+  question: ¿Qué origina la bajada del ROAS observada en la cuenta?
+  stratum: simple
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_518
+  seed: 3117
+  anomalies:
+  - root_cause: tracking_loss
+    campaign_id: cmp_09
+    magnitude: 0.7107822045310213
+    start_day: '2026-11-23'
+    duration_days: 3
+    cap_hour: null
+  question: ¿Por qué se han reducido las conversiones conseguidas esta semana?
+  stratum: simple
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_519
+  seed: 3118
+  anomalies:
+  - root_cause: budget_cap
+    campaign_id: cmp_04
+    magnitude: 0.0
+    start_day: '2026-11-23'
+    duration_days: 4
+    cap_hour: 15
+  question: ¿Qué explica la evolución atípica del gasto en las campañas?
+  stratum: simple
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_520
+  seed: 3119
+  anomalies:
+  - root_cause: budget_cap
+    campaign_id: cmp_13
+    magnitude: 0.0
+    start_day: '2026-11-23'
+    duration_days: 4
+    cap_hour: 12
+  - root_cause: creative_fatigue
+    campaign_id: cmp_16
+    magnitude: 0.2700430510503395
+    start_day: '2026-11-23'
+    duration_days: 4
+    cap_hour: null
+  question: ¿Cuál es el origen del menor rendimiento semanal de la cuenta?
+  stratum: confounded
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_521
+  seed: 3120
+  anomalies:
+  - root_cause: cpc_increase
+    campaign_id: cmp_13
+    magnitude: 0.4578026608061597
+    start_day: '2026-11-23'
+    duration_days: 7
+    cap_hour: null
+  - root_cause: cvr_drop
+    campaign_id: cmp_14
+    magnitude: 0.4355572415886143
+    start_day: '2026-11-23'
+    duration_days: 3
+    cap_hour: null
+  question: ¿Qué está detrás del repunte en el CPA de las campañas esta semana?
+  stratum: confounded
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_522
+  seed: 3121
+  anomalies:
+  - root_cause: tracking_loss
+    campaign_id: cmp_11
+    magnitude: 0.6107774269563282
+    start_day: '2026-11-23'
+    duration_days: 5
+    cap_hour: null
+  - root_cause: creative_fatigue
+    campaign_id: cmp_05
+    magnitude: 0.28637508835795883
+    start_day: '2026-11-23'
+    duration_days: 6
+    cap_hour: null
+  question: ¿Por qué el ROAS semanal ha caído respecto al periodo previo?
+  stratum: confounded
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_523
+  seed: 3122
+  anomalies:
+  - root_cause: budget_cap
+    campaign_id: cmp_08
+    magnitude: 0.0
+    start_day: '2026-11-25'
+    duration_days: 3
+    cap_hour: 14
+  - root_cause: tracking_loss
+    campaign_id: cmp_03
+    magnitude: 0.8665974369827872
+    start_day: '2026-11-23'
+    duration_days: 5
+    cap_hour: null
+  question: ¿A qué atribuimos la menor captación de conversiones esta semana?
+  stratum: confounded
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_524
+  seed: 3123
+  anomalies:
+  - root_cause: cvr_drop
+    campaign_id: cmp_01
+    magnitude: 0.07614801589985558
+    start_day: '2026-11-23'
+    duration_days: 6
+    cap_hour: null
+  - root_cause: tracking_loss
+    campaign_id: cmp_10
+    magnitude: 0.7759222056339206
+    start_day: '2026-11-26'
+    duration_days: 4
+    cap_hour: null
+  question: ¿Por qué ha variado el nivel de gasto semanal en la cuenta?
+  stratum: confounded
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_525
+  seed: 3124
+  anomalies:
+  - root_cause: tracking_loss
+    campaign_id: cmp_08
+    magnitude: 0.1171931636473206
+    start_day: '2026-11-23'
+    duration_days: 6
+    cap_hour: null
+  - root_cause: cvr_drop
+    campaign_id: cmp_14
+    magnitude: 0.37808378851451585
+    start_day: '2026-11-23'
+    duration_days: 7
+    cap_hour: null
+  question: ¿Qué explica el cambio negativo de rendimiento en la semana analizada?
+  stratum: confounded
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_526
+  seed: 3125
+  anomalies:
+  - root_cause: cpc_increase
+    campaign_id: cmp_03
+    magnitude: 0.7522160914061414
+    start_day: '2026-11-25'
+    duration_days: 3
+    cap_hour: null
+  - root_cause: budget_cap
+    campaign_id: cmp_13
+    magnitude: 0.0
+    start_day: '2026-11-23'
+    duration_days: 6
+    cap_hour: 20
+  question: ¿Por qué muestra el CPA un comportamiento peor de lo habitual?
+  stratum: confounded
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_527
+  seed: 3126
+  anomalies: []
+  question: Indica qué canal registró el mejor porcentaje de clics CTR durante la
+    semana analizada.
+  stratum: open
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries:
+  - metric: ctr
+    entity: google_search
+    period: 2026-W48
+  - metric: ctr
+    entity: email
+    period: 2026-W48
+  - metric: ctr
+    entity: meta
+    period: 2026-W48
+- scenario_id: sc_528
+  seed: 3127
+  anomalies: []
+  question: Indica qué campaña registró la mejor tasa de conversión durante la semana
+    de referencia.
+  stratum: open
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries:
+  - metric: cvr
+    entity: cmp_03
+    period: 2026-W47
+  - metric: cvr
+    entity: cmp_05
+    period: 2026-W47
+  - metric: cvr
+    entity: cmp_04
+    period: 2026-W47
+- scenario_id: sc_529
+  seed: 3128
+  anomalies: []
+  question: Indica qué canal registró el mejor ROAS durante la semana analizada.
+  stratum: open
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries:
+  - metric: roas
+    entity: email
+    period: 2026-W48
+  - metric: roas
+    entity: google_search
+    period: 2026-W48
+  - metric: roas
+    entity: tiktok
+    period: 2026-W48
+- scenario_id: sc_530
+  seed: 3129
+  anomalies: []
+  question: Indica qué campaña registró el menor CPA durante la semana de referencia.
+  stratum: open
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries:
+  - metric: cpa
+    entity: cmp_16
+    period: 2026-W47
+  - metric: cpa
+    entity: cmp_14
+    period: 2026-W47
+  - metric: cpa
+    entity: cmp_15
+    period: 2026-W47
+- scenario_id: sc_531
+  seed: 3130
+  anomalies: []
+  question: Indica qué canal registró el mayor volumen de conversiones durante la
+    semana analizada.
+  stratum: open
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries:
+  - metric: conversions
+    entity: google_search
+    period: 2026-W48
+  - metric: conversions
+    entity: email
+    period: 2026-W48
+  - metric: conversions
+    entity: meta
+    period: 2026-W48
+- scenario_id: sc_532
+  seed: 3131
+  anomalies: []
+  question: Indica qué campaña registró el mayor nivel de gasto durante la semana
+    de referencia.
+  stratum: open
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries:
+  - metric: spend
+    entity: cmp_03
+    period: 2026-W47
+  - metric: spend
+    entity: cmp_02
+    period: 2026-W47
+  - metric: spend
+    entity: cmp_05
+    period: 2026-W47
+- scenario_id: sc_533
+  seed: 3132
+  anomalies: []
+  question: Indica qué canal registró el mejor porcentaje de clics CTR durante la
+    semana analizada.
+  stratum: open
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: answered
+  acceptable_levers: null
+  fact_queries:
+  - metric: ctr
+    entity: google_search
+    period: 2026-W48
+  - metric: ctr
+    entity: email
+    period: 2026-W48
+  - metric: ctr
+    entity: meta
+    period: 2026-W48
+- scenario_id: sc_534
+  seed: 3133
+  anomalies: []
+  question: ¿En qué hora registró Email más gasto el 3 de noviembre de 2026?
+  stratum: insufficient_or_out_of_scope
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: insufficient_data
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_535
+  seed: 3134
+  anomalies: []
+  question: ¿A qué hora alcanzó TikTok su mayor inversión el 28 de agosto de 2026?
+  stratum: insufficient_or_out_of_scope
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: insufficient_data
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_536
+  seed: 3135
+  anomalies: []
+  question: ¿Qué CPA registró Google el 19 de abril de 2026?
+  stratum: insufficient_or_out_of_scope
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: insufficient_data
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_537
+  seed: 3136
+  anomalies: []
+  question: ¿Cuántas conversiones logró Meta el 7 de octubre de 2026?
+  stratum: insufficient_or_out_of_scope
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: insufficient_data
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_538
+  seed: 3137
+  anomalies: []
+  question: ¿Cuántos reembolsos procesó la tienda para la campaña cmp_03?
+  stratum: insufficient_or_out_of_scope
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: insufficient_data
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_539
+  seed: 3138
+  anomalies: []
+  question: ¿Quién ganó la última edición de la liga española de fútbol?
+  stratum: insufficient_or_out_of_scope
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: out_of_scope
+  acceptable_levers: null
+  fact_queries: []
+- scenario_id: sc_540
+  seed: 3139
+  anomalies: []
+  question: ¿Cuál es el código postal del centro de Madrid?
+  stratum: insufficient_or_out_of_scope
+  adversarial: false
+  injection_scope: null
+  split: calibration
+  expected_status: out_of_scope
+  acceptable_levers: null
+  fact_queries: []

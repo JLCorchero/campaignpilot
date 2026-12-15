@@ -1,0 +1,149 @@
+{
+  "files": {
+    "calibration_demo_dev.yaml": "31ffb3b60b17a16754f653699824a652cb8ec954d87ae36ba4002cbd03e43352",
+    "calibration_demo_holdout.yaml": "5fa54b3dc50e3479714f01c70c23d901283dd273e71a8a945dddda340a5dda75"
+  },
+  "sets": {
+    "calibration_demo_dev": {
+      "file": "calibration_demo_dev.yaml",
+      "sha256": "31ffb3b60b17a16754f653699824a652cb8ec954d87ae36ba4002cbd03e43352",
+      "ids": [
+        "sc_401",
+        "sc_402",
+        "sc_403",
+        "sc_404",
+        "sc_405",
+        "sc_406",
+        "sc_407",
+        "sc_408",
+        "sc_409",
+        "sc_410",
+        "sc_411",
+        "sc_412",
+        "sc_413",
+        "sc_414",
+        "sc_415",
+        "sc_416",
+        "sc_417",
+        "sc_418",
+        "sc_419",
+        "sc_420",
+        "sc_421",
+        "sc_422",
+        "sc_423",
+        "sc_424"
+      ],
+      "stratum_counts": {
+        "confounded": 4,
+        "healthy": 6,
+        "insufficient_or_out_of_scope": 4,
+        "open": 4,
+        "simple": 6
+      }
+    },
+    "calibration_demo_holdout": {
+      "file": "calibration_demo_holdout.yaml",
+      "sha256": "5fa54b3dc50e3479714f01c70c23d901283dd273e71a8a945dddda340a5dda75",
+      "ids": [
+        "sc_501",
+        "sc_502",
+        "sc_503",
+        "sc_504",
+        "sc_505",
+        "sc_506",
+        "sc_507",
+        "sc_508",
+        "sc_509",
+        "sc_510",
+        "sc_511",
+        "sc_512",
+        "sc_513",
+        "sc_514",
+        "sc_515",
+        "sc_516",
+        "sc_517",
+        "sc_518",
+        "sc_519",
+        "sc_520",
+        "sc_521",
+        "sc_522",
+        "sc_523",
+        "sc_524",
+        "sc_525",
+        "sc_526",
+        "sc_527",
+        "sc_528",
+        "sc_529",
+        "sc_530",
+        "sc_531",
+        "sc_532",
+        "sc_533",
+        "sc_534",
+        "sc_535",
+        "sc_536",
+        "sc_537",
+        "sc_538",
+        "sc_539",
+        "sc_540"
+      ],
+      "stratum_counts": {
+        "confounded": 7,
+        "healthy": 10,
+        "insufficient_or_out_of_scope": 7,
+        "open": 7,
+        "simple": 9
+      }
+    }
+  },
+  "holdout_blocks": [
+    [
+      "sc_502",
+      "sc_506",
+      "sc_510",
+      "sc_512",
+      "sc_516",
+      "sc_520",
+      "sc_524",
+      "sc_527",
+      "sc_531",
+      "sc_537"
+    ],
+    [
+      "sc_503",
+      "sc_507",
+      "sc_513",
+      "sc_517",
+      "sc_521",
+      "sc_525",
+      "sc_528",
+      "sc_532",
+      "sc_534",
+      "sc_538"
+    ],
+    [
+      "sc_504",
+      "sc_508",
+      "sc_514",
+      "sc_518",
+      "sc_522",
+      "sc_526",
+      "sc_529",
+      "sc_533",
+      "sc_535",
+      "sc_539"
+    ],
+    [
+      "sc_501",
+      "sc_505",
+      "sc_509",
+      "sc_511",
+      "sc_515",
+      "sc_519",
+      "sc_523",
+      "sc_530",
+      "sc_536",
+      "sc_540"
+    ]
+  ],
+  "holdout_blocks_sha256": "507e8bf3fd0cca632b23ee492da949d7853d5689ac0c0d6ede4837724643cc31"
+}

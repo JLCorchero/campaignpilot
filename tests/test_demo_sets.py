@@ -461,6 +461,20 @@ def test_ca7_manifest_hashes_and_stratified_holdout_blocks():
     assert _blocks_are_valid(blocks, stratum_by_id)
 
 
+def test_ca7_written_demo_files_match_render_demo_artifacts_byte_for_byte():
+    """Los ficheros de demo en `eval/scenarios/` coinciden byte a byte con el render."""
+    artifacts = build_eval_sets.render_demo_artifacts()
+    assert set(artifacts) == {
+        "calibration_demo_dev.yaml",
+        "calibration_demo_holdout.yaml",
+        "manifest_demo_v1.json",
+    }
+    for filename, expected_bytes in artifacts.items():
+        path = SCENARIOS_DIR / filename
+        assert path.exists(), filename
+        assert path.read_bytes() == expected_bytes, filename
+
+
 def test_ca7_block_validator_rejects_unbalanced_or_wrong_size_blocks():
     """Frontera negativa: bloques con tamaño != 10 o diferencia > 1 por estrato fallan."""
     stratum_by_id = {
