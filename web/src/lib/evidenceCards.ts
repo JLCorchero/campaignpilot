@@ -156,7 +156,7 @@ export function buildEvidenceCards(response: AskResponse): EvidenceCard[] {
 
   const deltas = evidences.filter((evidence) => {
     const { derivation } = metricParts(evidence.metric)
-    return derivation === 'delta_pct' && !pairedIds.has(evidence.evidence_id)
+    return (derivation === 'delta_pct' || derivation === 'delta_abs') && !pairedIds.has(evidence.evidence_id)
   })
   if (deltas.length > 0) cards.push({ type: 'deltas', evidenceIds: deltas.map((evidence) => evidence.evidence_id) })
 

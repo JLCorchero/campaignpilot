@@ -550,18 +550,51 @@ export interface BenchmarkKpi {
 export function buildKpiStrip(data: BenchmarkData): BenchmarkKpi[] {
   const official = data.official_profile
   const label = PROFILE_LABELS[official] ?? official
-  const metricsA = data.main[official]?.A
+  const officialSystems = data.main[official]
+  const metricsA = officialSystems?.A
+  const metricsB = officialSystems?.B
+  const metricsC = officialSystems?.C
   const r1Entry = data.r1[official]
   const kpis: BenchmarkKpi[] = []
   if (metricsA) {
-    kpis.push({ id: 'task_rate_a', label: `Tarea resuelta · A (${label})`, value: formatPercent(metricsA.task_rate), context: '' })
-    kpis.push({ id: 'factual_error_a', label: 'Error fáctico · A', value: formatNullablePercent(metricsA.factual_error_rate), context: '' })
+    kpis.push({
+      id: 'task_rate_a',
+      label: `Tarea resuelta · A (${label})`,
+      value: formatPercent(metricsA.task_rate),
+      context: metricsC ? `Pipeline fijo C: ${formatPercent(metricsC.task_rate)}` : '',
+    })
+    kpis.push({
+      id: 'factual_error_a',
+      label: 'Error fáctico · A',
+      value: formatNullablePercent(metricsA.factual_error_rate),
+      context:
+        metricsB && metricsB.factual_error_rate !== null
+          ? `Text-to-SQL B: ${formatPercent(metricsB.factual_error_rate)}`
+          : '',
+    })
   }
   if (r1Entry) {
-    kpis.push({ id: 'r1_diff', label: 'A frente a C (R1)', value: formatSignedPp(r1Entry.overall_ci.diff), context: '' })
+    kpis.push({
+      id: 'r1_diff',
+      label: 'A frente a C (R1)',
+      value: formatSignedPp(r1Entry.overall_ci.diff),
+      context: `IC95 ${formatCiPp(r1Entry.overall_ci)}`,
+    })
   }
   if (metricsA) {
-    kpis.push({ id: 'cost_a', label: 'Coste por tarea resuelta · A', value: formatNullableCostUsd(metricsA.cost_per_solved), context: '' })
+    const costParts: string[] = []
+    if (metricsB && metricsB.cost_per_solved !== null) {
+      costParts.push(`B: ${formatNullableCostUsd(metricsB.cost_per_solved)}`)
+    }
+    if (metricsC && metricsC.cost_per_solved !== null) {
+      costParts.push(`C: ${formatNullableCostUsd(metricsC.cost_per_solved)}`)
+    }
+    kpis.push({
+      id: 'cost_a',
+      label: 'Coste por tarea resuelta · A',
+      value: formatNullableCostUsd(metricsA.cost_per_solved),
+      context: costParts.join(' · '),
+    })
   }
   return kpis
 }
@@ -758,8 +791,39 @@ export interface TestBars {
 
 /** Barras del perfil oficial en el conjunto principal (n = 70) y referencia C. */
 export function buildTestBars(data: BenchmarkData): TestBars {
-  void data
-  return { bars: [], reference: null }
+  const systems = data.main[data.official_profile]
+  if (!systems) return { bars: [], reference: null }
+
+  const bars: TestBar[] = []
+  for (const system of VALID_SYSTEMS) {
+    const metrics = systems[system]
+    if (!metrics) continue
+    const factualTone: FactualTone =
+      metrics.factual_error_rate === null
+        ? 'none'
+        : metrics.factual_error_rate === 0
+          ? 'verified'
+          : 'caution'
+    bars.push({
+      system,
+      taskRate: metrics.task_rate,
+      taskLabel: formatPercent(metrics.task_rate),
+      factualErrorLabel: formatNullablePercent(metrics.factual_error_rate),
+      factualTone,
+      costLabel: formatNullableCostUsd(metrics.cost_per_solved),
+    })
+  }
+
+  const metricsC = systems.C
+  const reference: TestBarReference | null = metricsC
+    ? {
+        system: 'C',
+        taskRate: metricsC.task_rate,
+        label: formatPercent(metricsC.task_rate),
+      }
+    : null
+
+  return { bars, reference }
 }
 
 /** Trazado SVG cerrado bajo la frontera de Pareto no dominada. */
@@ -767,7 +831,14 @@ export function paretoFrontierPath(
   points: readonly PositionedParetoPoint[],
   baselineY: number,
 ): string | null {
-  void points
-  void baselineY
-  return ''
+  const frontier = points
+    .filter((point) => !point.dominated)
+    .sort((a, b) => a.x - b.x || a.y - b.y)
+  if (frontier.length < 2) return null
+
+  const fmt = (value: number): string => value.toFixed(2)
+  const first = frontier[0]!
+  const last = frontier[frontier.length - 1]!
+  const segments = frontier.map((point) => `L ${fmt(point.x)} ${fmt(point.y)}`).join(' ')
+  return `M ${fmt(first.x)} ${fmt(baselineY)} ${segments} L ${fmt(last.x)} ${fmt(baselineY)} Z`
 }

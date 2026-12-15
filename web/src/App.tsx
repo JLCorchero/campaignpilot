@@ -17,6 +17,7 @@ import { AgentJourney } from '@/components/AgentJourney'
 import { BenchmarkView } from '@/components/BenchmarkView'
 import { BrandMark } from '@/components/BrandMark'
 import { EvidencePanel } from '@/components/EvidencePanel'
+import { HeadlineChart } from '@/components/HeadlineChart'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { AI_TRANSPARENCY_NOTICE } from '@/lib/aiNotice'
@@ -24,6 +25,7 @@ import { ApiError, getScenarios, postAsk, waitForHealth } from '@/lib/api'
 import { actionClipboardText } from '@/lib/actions'
 import { auditStamp } from '@/lib/auditStamp'
 import { findEvidence, getStatusLabel } from '@/lib/format'
+import { selectHeadline } from '@/lib/headline'
 import { segmentDisplay } from '@/lib/segmentDisplay'
 import { isSubmitShortcut } from '@/lib/shortcuts'
 import { stratumLabel } from '@/lib/scenarioLabels'
@@ -35,11 +37,6 @@ type ServerState = 'waking' | 'ready' | 'error'
 type AppView = 'analyst' | 'benchmark'
 type ResultTab = 'evidence' | 'journey'
 type Theme = 'dark' | 'light'
-
-const MODE_LABELS: Record<AskMode, string> = {
-  precomputed: 'Precalculado',
-  live: 'En vivo',
-}
 
 const STATUS_KEYS = new Set<AnswerStatus>([
   'answered',
@@ -306,6 +303,7 @@ function App() {
   }
 
   const responseStatus = response && STATUS_KEYS.has(response.status) ? response.status : undefined
+  const headline = useMemo(() => (response ? selectHeadline(response) : null), [response])
   const serverLabel = serverState === 'ready' ? 'Servidor disponible' : serverState === 'error' ? 'Servidor no disponible' : 'Arranque en frío · hasta 90 s'
 
   return (
@@ -448,7 +446,6 @@ function App() {
         </aside>
 
         <section className="result-column" aria-label="Resultado del análisis" aria-live="polite">
-          <div className="result-column-heading"><div><p className="eyebrow">OBSERVABILIDAD DE CAMPAÑA</p><h2>Panel de diagnóstico</h2></div><span className="synthetic-label"><ShieldCheck size={14} aria-hidden="true" /> Datos sintéticos</span></div>
           {isSubmitting && <div className="panel loading-panel" role="status"><LoaderCircle className="spin" size={21} aria-hidden="true" /><span>Consultando herramientas y verificando evidencias…</span></div>}
           {requestError && !isSubmitting && (
             <div className="panel request-error" role="alert">
@@ -471,23 +468,41 @@ function App() {
             <div className="result-stack">
               <article className="panel diagnosis-panel">
                 <header className="diagnosis-header">
-                  <div className="result-kicker"><span className="eyebrow">DIAGNÓSTICO</span><span className={`mode-result mode-${response.mode}`}><span className="mode-dot" aria-hidden="true" />{MODE_LABELS[response.mode]}</span></div>
                   <div className="diagnosis-title-row">
-                    <h3>Resultado del análisis</h3>
-                    {responseStatus && <span className={`status-label status-${responseStatus === 'answered' || responseStatus === 'no_anomaly' ? 'verified' : 'caution'}`}><StatusMark status={responseStatus} />{getStatusLabel(responseStatus)}</span>}
-                  </div>
-                  <p className="diagnosis-meta"><span>{response.scenario_id}</span><span aria-hidden="true">/</span><span>{stratumLabel(selectedScenario?.stratum ?? 'Escenario')}</span></p>
-                  <div className="audit-stamp" aria-label="Sello de auditoría">
-                    {auditStamp(response).map((item) => (
-                      <span className="audit-stamp-item" key={item.label}>
-                        <span className="audit-stamp-label">{item.label}</span>
-                        <strong>{item.value}</strong>
+                    <div className="diagnosis-title-group">
+                      <h2>{response.scenario_id}</h2>
+                      <span className="diagnosis-stratum">{stratumLabel(selectedScenario?.stratum ?? 'Escenario')}</span>
+                    </div>
+                    {responseStatus && (
+                      <span className={`status-label status-${responseStatus === 'answered' || responseStatus === 'no_anomaly' ? 'verified' : 'caution'}`}>
+                        <StatusMark status={responseStatus} />
+                        {getStatusLabel(responseStatus)}
                       </span>
-                    ))}
+                    )}
                   </div>
+                  <p className="diagnosis-compact-line" aria-label="Sello de auditoría">
+                    {auditStamp(response)
+                      .filter((item) => item.label !== 'Estado')
+                      .map((item, index) => (
+                        <span key={item.label}>
+                          {index > 0 && <span className="diagnosis-compact-sep" aria-hidden="true"> · </span>}
+                          <span>{item.label}: <strong>{item.value}</strong></span>
+                        </span>
+                      ))}
+                  </p>
                 </header>
                 <div className="diagnosis-body">
                   {response.degraded_reason && <div className="degraded-note"><AlertCircle size={15} aria-hidden="true" /><span>{response.degraded_reason}</span></div>}
+                  {headline && (
+                    <HeadlineChart
+                      response={response}
+                      headline={headline}
+                      highlightedEvidenceId={highlightedEvidenceId}
+                      pinnedEvidenceId={pinnedEvidenceId}
+                      onEvidenceHover={setHoveredEvidenceId}
+                      onEvidenceClick={toggleEvidencePin}
+                    />
+                  )}
                   <div className="answer-tools">
                     <span className="answer-tools-label">RESPUESTA</span>
                     <button type="button" className={`marker-toggle${showMarkers ? ' is-active' : ''}`} aria-pressed={showMarkers} onClick={() => setShowMarkers((current) => !current)}>

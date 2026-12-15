@@ -1,8 +1,9 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
 import { buildEvidenceCards, type EvidenceCard } from '@/lib/evidenceCards'
 import { barFractions } from '@/lib/bars'
 import { evidenceLabel } from '@/lib/format'
+import { metricLabel } from '@/lib/metricLabels'
 import type { AskResponse, Evidence } from '@/lib/types'
 
 interface EvidencePanelProps {
@@ -28,27 +29,37 @@ function evidenceIds(card: EvidenceCard): string[] {
   }
 }
 
-function cardHeading(response: AskResponse, card: EvidenceCard): string {
+function cardHeadingParts(response: AskResponse, card: EvidenceCard): { title: string; subtitle: string } {
   const first = evidenceFor(response, evidenceIds(card)[0] ?? '')
-  if (!first) return 'Evidencia citada'
+  if (!first) return { title: 'Evidencia citada', subtitle: '' }
   // Semanas sueltas, sin repetir el par «actual/referencia» de los derivados; orden cronológico.
   const weeks = [...new Set(evidenceIds(card).flatMap((id) => {
     const evidence = evidenceFor(response, id)
     return evidence ? evidence.period.split('/') : []
   }))].sort()
   const periods = weeks.length === 2 ? [`${weeks[0]} → ${weeks[1]}`] : weeks
-  const metric = first.metric.split('.')[0]?.replaceAll('_', ' ') ?? first.metric
-  const label = card.type === 'counts' ? 'Conversiones y pedidos de tienda' : card.type === 'deltas' ? 'Variaciones citadas' : metric
-  return `${label} · ${first.entity} · ${periods.join(' · ')}`
+  const title = card.type === 'counts'
+    ? 'Conversiones y pedidos de tienda'
+    : card.type === 'deltas'
+      ? 'Variaciones citadas'
+      : metricLabel(first.metric)
+  const techMetric = card.type === 'counts'
+    ? 'conversions · shop_orders'
+    : card.type === 'deltas'
+      ? [...new Set(evidenceIds(card).map((id) => evidenceFor(response, id)?.metric.split('.')[1] ?? ''))].filter(Boolean).join(' · ')
+      : first.metric
+  const subtitle = [techMetric, first.entity, ...periods].filter(Boolean).join(' · ')
+  return { title, subtitle }
 }
 
-function EvidenceValue({ response, evidenceId, onHover, onClickEvidence, highlighted, pinned }: {
+function EvidenceValue({ response, evidenceId, onHover, onClickEvidence, highlighted, pinned, className = '' }: {
   response: AskResponse
   evidenceId: string
   onHover: (evidenceId: string | null) => void
   onClickEvidence: (evidenceId: string) => void
   highlighted: boolean
   pinned: boolean
+  className?: string
 }) {
   const evidence = evidenceFor(response, evidenceId)
   const label = evidenceLabel(response, evidenceId)
@@ -59,7 +70,7 @@ function EvidenceValue({ response, evidenceId, onHover, onClickEvidence, highlig
   return (
     <button
       type="button"
-      className={`evidence-value${highlighted ? ' is-linked' : ''}${pinned ? ' is-pinned' : ''}`}
+      className={`evidence-value${className ? ` ${className}` : ''}${highlighted ? ' is-linked' : ''}${pinned ? ' is-pinned' : ''}`}
       title={description}
       aria-label={description}
       aria-pressed={pinned}
@@ -72,6 +83,63 @@ function EvidenceValue({ response, evidenceId, onHover, onClickEvidence, highlig
       {hasDirection && (evidence.value < 0 ? <ArrowDown size={13} aria-hidden="true" /> : <ArrowUp size={13} aria-hidden="true" />)}
       {label}
     </button>
+  )
+}
+
+function ComparativeBarSvg({ title, refValue, curValue, refLabel, curLabel }: {
+  title: string
+  refValue: number
+  curValue: number
+  refLabel: string
+  curLabel: string
+}) {
+  const gradId = useId()
+  const titleId = useId()
+  const descId = useId()
+  const width = 280
+  const height = 30
+  const padX = 2
+  const innerWidth = width - padX * 2
+  const maxVal = Math.max(Math.abs(refValue), Math.abs(curValue), 1e-9)
+  const curWidth = Math.max(4, (Math.abs(curValue) / maxVal) * innerWidth)
+  const refX = padX + (Math.abs(refValue) / maxVal) * innerWidth
+
+  return (
+    <svg
+      className="evidence-compare-svg"
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-labelledby={titleId}
+      aria-describedby={descId}
+    >
+      <title id={titleId}>{`${title}: ${curLabel} frente a referencia ${refLabel}`}</title>
+      <desc id={descId}>
+        {`Barra comparativa: valor actual ${curLabel} con línea punteada de referencia en ${refLabel}.`}
+      </desc>
+      <defs>
+        <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="var(--bar-current)" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="var(--bar-current)" />
+        </linearGradient>
+      </defs>
+      <rect x={padX} y={9} width={innerWidth} height={12} rx={2} className="evidence-compare-track" />
+      <rect
+        x={padX}
+        y={9}
+        width={curWidth}
+        height={12}
+        rx={2}
+        fill={`url(#${gradId})`}
+        className="evidence-compare-fill"
+      />
+      <line
+        x1={refX}
+        y1={3}
+        x2={refX}
+        y2={27}
+        className="evidence-compare-ref-line"
+      />
+    </svg>
   )
 }
 
@@ -112,7 +180,7 @@ function EvidenceCardView({ response, card, index, highlightedEvidenceId, pinned
   onEvidenceHover: (evidenceId: string | null) => void
   onEvidenceClick: (evidenceId: string) => void
 }) {
-  const title = cardHeading(response, card)
+  const { title, subtitle } = cardHeadingParts(response, card)
   const ids = evidenceIds(card)
   const shared = {
     response,
@@ -129,24 +197,61 @@ function EvidenceCardView({ response, card, index, highlightedEvidenceId, pinned
       title={ids.join(' · ')}
     >
       <header className="evidence-card-heading">
-      <span className="evidence-card-mark" aria-hidden="true" />
-        <h3>{title}</h3>
+        <span className="evidence-card-mark" aria-hidden="true" />
+        <div className="evidence-card-titles">
+          <h3>{title}</h3>
+          {subtitle && <p className="evidence-card-subtitle">{subtitle}</p>}
+        </div>
       </header>
 
-      {card.type === 'pair' && (
-        <div className="evidence-chart" aria-label={`${title}: comparación temporal`}>
-          {(() => {
-            const reference = evidenceFor(response, card.referenceEvidenceId)
-            const current = evidenceFor(response, card.currentEvidenceId)
-            const fractions = barFractions([reference?.value ?? 0, current?.value ?? 0])
-            return <>
-              <EvidenceBar {...shared} evidenceId={card.referenceEvidenceId} label="Semana de referencia" color="reference" highlighted={highlightedEvidenceId === card.referenceEvidenceId} pinned={pinnedEvidenceId === card.referenceEvidenceId} fraction={fractions[0]?.fraction} />
-              <EvidenceBar {...shared} evidenceId={card.currentEvidenceId} label="Semana analizada" color="current" highlighted={highlightedEvidenceId === card.currentEvidenceId} pinned={pinnedEvidenceId === card.currentEvidenceId} fraction={fractions[1]?.fraction} />
-            </>
-          })()}
-          {card.deltaEvidenceIds.length > 0 && <div className="evidence-badges"><span>Variación citada</span>{card.deltaEvidenceIds.map((id) => <EvidenceValue key={id} {...shared} evidenceId={id} highlighted={highlightedEvidenceId === id} pinned={pinnedEvidenceId === id} />)}</div>}
-        </div>
-      )}
+      {card.type === 'pair' && (() => {
+        const reference = evidenceFor(response, card.referenceEvidenceId)
+        const current = evidenceFor(response, card.currentEvidenceId)
+        if (!reference || !current) return null
+        return (
+          <div className="evidence-stat-tile" aria-label={`${title}: comparación temporal`}>
+            <div className="evidence-stat-row">
+              <EvidenceValue
+                {...shared}
+                evidenceId={card.currentEvidenceId}
+                highlighted={highlightedEvidenceId === card.currentEvidenceId}
+                pinned={pinnedEvidenceId === card.currentEvidenceId}
+                className="is-stat-primary"
+              />
+              {card.deltaEvidenceIds.length > 0 && (
+                <div className="evidence-badges" aria-label="Variación citada">
+                  {card.deltaEvidenceIds.map((id) => (
+                    <EvidenceValue
+                      key={id}
+                      {...shared}
+                      evidenceId={id}
+                      highlighted={highlightedEvidenceId === id}
+                      pinned={pinnedEvidenceId === id}
+                      className="is-neutral-pill"
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+            <ComparativeBarSvg
+              title={title}
+              refValue={reference.value}
+              curValue={current.value}
+              refLabel={evidenceLabel(response, card.referenceEvidenceId)}
+              curLabel={evidenceLabel(response, card.currentEvidenceId)}
+            />
+            <div className="evidence-stat-ref">
+              <span>Referencia ({reference.period})</span>
+              <EvidenceValue
+                {...shared}
+                evidenceId={card.referenceEvidenceId}
+                highlighted={highlightedEvidenceId === card.referenceEvidenceId}
+                pinned={pinnedEvidenceId === card.referenceEvidenceId}
+              />
+            </div>
+          </div>
+        )
+      })()}
 
       {card.type === 'counts' && (() => {
         const first = evidenceFor(response, card.firstEvidenceId)
@@ -179,14 +284,20 @@ function EvidenceCardView({ response, card, index, highlightedEvidenceId, pinned
           {card.evidenceIds.map((id, index) => {
             const evidence = evidenceFor(response, id)
             if (!evidence) return null
-            const bar = barFractions(card.evidenceIds.map((evidenceId) => evidenceFor(response, evidenceId)?.value ?? 0))[index]
-            if (!bar) return null
+            // Las barras solo comparan magnitudes con la misma derivada y unidad (p. ej. no −166 pedidos frente a −1,1 pp).
+            const comparable = new Set(card.evidenceIds.map((evidenceId) => {
+              const item = evidenceFor(response, evidenceId)
+              return item ? `${item.metric.split('.')[1] ?? ''}|${item.unit}` : ''
+            })).size === 1
+            const bar = comparable ? barFractions(card.evidenceIds.map((evidenceId) => evidenceFor(response, evidenceId)?.value ?? 0))[index] : undefined
             return (
-              <div className="diverging-row" key={id}>
-                <span className="diverging-name">{evidence.metric.split('.')[0]?.replaceAll('_', ' ')}</span>
-                <div className="diverging-track" aria-hidden="true">
-                  <span className={`diverging-fill${bar.negative ? ' negative' : ' positive'}`} style={{ width: `${bar.fraction * 50}%`, left: bar.negative ? `${50 - bar.fraction * 50}%` : '50%' }} />
-                </div>
+              <div className={`diverging-row${bar ? '' : ' no-bar'}`} key={id}>
+                <span className="diverging-name">{metricLabel(evidence.metric)}</span>
+                {bar && (
+                  <div className="diverging-track" aria-hidden="true">
+                    <span className={`diverging-fill${bar.negative ? ' negative' : ' positive'}`} style={{ width: `${bar.fraction * 50}%`, left: bar.negative ? `${50 - bar.fraction * 50}%` : '50%' }} />
+                  </div>
+                )}
                 <EvidenceValue {...shared} evidenceId={id} highlighted={highlightedEvidenceId === id} pinned={pinnedEvidenceId === id} />
               </div>
             )
@@ -247,7 +358,9 @@ function Waterfall({ response, card, highlightedEvidenceId, pinnedEvidenceId, on
 
   return (
     <div className="waterfall-wrap">
-      <svg className="waterfall-svg" viewBox={`0 0 ${width} 160`} role="img" aria-label={`${cardHeading(response, card)}. Cascada construida solo con la referencia, las contribuciones citadas y el valor actual.`}>
+      <svg className="waterfall-svg" viewBox={`0 0 ${width} 160`} role="img" aria-label={`${cardHeadingParts(response, card).title}. Cascada construida solo con la referencia, las contribuciones citadas y el valor actual.`}>
+        <title>{cardHeadingParts(response, card).title}</title>
+        <desc>Cascada construida solo con la referencia, las contribuciones citadas y el valor actual.</desc>
         <line x1="8" x2={width - 8} y1={zeroY} y2={zeroY} className="waterfall-baseline" />
         {rects.map((rect, index) => {
           if (!rect) return null
