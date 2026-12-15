@@ -1,8 +1,9 @@
 """Adaptadores y composición de proveedores LLM."""
 
 import json
+import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, Literal, Protocol
 
 from openai import OpenAI
@@ -163,6 +164,7 @@ class GroqProvider:
             raise ProviderError(self.name, "modelo_desconocido")
         if response_model != self.model:
             raise ProviderError(self.name, "modelo_distinto")
+        self.models_seen.add(response_model)
 
     def chat(self, req: ChatRequest) -> ChatResponse:
         """Envía una solicitud normalizada a Groq y sanea errores del SDK."""
@@ -269,10 +271,13 @@ def _chat(
         output_validation = _classify_output_validation_error(provider.name, exc, req)
         if output_validation is not None:
             raise output_validation from None
+        http_status = getattr(exc, "status_code", None)
+        if http_status == 429:
+            raise _classify_rate_limit_error(provider.name, exc) from None
         raise ProviderError(
             provider.name,
             type(exc).__name__,
-            getattr(exc, "status_code", None),
+            http_status,
         ) from None
 
 
@@ -533,3 +538,84 @@ def _classify_output_validation_error(
         )
 
     return None
+
+
+_DURATION_RE = re.compile(
+    r"^(?:(?P<h>\d+(?:\.\d+)?)h)?(?:(?P<m>\d+(?:\.\d+)?)m)?(?:(?P<s>\d+(?:\.\d+)?)s)?$"
+)
+
+
+def _get_header(headers: Any, name: str) -> Any:
+    """Lee una cabecera HTTP de forma insensible a mayúsculas."""
+    if headers is None:
+        return None
+    getter = getattr(headers, "get", None)
+    if callable(getter):
+        value = getter(name)
+        if value is not None:
+            return value
+    if isinstance(headers, Mapping):
+        target = name.lower()
+        for key, val in headers.items():
+            if isinstance(key, str) and key.lower() == target:
+                return val
+    return None
+
+
+def _parse_retry_after_s(raw: Any) -> float | None:
+    """Convierte `retry-after` a segundos finitos `>= 0`."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    try:
+        value = float(str(raw).strip())
+    except ValueError:
+        return None
+    if not math.isfinite(value) or value < 0.0:
+        return None
+    return value
+
+
+def _parse_remaining_requests(raw: Any) -> int | None:
+    """Convierte `x-ratelimit-remaining-requests` a entero."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    try:
+        return int(str(raw).strip())
+    except ValueError:
+        return None
+
+
+def _parse_duration_s(raw: Any) -> float | None:
+    """Parsea duraciones tipo `24h0m0s`, `14m24s`, `45s` o `1.5s`."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    text = str(raw).strip().lower()
+    if not text:
+        return None
+    match = _DURATION_RE.fullmatch(text)
+    if match is None or not any(match.group(k) is not None for k in ("h", "m", "s")):
+        return None
+    hours = float(match.group("h") or 0.0)
+    minutes = float(match.group("m") or 0.0)
+    seconds = float(match.group("s") or 0.0)
+    total = hours * 3600.0 + minutes * 60.0 + seconds
+    if not math.isfinite(total) or total < 0.0:
+        return None
+    return total
+
+
+def _classify_rate_limit_error(provider_name: str, exc: Exception) -> ProviderError:
+    """Extrae cabeceras de tasa y distingue cuota diaria agotada de 429 transitorio."""
+    headers = getattr(getattr(exc, "response", None), "headers", None)
+    retry_after_s = _parse_retry_after_s(_get_header(headers, "retry-after"))
+    remaining_requests = _parse_remaining_requests(
+        _get_header(headers, "x-ratelimit-remaining-requests")
+    )
+    reset_requests_s = _parse_duration_s(_get_header(headers, "x-ratelimit-reset-requests"))
+
+    is_daily_quota = (retry_after_s is not None and retry_after_s > DAILY_QUOTA_THRESHOLD_S) or (
+        remaining_requests == 0
+        and (reset_requests_s is None or reset_requests_s > DAILY_QUOTA_THRESHOLD_S)
+    )
+    error_type = "cuota_diaria" if is_daily_quota else type(exc).__name__
+    return ProviderError(provider_name, error_type, 429, retry_after_s=retry_after_s)

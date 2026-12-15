@@ -24,7 +24,9 @@ from campaignpilot.store import load_world
 from campaignpilot.system_c.run import run_system_c
 
 _VALID_SYSTEMS = frozenset({"A", "B", "C"})
-_MODEL_IDENTITY_ERRORS = frozenset({"modelo_desconocido", "origen_distinto", "origen_desconocido"})
+_MODEL_IDENTITY_ERRORS = frozenset(
+    {"modelo_desconocido", "modelo_distinto", "origen_distinto", "origen_desconocido"}
+)
 _TRANSIENT_ERROR_TYPES = frozenset(
     {"RateLimitError", "APITimeoutError", "APIConnectionError", "InternalServerError"}
 )
@@ -303,12 +305,14 @@ def _check_or_write_meta(
 
 
 def _classify_degrade(run: AgentRun) -> str | None:
-    """Clasifica si la traza contiene un fallo de identidad de modelo o transitorio."""
+    """Clasifica si la traza contiene fallo de modelo, cuota diaria o transitorio."""
     for step in run.trace:
         if step.kind != "degrade":
             continue
         if step.error_type in _MODEL_IDENTITY_ERRORS:
             return "modelo"
+        if step.error_type == "cuota_diaria":
+            return "cuota_diaria"
         if (
             step.error_type in _TRANSIENT_ERROR_TYPES
             or step.http_status in _TRANSIENT_HTTP_STATUSES
@@ -505,6 +509,9 @@ def run_bench(
                         degrade_kind = _classify_degrade(run)
                         if degrade_kind == "modelo":
                             stopped_reason = "modelo"
+                            break
+                        if degrade_kind == "cuota_diaria":
+                            stopped_reason = "cuota_diaria"
                             break
                         if degrade_kind == "proveedor":
                             if attempt < len(backoff_s):

@@ -32,6 +32,7 @@ class PacedProvider:
         self._clock = clock
         self._last: float | None = None
         self.http_calls: int = 0
+        self.last_retry_after_s: float | None = None
 
     @property
     def cache_extra(self) -> Any:
@@ -46,11 +47,34 @@ class PacedProvider:
                 if wait > 0:
                     self._sleep(wait)
             self._last = self._clock()
+            self.http_calls += 1
             try:
                 return self.inner.chat(req)
             except ProviderError as error:
-                if error.http_status != 429 or attempt == self.max_waits:
+                if error.http_status != 429:
                     raise
-                print(f"    429 de {error.provider}: espero {self.cooldown_s:.0f} s")
-                self._sleep(self.cooldown_s)
+                if error.retry_after_s is not None:
+                    self.last_retry_after_s = error.retry_after_s
+                if error.error_type == "cuota_diaria" or (
+                    error.retry_after_s is not None and error.retry_after_s > self.max_retry_after_s
+                ):
+                    if error.retry_after_s is not None:
+                        print(
+                            f"    Cupo diario agotado en {error.provider} "
+                            f"(retry-after ≈ {error.retry_after_s:.0f} s); parada inmediata"
+                        )
+                    else:
+                        print(f"    Cupo diario agotado en {error.provider}; parada inmediata")
+                    raise
+                if attempt == self.max_waits:
+                    raise
+                if error.retry_after_s is not None:
+                    wait_s = min(
+                        max(error.retry_after_s + 1.0, self.min_interval_s),
+                        self.max_retry_after_s,
+                    )
+                else:
+                    wait_s = self.cooldown_s
+                print(f"    429 de {error.provider}: espero {wait_s:.0f} s")
+                self._sleep(wait_s)
         raise AssertionError("inalcanzable")

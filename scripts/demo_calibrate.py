@@ -1,10 +1,14 @@
 """CLI de calibración de la demo a coste 0 € con Groq (`demo_groq`)."""
 
 import argparse
+import hashlib
+import json
 import os
 import subprocess
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from campaignpilot.detector import load_detector_config
 from campaignpilot.evaluation.demo_profile import (
@@ -14,15 +18,50 @@ from campaignpilot.evaluation.demo_profile import (
     make_demo_bench_profile,
     validate_demo_run,
 )
-from campaignpilot.evaluation.runner import load_eval_set, run_bench
+from campaignpilot.evaluation.runner import EvalSet, load_eval_set, run_bench
 from campaignpilot.llm.cache import CachedProvider
 from campaignpilot.llm.pacing import PacedProvider
+from campaignpilot.llm.providers import ChatRequest, ChatResponse
 
-ROOT = Path(__file__).resolve().parents[1]
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+ROOT = _REPO_ROOT
 _SET_MAP = {
     "dev": "calibration_demo_dev",
     "holdout": "calibration_demo_holdout",
 }
+_AGENT_FINGERPRINT_PATHS = (
+    "src/campaignpilot/agent/catalog.py",
+    "src/campaignpilot/agent/loop.py",
+    "src/campaignpilot/agent/prompts.py",
+    "src/campaignpilot/agent/tools.py",
+    "src/campaignpilot/agent/verifier.py",
+    "src/campaignpilot/agent/evidence.py",
+    "src/campaignpilot/agent/render.py",
+    "src/campaignpilot/llm/providers.py",
+    "src/campaignpilot/llm/pacing.py",
+    "src/campaignpilot/llm/cache.py",
+    "src/campaignpilot/evaluation/demo_profile.py",
+)
+
+
+class _CallCounter:
+    """Cuenta invocaciones delegando `inner` para separar aciertos de caché y red."""
+
+    def __init__(self, inner: Any) -> None:
+        self.inner = inner
+        self.name = inner.name
+        self.model = inner.model
+        self.calls = 0
+
+    @property
+    def cache_extra(self) -> Any:
+        """Propaga `cache_extra` del proveedor envuelto."""
+        return getattr(self.inner, "cache_extra", None)
+
+    def chat(self, req: ChatRequest) -> ChatResponse:
+        """Registra la llamada y delega en `inner.chat`."""
+        self.calls += 1
+        return self.inner.chat(req)
 
 
 def _project_path(value: str) -> Path:
@@ -36,8 +75,18 @@ def compute_agent_fingerprint(
     paths: Sequence[str | Path] | None = None,
 ) -> str:
     """Calcula la huella SHA-256 de identidad del agente y proveedor."""
-    del root, paths
-    return "agent-" + ("0" * 64)
+    hasher = hashlib.sha256()
+    target_paths = _AGENT_FINGERPRINT_PATHS if paths is None else paths
+    for rel in target_paths:
+        rel_path = Path(rel)
+        full_path = rel_path if rel_path.is_absolute() else root / rel_path
+        if not full_path.is_file() and paths is None:
+            full_path = _REPO_ROOT / rel_path
+        hasher.update(rel_path.as_posix().encode("utf-8"))
+        hasher.update(b"\0")
+        hasher.update(full_path.read_bytes())
+        hasher.update(b"\0")
+    return f"agent-{hasher.hexdigest()}"
 
 
 def _git_head_sha() -> str:
@@ -65,6 +114,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     full_set_name = _SET_MAP[args.set_name]
+    if args.half is not None and (args.set_name != "holdout" or args.block is None):
+        parser.error("--half solo es válido con --set holdout y --block")
     try:
         validate_demo_run(full_set_name, ("A",), block=args.block)
     except ValueError as error:
@@ -80,10 +131,9 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     try:
         groq = build_demo_provider(os.environ)
-        provider = CachedProvider(
-            PacedProvider(groq, min_interval_s=args.min_interval),
-            cache_dir,
-        )
+        paced = PacedProvider(groq, min_interval_s=args.min_interval)
+        miss_counter = _CallCounter(paced)
+        provider = _CallCounter(CachedProvider(miss_counter, cache_dir))
         profile = make_demo_bench_profile("demo_groq")
         toolkit = build_demo_toolkit(args.variant)
         eval_set = load_eval_set(
@@ -91,20 +141,65 @@ def main(argv: Sequence[str] | None = None) -> None:
             full_set_name,
             block=args.block,
         )
+        if args.half is not None:
+            start = args.half * 5
+            eval_set = EvalSet(
+                name=eval_set.name,
+                specs=eval_set.specs[start : start + 5],
+                sha256=eval_set.sha256,
+                subset=eval_set.subset,
+            )
+        git_head = _git_head_sha()
+        agent_fingerprint = compute_agent_fingerprint(root=ROOT)
+        started_at_utc = datetime.now(UTC).isoformat()
         summary = run_bench(
             eval_set,
             profile,
             provider,
             out_dir,
             systems=("A",),
-            git_sha=_git_head_sha(),
+            git_sha=agent_fingerprint,
             detector_config=load_detector_config(),
             agent_config=DEMO_AGENT_CONFIG,
             agent_toolkit=toolkit,
             variant=args.variant,
         )
+        finished_at_utc = datetime.now(UTC).isoformat()
     except (ValueError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
+
+    session_entry = {
+        "started_at_utc": started_at_utc,
+        "finished_at_utc": finished_at_utc,
+        "git_head": git_head,
+        "agent_fingerprint": agent_fingerprint,
+        "variant": args.variant,
+        "set": args.set_name,
+        "block": args.block,
+        "half": args.half,
+        "stopped_reason": summary.stopped_reason,
+        "completed": summary.completed,
+        "http_calls": paced.http_calls,
+        "cache_hits": max(0, provider.calls - miss_counter.calls),
+        "models_seen": sorted(getattr(groq, "models_seen", set())),
+    }
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with (out_dir / "sessions.jsonl").open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(session_entry, ensure_ascii=False) + "\n")
+
+    if summary.stopped_reason == "cuota_diaria":
+        retry_s = paced.last_retry_after_s
+        if retry_s is not None:
+            print(
+                f"Cupo diario de Groq agotado: reanuda cuando se recargue "
+                f"(retry-after ≈ {retry_s:.0f} s); el progreso está en la caché"
+            )
+        else:
+            print(
+                "Cupo diario de Groq agotado: reanuda cuando se recargue; "
+                "el progreso está en la caché"
+            )
+        return
 
     print(
         f"Calibración de demo terminada: completados={summary.completed}, "

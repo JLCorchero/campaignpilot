@@ -723,6 +723,8 @@ def test_ca4_run_bench_stops_immediately_on_daily_quota_without_backoff(tmp_path
     class _ScopeAwareSpy:
         name = inner_double.name
         model = inner_double.model
+        price_in_usd_per_mtok = inner_double.price_in_usd_per_mtok
+        price_out_usd_per_mtok = inner_double.price_out_usd_per_mtok
 
         def __init__(self) -> None:
             self.scenario2_calls = 0
