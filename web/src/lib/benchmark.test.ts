@@ -9,6 +9,7 @@ import {
   buildFrontierRows,
   buildMainRows,
   buildRuleRows,
+  declarationKindLabel,
   parseBenchmark,
   type BenchmarkData,
 } from './benchmark.ts'
@@ -184,4 +185,11 @@ test('CA-3: buildDeclarationItems devuelve las declaraciones del JSON en orden',
   assert.equal(items.length, data.declarations.length)
   assert.equal(items[0].id, 'version_bench_v1_final')
   assert.ok(items.some((item) => item.id === 'cache_gpt_oss_b'))
+})
+
+test('declarationKindLabel muestra las etiquetas con tilde y deja pasar las desconocidas', () => {
+  assert.equal(declarationKindLabel('distorsion'), 'Distorsión')
+  assert.equal(declarationKindLabel('limitacion'), 'Limitación')
+  assert.equal(declarationKindLabel('version'), 'Versión')
+  assert.equal(declarationKindLabel('otro'), 'otro')
 })

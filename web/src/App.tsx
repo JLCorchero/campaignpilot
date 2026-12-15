@@ -15,9 +15,11 @@ import {
   Sun,
 } from 'lucide-react'
 import { AgentJourney } from '@/components/AgentJourney'
+import { BenchmarkView } from '@/components/BenchmarkView'
 import { EvidencePanel } from '@/components/EvidencePanel'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { AI_TRANSPARENCY_NOTICE } from '@/lib/aiNotice'
 import { ApiError, getScenarios, postAsk, waitForHealth } from '@/lib/api'
 import { actionClipboardText } from '@/lib/actions'
 import { auditStamp } from '@/lib/auditStamp'
@@ -29,6 +31,7 @@ import type { AnswerStatus, AskMode, AskResponse, Scenario, Segment } from '@/li
 import './App.css'
 
 type ServerState = 'waking' | 'ready' | 'error'
+type AppView = 'analyst' | 'benchmark'
 type ResultTab = 'evidence' | 'journey'
 type Theme = 'dark' | 'light'
 
@@ -159,6 +162,7 @@ function App() {
   const [hoveredEvidenceId, setHoveredEvidenceId] = useState<string | null>(null)
   const [pinnedEvidenceId, setPinnedEvidenceId] = useState<string | null>(null)
   const [showMarkers, setShowMarkers] = useState(false)
+  const [activeView, setActiveView] = useState<AppView>('analyst')
   const [activeTab, setActiveTab] = useState<ResultTab>('evidence')
   const [copiedAction, setCopiedAction] = useState<number | null>(null)
   const [theme, setTheme] = useState<Theme>(() => resolveInitialTheme(readStoredTheme(), null))
@@ -270,6 +274,28 @@ function App() {
     }
   }
 
+  function handleViewTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (
+      event.key !== 'ArrowLeft'
+      && event.key !== 'ArrowRight'
+      && event.key !== 'Home'
+      && event.key !== 'End'
+    ) {
+      return
+    }
+    event.preventDefault()
+    let nextView: AppView
+    if (event.key === 'Home') {
+      nextView = 'analyst'
+    } else if (event.key === 'End') {
+      nextView = 'benchmark'
+    } else {
+      nextView = activeView === 'analyst' ? 'benchmark' : 'analyst'
+    }
+    setActiveView(nextView)
+    document.getElementById(`app-tab-${nextView}`)?.focus()
+  }
+
   function handleTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
@@ -284,11 +310,40 @@ function App() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#inicio" aria-label="CampaignPilot, inicio">
+        <a
+          className="brand"
+          href="#inicio"
+          aria-label="CampaignPilot, inicio"
+          onClick={() => setActiveView('analyst')}
+        >
           <span className="brand-mark"><Activity size={19} aria-hidden="true" /></span>
           <span className="brand-name">Campaign<span>Pilot</span></span>
         </a>
         <span className="topbar-product">PAID MEDIA AUDIT</span>
+        <div className="view-tabs" role="tablist" aria-label="Vistas principales" onKeyDown={handleViewTabKeyDown}>
+          <button
+            type="button"
+            id="app-tab-analyst"
+            role="tab"
+            aria-selected={activeView === 'analyst'}
+            aria-controls="app-panel-analyst"
+            tabIndex={activeView === 'analyst' ? 0 : -1}
+            onClick={() => setActiveView('analyst')}
+          >
+            Analista
+          </button>
+          <button
+            type="button"
+            id="app-tab-benchmark"
+            role="tab"
+            aria-selected={activeView === 'benchmark'}
+            aria-controls="app-panel-benchmark"
+            tabIndex={activeView === 'benchmark' ? 0 : -1}
+            onClick={() => setActiveView('benchmark')}
+          >
+            Benchmark
+          </button>
+        </div>
         <div className="topbar-controls">
           <div className={`server-state state-${serverState}`} role="status" aria-live="polite">
             {serverState === 'waking' ? <LoaderCircle className="spin" size={14} aria-hidden="true" /> : serverState === 'ready' ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertCircle size={14} aria-hidden="true" />}
@@ -308,6 +363,17 @@ function App() {
         </div>
       </header>
 
+      <div className="ai-notice-bar" role="note" aria-label="Aviso de transparencia de IA">
+        <ShieldCheck size={15} aria-hidden="true" />
+        <span>{AI_TRANSPARENCY_NOTICE}</span>
+      </div>
+
+      <div
+        id="app-panel-analyst"
+        role="tabpanel"
+        aria-labelledby="app-tab-analyst"
+        hidden={activeView !== 'analyst'}
+      >
       {(serverState === 'waking' || serverState === 'error') && (
         <div className={`startup-banner ${serverState === 'error' ? 'is-error' : ''}`} role={serverState === 'error' ? 'alert' : 'status'}>
           {serverState === 'waking' ? <LoaderCircle className="spin" size={16} aria-hidden="true" /> : <AlertCircle size={16} aria-hidden="true" />}
@@ -477,6 +543,16 @@ function App() {
             </div>
           )}
         </section>
+      </div>
+      </div>
+
+      <div
+        id="app-panel-benchmark"
+        role="tabpanel"
+        aria-labelledby="app-tab-benchmark"
+        hidden={activeView !== 'benchmark'}
+      >
+        {activeView === 'benchmark' && <BenchmarkView />}
       </div>
 
       <footer className="site-footer"><span><strong>CampaignPilot</strong><span className="footer-divider">/</span> Análisis de campañas pagadas</span><span>Datos sintéticos · Solo recomienda; no ejecuta</span></footer>

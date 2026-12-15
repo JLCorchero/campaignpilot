@@ -69,6 +69,15 @@ function signed(scaled: bigint, decimals: number, suffix: string, explicit: bool
   return `${sign}${formatScaled(scaled, decimals)}${suffix}`
 }
 
+export function formatEsNumber(
+  value: number,
+  decimals: number,
+  options: { powerOfTen?: number; suffix?: string; explicitSign?: boolean } = {},
+): string {
+  const { powerOfTen = 0, suffix = '', explicitSign = false } = options
+  return signed(roundScaled(value, decimals, powerOfTen), decimals, suffix, explicitSign)
+}
+
 export function formatEvidence(evidence: Evidence): string {
   const [base, derivation = ''] = evidence.metric.split('.', 2)
   const explicit = derivation === 'delta_abs' || derivation.startsWith('contrib_')

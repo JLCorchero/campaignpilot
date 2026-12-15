@@ -1,4 +1,4 @@
-.PHONY: install lint test check check-ui smoke canary precompute calibrate space eval bench report demo-calibrate
+.PHONY: install lint test check check-ui web-bench smoke canary precompute calibrate space eval bench report demo-calibrate
 
 install:
 	uv sync --all-groups
@@ -15,6 +15,9 @@ check: lint test
 # UI: tipos, lint y tests con node --test (sin dependencias nuevas; offline).
 check-ui:
 	cd web && npm run typecheck && npm run lint && npm run test
+
+web-bench:
+	cp eval/reports/benchmark.json web/public/benchmark.json
 
 smoke:
 	uv run python scripts/smoke.py
