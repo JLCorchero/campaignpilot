@@ -1,6 +1,6 @@
 # ADR-008 — Ajustes de la demo tras el benchmark: serie semanal, semanas sanas y periodos literales
 
-- **Estado:** propuesto, ronda 2 (2026-12-15), pendiente de la pre-revisión del auditor y de la aprobación del usuario.
+- **Estado:** propuesto, ronda 2 (2026-12-15); la pre-revisión de la ronda 2 dio APROBADO CON CONDICIONES (`docs/phases/audits/FASE_6_prerevision_plan_r2.md`), con las condiciones ya aplicadas. Pendiente de la aprobación del usuario.
 - **Decisores:** usuario y Orquestador.
 - **Pre-revisión, ronda 1:** `docs/phases/audits/FASE_6_prerevision_plan.md`, con veredicto BLOQUEADO: 2 P0, 6 P1 y 3 P2, todos incorporados aquí.
 - **Decisiones del usuario (2026-12-15):**
@@ -34,7 +34,7 @@ La Enmienda 4 de ADR-006 exige validar cualquier mejora del agente en un set de 
   - Las huellas de `freeze_v1.json` coinciden 9 de 9 en ese commit.
 - **`bench-v1`** (`49c0e36`, ya publicada) se conserva sin reescribir. Marca la congelación de prompts y código del agente tras la ronda 3 de calibración (`frozen_at_commit`).
 - **`main`** evoluciona para la demo. El README y la vista web separan las dos versiones.
-- **`freeze_v1.json`** gana `"valid_at": "bench-v1-final"`. Una función pura `verify_freeze(freeze_data, read_bytes)` comprueba las 9 huellas de ficheros y las 4 de prompts.
+- **`freeze_v1.json`** gana `"valid_at": "bench-v1-final"`. Una función pura `verify_freeze(freeze_data, read_bytes)` comprueba las 9 huellas de ficheros, que ya cubren los tres ficheros de prompts. Las 4 huellas de los prompts ensamblados no se comprueban contra `main`, porque los prompts de A cambian en esta fase. En el árbol vivo solo se vigilan `B.synthesis` y `C.redaction` (T6.5).
   - Su test unitario usa `tmp_path` y un caso negativo con un byte mutado.
   - Su test de integración lee de `git show bench-v1-final:<ruta>` y se salta con un motivo explícito si la etiqueta no existe.
 - **No se duplican prompts en `main`:** la etiqueta ya conserva esa versión, y duplicarla sería YAGNI.
@@ -77,14 +77,14 @@ La Enmienda 4 de ADR-006 exige validar cualquier mejora del agente en un set de 
   - Bancos de preguntas nuevos, que no repiten ninguna de los sets anteriores.
 - **Modelo:** solo `gpt-oss-120b` en el plan gratuito de Groq, con 0 € de coste. Un modelo por ejecución y sin *fallback*.
   - `AgentConfig` igual que la demo (`max_tokens = 4096`), con `time_budget_s = 900` para absorber las esperas por 429.
-  - Caché por escenario, con la clave ampliada con el modelo devuelto.
+  - Caché por escenario. `GroqProvider.cache_extra` incluye `temperature` y `reasoning_effort`, y `PacedProvider` lo propaga. El modelo devuelto se valida después de cada llamada: si no coincide con el pedido, la respuesta se rechaza y no se cachea.
 - **Protocolo, fijado antes de ver resultados:**
   1. **Línea base en `dev`:** A tal como está en `main` antes de T6.3. Las huellas de `agent/{tools,verifier,prompts,loop}.py` deben coincidir con `bench-v1-final`.
   2. **Ablación en `dev`**, como mucho 3 rondas:
      - candidato sin la serie semanal (T6.4 + T6.5) frente a candidato con ella (T6.3 + T6.4 + T6.5);
      - la serie semanal entra si reduce `herramienta_error` o los pasos medios sin perder acierto en `dev`;
      - al final se congela **un único candidato**.
-  3. **`holdout` ciego:** nadie lee resultados ni trazas de `holdout` antes de T6.6. En T6.6 se ejecutan la línea base y el candidato el mismo día, para controlar la deriva del servicio.
+  3. **`holdout` ciego:** nadie lee resultados ni trazas de `holdout` antes de T6.6. En T6.6 se ejecutan la línea base y el candidato **emparejados por bloques diarios**: 4 bloques de 10 escenarios, estratificados de forma que cada bloque tenga su parte de cada estrato. Cada bloque corre los dos sistemas el mismo día, dentro de la cuota gratuita de unos 200.000 tokens diarios, así que una incidencia de Groq afecta por igual a los dos.
 - **Regla de aceptación en `holdout`**, con el evaluador congelado de la Fase 5. Se cumple todo o no se despliega nada.
   - **Tarea resuelta:** A candidato ≥ línea base + 10 pp, es decir, al menos +4 de 40.
   - **Semanas sanas:** `healthy` ≥ 7 de 10.
@@ -111,7 +111,7 @@ La Enmienda 4 de ADR-006 exige validar cualquier mejora del agente en un set de 
 - **+** La demo mejora con evidencia medida, una ablación y un `holdout` ciego, sin contaminar `test`.
 - **+** El benchmark sigue siendo reproducible desde `bench-v1-final`.
 - **−** Las cifras de A en la demo ya no son las del benchmark. El README lo dice explícitamente.
-- **−** El límite gratuito de Groq alarga la calibración (unos 10.000 tokens por escenario, unos 1,3 M en total). Se acepta: el coste sigue siendo 0 €.
+- **−** El límite gratuito de Groq alarga la calibración: unos 10.000 tokens por escenario y entre 1,5 y 2,0 M de tokens en total, es decir, varios días. Se acepta, porque el coste sigue siendo 0 €.
 - **−** Dos etiquetas con nombre parecido. ADR-008 y el README explican la diferencia.
 
 ## Alternativas descartadas

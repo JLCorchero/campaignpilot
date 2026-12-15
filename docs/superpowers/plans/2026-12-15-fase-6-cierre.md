@@ -17,7 +17,7 @@
 - La etiqueta local `bench-v1-final` en `2550f25` ya está creada. Se sube con el visto bueno del usuario, en 5D.
 - **Cambios:**
   - `freeze_v1.json` gana `"valid_at": "bench-v1-final"`;
-  - función pura `verify_freeze(freeze_data, read_bytes)` en `evaluation/` que comprueba las 9 huellas de ficheros y las 4 de prompts.
+  - función pura `verify_freeze(freeze_data, read_bytes)` en `evaluation/` que comprueba **solo las 9 huellas de ficheros** (que incluyen los tres ficheros de prompts). Los prompts de A cambian en esta fase, así que sus huellas ensambladas no se comprueban contra `main`.
 - **Tests:**
   - unitario en `tmp_path`, con un caso negativo de un byte mutado;
   - de integración contra `git show bench-v1-final:<ruta>`, que se salta con un motivo explícito si la etiqueta no existe.
@@ -54,7 +54,7 @@
   1. el perfil rechaza `test`, `calibration` y los sistemas B y C;
   2. no lee claves de evaluación;
   3. la reanudación no repite llamadas;
-  4. cambiar el modelo devuelto cambia la clave de caché, y un modelo distinto del pedido se rechaza;
+  4. `GroqProvider.cache_extra` incluye `temperature` y `reasoning_effort`, y cambiarlos cambia la clave; `PacedProvider` propaga `cache_extra`; un `completion.model` distinto del pedido se rechaza antes de cachearse;
   5. `PacedProvider` espera exactamente el intervalo y hace como mucho N reintentos ante un 429 (frontera negativa).
 
 ### T6.3 — `get_weekly_series` (carril completo; contrato)
@@ -98,7 +98,7 @@
   3. las huellas de B y C no cambian.
 
 ### T6.6 — `holdout` ciego, todo o nada
-- Línea base y candidato sobre `holdout`, el mismo día, aplicando la regla de ADR-008 §5 con su IC95 por *bootstrap* pareado.
+- Línea base y candidato sobre `holdout`, emparejados en 4 bloques diarios estratificados de 10 escenarios cada uno, aplicando la regla de ADR-008 §5 con su IC95 por *bootstrap* pareado. El reparto de los bloques se fija en T6.1, con el manifiesto.
 - Hasta ese momento nadie lee resultados ni trazas de `holdout`.
 - **Resultado:** la sección final de `DEMO_CALIBRATION.md` y una enmienda de ADR-008 con el veredicto.
 - **Si el candidato no cumple la regla,** no se despliega y la demo sigue con `main` antes de T6.3.
@@ -109,7 +109,7 @@
 - **El despliegue requiere el visto bueno del usuario.**
 
 ### T6.8 — Vista del benchmark y aviso del art. 50 (carril completo; UI, `Makefile` y `scripts/bench_report.py`)
-- **Datos:** `benchmark.json` gana el bloque `frontier` de Opus y las `declarations` (ADR-008 §6), con su test en `test_report.py`. Las cifras existentes no cambian (se comprueba contra el JSON actual).
+- **Datos:** `benchmark.json` gana el bloque `frontier` de Opus y las `declarations` (ADR-008 §6), con su test en `test_report.py`. Las cifras existentes no cambian, `prompt_echo_rate` incluido (se comprueba contra el JSON actual). **La regeneración se hace antes de T6.3 y T6.5**, porque `score_run` usa los prompts vivos de A.
 - **`make web-bench`** copia el JSON a `web/public/`, con un test que compara las dos copias byte a byte.
 - **Página «Benchmark»:**
   - tarea resuelta por perfil y sistema, R1-R3 con su IC95, error fáctico y coste por tarea resuelta;
@@ -118,7 +118,7 @@
   - sin enlaces a GitHub.
 - **Aviso de IA del art. 50**, visible en la app: se informa al usuario de que interactúa con un sistema de IA y de que las acciones requieren aprobación humana.
 - **Skills:** `accessibility` (WCAG 2.2 AA) y `frontend-design`, subordinadas a la identidad de TU.3 (tokens y validador de paleta), más `seo` para Open Graph en `web/index.html`.
-- **Tests con `node --test`, sin dependencias nuevas:** módulos puros en `web/src/lib/` (parseo y validación del JSON, filas de la vista) y `renderToStaticMarkup` para el marcado.
+- **Tests con `node --test`, sin dependencias nuevas:** módulos puros `.ts` en `web/src/lib/` (parseo y validación del JSON, filas de la vista). `node` no importa `.tsx`, así que los componentes se cubren con `tsc -b` y con la verificación visual del Orquestador.
 - **CA:**
   1. cada celda sale del JSON, sin literales;
   2. un JSON ausente o inválido muestra un estado de error sin romper la app;
@@ -173,9 +173,9 @@
 1. T6.0, T6.1 y T6.2, que incluye la línea base en `dev`.
 2. T6.3 y T6.4, en paralelo.
 3. T6.5, luego T6.6 y luego T6.7.
-4. T6.8, T6.9 y T6.10 pueden empezar desde el principio. T6.9 cierra las cifras de la demo después de T6.6.
+4. T6.8, T6.9 y T6.10 pueden empezar desde el principio. La parte de datos de T6.8 (regenerar `benchmark.json`) va **antes** de T6.3 y T6.5. T6.9 cierra las cifras de la demo después de T6.6.
 
 ## Riesgos
-- **Cuota gratuita de Groq** (unos 1,3 M de tokens en total): caché, ritmo y reanudación. Puede llevar varios días.
+- **Cuota gratuita de Groq** (entre 1,5 y 2,0 M de tokens en total, con unos 200.000 diarios): caché, ritmo, reanudación y bloques diarios. Lleva varios días.
 - **Sobreajuste a `dev`:** como mucho 3 rondas, `holdout` ciego y regla todo o nada fijada antes.
 - **Potencia limitada con n = 40:** se declara y se informa el IC95.
