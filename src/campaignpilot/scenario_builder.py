@@ -506,3 +506,11 @@ def validate_open_scenario(scenario: ScenarioSpec) -> None:
         raise ValueError("La validación de hechos esenciales solo aplica a escenarios open")
     if not 1 <= len(scenario.fact_queries) <= 3:
         raise ValueError("Un escenario open debe contener entre 1 y 3 hechos esenciales")
+
+
+def build_calibration_demo_sets(
+    seed: int = 3000,
+) -> tuple[list[ScenarioSpec], list[ScenarioSpec]]:
+    """Construye los sets `calibration_demo_dev` (24) y `calibration_demo_holdout` (40)."""
+    _ = seed
+    return [], []

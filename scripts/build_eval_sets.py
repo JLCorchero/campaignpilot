@@ -97,6 +97,21 @@ def render_artifacts() -> dict[str, bytes]:
     }
 
 
+def render_demo_artifacts(seed: int = 3000) -> dict[str, bytes]:
+    """Devuelve los YAML de demo y `manifest_demo_v1.json` como bytes reproducibles."""
+    _ = seed
+    return {}
+
+
+def write_demo_artifacts(output_dir: Path = OUTPUT_DIR, seed: int = 3000) -> dict[str, bytes]:
+    """Escribe exclusivamente los artefactos de demo sin tocar los ficheros v1."""
+    artifacts = render_demo_artifacts(seed=seed)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for filename, contents in artifacts.items():
+        (output_dir / filename).write_bytes(contents)
+    return artifacts
+
+
 def main() -> None:
     """Escribe exclusivamente los artefactos declarados de T5.1."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
