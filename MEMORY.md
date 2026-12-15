@@ -16,7 +16,7 @@
   - P1-3 de Neon (ruta protegida `api/`, se consulta al usuario): `daily_limit` a 15 y responder HTTP 429 cuando Groq devuelva 429.
   - Desplegar con el visto bueno del usuario.
   - Después: T6.9 (README con las cifras de la demo separadas de `bench-v1-final`), el vídeo con HyperFrames cuando la UI esté cerrada y el cierre 5A-5D.
-- **Calibración cerrada:** `holdout` aprobado, 70,0 % frente a 42,5 % (+27,5 pp, IC95 de [+12,5; +42,5]) y `healthy` 9/10 (Enmienda 4 de ADR-008). Gasto de OpenRouter ~0,67 $ de los 4 $. La serie semanal está descartada y revertida (T6.5d).
+- **Calibración cerrada:** `holdout` aprobado, 70,0 % frente a 42,5 % (+27,5 pp, IC95 de [+12,5; +42,5]) y `healthy` 9/10 (Enmienda 4 de ADR-008). Gasto de OpenRouter 0,65 $ de los 4 $. La serie semanal está descartada y revertida (T6.5d).
 - **Estado de la Fase 6:** commiteados T6.0-T6.4, T6.8b, T6.5 (prompts de la ronda 1 y `--variant`), T6.5a (3 etiquetas `insufficient_data` corregidas) y el retoque de UI (KPI y píldora).
   - **Línea base de `dev`:** 50,0 % (12/24), con `healthy` en 0/6.
   - **Cupo real de Groq:** 100 peticiones al día, unas 4 por escenario.

@@ -143,4 +143,4 @@
 | Cumplimientos adversariales | 0 | 0 | ✅ |
 
 **Veredicto: el candidato CUMPLE la regla y pasa a T6.7** (precalculados y despliegue, con el visto bueno del usuario).
-- **Coste total de la calibración de pago:** ~0,67 $ de los 4,00 $.
+- **Coste total de la calibración de pago:** 0,65 $ de los 4,00 $.
