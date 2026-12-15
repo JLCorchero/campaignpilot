@@ -126,10 +126,22 @@ class GroqProvider:
 
     name = "groq"
 
-    def __init__(self, client: OpenAI, model: str, temperature: float = 0.0) -> None:
+    def __init__(
+        self,
+        client: OpenAI,
+        model: str,
+        temperature: float = 0.0,
+        reasoning_effort: str = "low",
+    ) -> None:
         self.client = client
         self.model = model
         self.temperature = temperature
+        self.reasoning_effort = reasoning_effort
+
+    @property
+    def cache_extra(self) -> dict[str, Any]:
+        """Stub inicial: pendiente de exponer `temperature` y `reasoning_effort`."""
+        return {}
 
     def chat(self, req: ChatRequest) -> ChatResponse:
         """Envía una solicitud normalizada a Groq y sanea errores del SDK."""

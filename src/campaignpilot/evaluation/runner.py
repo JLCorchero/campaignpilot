@@ -61,6 +61,7 @@ class BenchProfile(BaseModel):
     route: str | None = None
     price_in: float
     price_out: float
+    zero_cost: bool = False
 
 
 class BenchSummary(BaseModel):
@@ -136,6 +137,8 @@ def load_eval_set(
     manifest_path: Path,
     set_name: str,
     subset: str | None = None,
+    *,
+    block: int | None = None,
 ) -> EvalSet:
     """Carga un set desde el manifiesto, verifica sus hashes y aplica el subconjunto."""
     manifest_file = Path(manifest_path)

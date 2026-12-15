@@ -72,6 +72,7 @@
 ## Agente B, sistema C y benchmark (desde la Fase 5)
 - **Herramientas de B:** `run_sql`, `record_fact` (`sql_agent.tools.build_sql_tool_specs`; `record_fact` registra de 1 a 6 celdas devueltas por `run_sql`).
 - **Perfiles del benchmark:** `haiku`, `gpt_oss`, `opus` (ADR-006; `opus` solo con el subconjunto `frontier` y los sistemas A y B).
+- **Perfil de calibración de la demo:** `demo_groq` (ADR-008; Groq gratuito `openai/gpt-oss-120b`, solo sistema A, sets `calibration_demo_dev` y `calibration_demo_holdout`).
 - **Taxonomía de fallos:** `degradado`, `rechazo_verificador`, `sintesis_invalida`, `herramienta_error`, `sql_erroneo`, `record_fact_fallido`, `error_factico`, `abstencion_indebida`, `causa_equivocada` (`evaluation.metrics.FAILURE_TAGS`).
 - **Veredictos R1:** `A compensa`, `C basta en este set`.
 - **Veredictos R2:** `A no inferior a B`, `no se demuestra la no inferioridad de A`.
