@@ -3,41 +3,65 @@
   "mode": "precomputed",
   "status": "answered",
   "text_lines": [
-    "El CPA de la campaña cmp_07 en 2026-W48 es 41,20 €, frente a 16,58 € en 2026-W47, lo que representa un aumento absoluto de +24,61 €. Este empeoramiento se debe principalmente a la contribución del CVR (+24,61 €)."
+    "Las conversiones de la campaña cmp_07 cayeron de 54 a 21, una disminución del −61,1 %, coincidiendo con una caída del CVR de 2,35 % a 0,95 % (−59,7 %) mientras que el CTR apenas varió (−2,4 %)."
   ],
   "segments": [
     [
       {
-        "text": "El CPA de la campaña cmp_07 en 2026-W48 es ",
+        "text": "Las conversiones de la campaña cmp_07 cayeron de ",
         "evidence_id": null
       },
       {
-        "text": "41,20 €",
-        "evidence_id": "ev_1"
-      },
-      {
-        "text": ", frente a ",
-        "evidence_id": null
-      },
-      {
-        "text": "16,58 €",
+        "text": "54",
         "evidence_id": "ev_2"
       },
       {
-        "text": " en 2026-W47, lo que representa un aumento absoluto de ",
+        "text": " a ",
         "evidence_id": null
       },
       {
-        "text": "+24,61 €",
-        "evidence_id": "ev_3"
+        "text": "21",
+        "evidence_id": "ev_1"
       },
       {
-        "text": ". Este empeoramiento se debe principalmente a la contribución del CVR (",
+        "text": ", una disminución del ",
         "evidence_id": null
       },
       {
-        "text": "+24,61 €",
+        "text": "−61,1 %",
+        "evidence_id": "ev_4"
+      },
+      {
+        "text": ", coincidiendo con una caída del CVR de ",
+        "evidence_id": null
+      },
+      {
+        "text": "2,35 %",
+        "evidence_id": "ev_6"
+      },
+      {
+        "text": " a ",
+        "evidence_id": null
+      },
+      {
+        "text": "0,95 %",
         "evidence_id": "ev_5"
+      },
+      {
+        "text": " (",
+        "evidence_id": null
+      },
+      {
+        "text": "−59,7 %",
+        "evidence_id": "ev_8"
+      },
+      {
+        "text": ") mientras que el CTR apenas varió (",
+        "evidence_id": null
+      },
+      {
+        "text": "−2,4 %",
+        "evidence_id": "ev_12"
       },
       {
         "text": ").",
@@ -51,35 +75,59 @@
   "evidences": [
     {
       "evidence_id": "ev_1",
-      "metric": "cpa",
+      "metric": "conversions",
       "entity": "cmp_07",
       "period": "2026-W48",
-      "value": 41.19801685768427,
-      "unit": "EUR"
+      "value": 21.0,
+      "unit": "count"
     },
     {
       "evidence_id": "ev_2",
-      "metric": "cpa",
+      "metric": "conversions",
       "entity": "cmp_07",
       "period": "2026-W47",
-      "value": 16.584366846163892,
-      "unit": "EUR"
+      "value": 54.0,
+      "unit": "count"
     },
     {
-      "evidence_id": "ev_3",
-      "metric": "cpa.delta_abs",
+      "evidence_id": "ev_4",
+      "metric": "conversions.delta_pct",
       "entity": "cmp_07",
       "period": "2026-W48/2026-W47",
-      "value": 24.61365001152038,
-      "unit": "EUR"
+      "value": -0.6111111111111112,
+      "unit": "ratio"
     },
     {
       "evidence_id": "ev_5",
-      "metric": "cpa.contrib_cvr",
+      "metric": "cvr",
+      "entity": "cmp_07",
+      "period": "2026-W48",
+      "value": 0.00945945945945946,
+      "unit": "ratio"
+    },
+    {
+      "evidence_id": "ev_6",
+      "metric": "cvr",
+      "entity": "cmp_07",
+      "period": "2026-W47",
+      "value": 0.02349869451697128,
+      "unit": "ratio"
+    },
+    {
+      "evidence_id": "ev_8",
+      "metric": "cvr.delta_pct",
       "entity": "cmp_07",
       "period": "2026-W48/2026-W47",
-      "value": 24.613650011520374,
-      "unit": "EUR"
+      "value": -0.5974474474474474,
+      "unit": "ratio"
+    },
+    {
+      "evidence_id": "ev_12",
+      "metric": "ctr.delta_pct",
+      "entity": "cmp_07",
+      "period": "2026-W48/2026-W47",
+      "value": -0.02406180529215523,
+      "unit": "ratio"
     }
   ],
   "trace": [
@@ -90,31 +138,36 @@
       "args": {
         "week": "2026-W48"
       },
-      "latency_ms": 1.8253179878229275,
-      "tokens_in": 1350,
-      "tokens_out": 73,
+      "latency_ms": 0.5389189973357134,
+      "tokens_in": 2070,
+      "tokens_out": 40,
       "verdict": "ok",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     },
     {
       "step": 2,
       "kind": "tool",
-      "tool": "decompose_metric",
+      "tool": "compare_periods",
       "args": {
         "current": "2026-W48",
         "entity": "cmp_07",
-        "metric": "cpa",
+        "metrics": [
+          "conversions",
+          "cvr",
+          "ctr",
+          "cpc"
+        ],
         "reference": "2026-W47"
       },
-      "latency_ms": 1.2708930007647723,
-      "tokens_in": 1428,
-      "tokens_out": 74,
+      "latency_ms": 0.5937930036452599,
+      "tokens_in": 2148,
+      "tokens_out": 87,
       "verdict": "ok",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     },
@@ -123,12 +176,12 @@
       "kind": "synthesis",
       "tool": null,
       "args": null,
-      "latency_ms": 1.0722449951572344,
-      "tokens_in": 1862,
-      "tokens_out": 462,
+      "latency_ms": 0.48297100147465244,
+      "tokens_in": 3914,
+      "tokens_out": 535,
       "verdict": "verificado",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     }

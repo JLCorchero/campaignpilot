@@ -144,3 +144,12 @@
 
 **Veredicto: el candidato CUMPLE la regla y pasa a T6.7** (precalculados y despliegue, con el visto bueno del usuario).
 - **Coste total de la calibración de pago:** 0,65 $ de los 4,00 $.
+
+## T6.7: precalculados de la demo con el candidato (2026-12-15)
+- **Ruta:** OpenRouter hacia Groq, por la ampliación de la Enmienda 3 de ADR-008, porque el cupo gratuito de Groq se agotó. Coste: 0,035 $; total de pago, 0,68 $ de los 4 $.
+- **Retoque de redacción tras ver las respuestas (solo demo; no afecta al benchmark):**
+  - `sc_002` ahora nombra la campaña: «de esta campaña» pasa a «de la campaña cmp_07». Antes era una abstención sin herramientas.
+  - `sc_005` también: «de Meta» pasa a «de la campaña cmp_08 en Meta». Antes el diagnóstico se diluía a nivel de canal.
+- **Resultado:** 7 de 8 con diagnóstico y 0 degradados.
+  - `sc_005` responde `insufficient_data` con evidencia: el CTR de `cmp_08` cae un −14,6 %, pero no comprueba que las impresiones sigan estables.
+  - Se acepta como respuesta prudente y no se retoca más, para no ajustar a mano.

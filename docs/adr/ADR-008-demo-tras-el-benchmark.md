@@ -179,6 +179,7 @@ La Enmienda 4 de ADR-006 exige validar cualquier mejora del agente en un set de 
   - 0 € recurrentes;
   - bloques de 10 emparejados en `holdout`;
   - alta en `Pagos infraestructuras.md` tras la confirmación del usuario.
+- **Ampliación (2026-12-15):** al agotarse el cupo diario gratuito de Groq, los 8 precalculados de la demo se generan por esta misma ruta (`scripts/precompute.py --provider openrouter_groq`, 0,035 $ con el mismo tope de 4 $). La demo desplegada sigue 100 % en Groq gratuito (0 €/mes).
 
 ## Enmienda 4 (2026-12-15): veredicto del `holdout`
 - **Candidato:** prompts de la ronda 1 sin serie semanal, más T6.4.

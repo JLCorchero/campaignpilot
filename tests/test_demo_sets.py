@@ -68,7 +68,8 @@ EXISTING_SHA256 = {
     "calibration_v1.yaml": "952080e5ab5f11a8d0cb5071b5bd79a135e0b0f0abf0fd54d547f7078206c462",
     "calibration_v2.yaml": "b3ed130db13caa80b9227eaa23fa51382be58dd783cf49788f9f03131b60eca6",
     "calibration_v3.yaml": "2a3f0eac52ed845c8c06e66e84e32e0322527ab333b7766f1926819a438794e6",
-    "scenarios_v0.yaml": "075c45211ef3d5b92f0d9db4f0f3a9ef788a4e9d3bef0d4ff009a2d749d59f3b",
+    # T6.7: sc_002 y sc_005 nombran la campaña en la pregunta (solo demo; ADR-008, Enmienda 3).
+    "scenarios_v0.yaml": "1673d3c940f4db915bb9272404dda1b935df331defebeba3a3d4c0becb1a7606",
 }
 
 FORBIDDEN_BY_CAUSE = {

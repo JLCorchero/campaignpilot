@@ -1,11 +1,63 @@
 {
   "scenario_id": "sc_004",
   "mode": "precomputed",
-  "status": "insufficient_data",
-  "text_lines": [],
-  "segments": [],
-  "actions": [],
-  "evidences": [],
+  "status": "answered",
+  "text_lines": [
+    "El presupuesto de cmp_01 se agota a la hora 12:00 y su share de presupuesto es 86,7 %, lo que indica un agotamiento temprano."
+  ],
+  "segments": [
+    [
+      {
+        "text": "El presupuesto de cmp_01 se agota a la hora ",
+        "evidence_id": null
+      },
+      {
+        "text": "12:00",
+        "evidence_id": "ev_4"
+      },
+      {
+        "text": " y su share de presupuesto es ",
+        "evidence_id": null
+      },
+      {
+        "text": "86,7 %",
+        "evidence_id": "ev_3"
+      },
+      {
+        "text": ", lo que indica un agotamiento temprano.",
+        "evidence_id": null
+      }
+    ]
+  ],
+  "actions": [
+    "Subir presupuesto en cmp_01 (requiere aprobación humana)"
+  ],
+  "evidences": [
+    {
+      "evidence_id": "ev_4",
+      "metric": "budget_exhausted_hour",
+      "entity": "cmp_01",
+      "period": "2026-W48",
+      "value": 12.0,
+      "unit": "hour"
+    },
+    {
+      "evidence_id": "ev_3",
+      "metric": "budget_share",
+      "entity": "cmp_01",
+      "period": "2026-W48",
+      "value": 0.8667247386759583,
+      "unit": "ratio"
+    },
+    {
+      "evidence_id": "ev_1",
+      "metric": "daily_budget",
+      "entity": "cmp_01",
+      "period": "2026-W48",
+      "value": 83.79570429664955,
+      "unit": "EUR"
+    }
+  ],
   "trace": [
     {
       "step": 1,
@@ -14,26 +66,29 @@
       "args": {
         "week": "2026-W48"
       },
-      "latency_ms": 1.547161999042146,
-      "tokens_in": 1348,
-      "tokens_out": 51,
+      "latency_ms": 0.5594520043814555,
+      "tokens_in": 3857,
+      "tokens_out": 42,
       "verdict": "ok",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     },
     {
       "step": 2,
-      "kind": "synthesis",
-      "tool": null,
-      "args": null,
-      "latency_ms": 1.0602450056467205,
-      "tokens_in": 1481,
-      "tokens_out": 119,
-      "verdict": "no_verificado",
+      "kind": "tool",
+      "tool": "budget_pacing",
+      "args": {
+        "campaign_id": "cmp_01",
+        "period": "2026-W48"
+      },
+      "latency_ms": 0.5180669977562502,
+      "tokens_in": 2144,
+      "tokens_out": 52,
+      "verdict": "ok",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     },
@@ -42,15 +97,15 @@
       "kind": "synthesis",
       "tool": null,
       "args": null,
-      "latency_ms": 0.8634499972686172,
-      "tokens_in": 1546,
-      "tokens_out": 342,
-      "verdict": "sin_evidencias",
+      "latency_ms": 0.46298999950522557,
+      "tokens_in": 3082,
+      "tokens_out": 387,
+      "verdict": "verificado",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     }
   ],
-  "degraded_reason": "sin_evidencias"
+  "degraded_reason": null
 }
