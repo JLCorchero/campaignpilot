@@ -1,4 +1,4 @@
-"""Contrato de la Fase 6 (T6.3): las herramientas de A en SPEC.md coinciden con TOOL_REGISTRY."""
+"""Contrato de SPEC.md: las herramientas de A coinciden con TOOL_REGISTRY (7 herramientas)."""
 
 import re
 from pathlib import Path
@@ -20,10 +20,11 @@ def _spec_line(spec: str, label: str) -> str:
 
 
 def test_herramientas_de_a_coinciden_con_spec() -> None:
-    """CA-8: la línea `Herramientas de A` de SPEC.md es igual a `set(TOOL_REGISTRY)` (8)."""
+    """CA-2 (T6.5d): la línea `Herramientas de A` de SPEC.md es igual a `set(TOOL_REGISTRY)` (7)."""
     spec = _spec_text()
-    assert "7 herramientas" not in spec, "SPEC.md debe reflejar las 8 herramientas de A"
+    assert "7 herramientas" in spec, "SPEC.md debe reflejar las 7 herramientas de A"
+    assert "8 herramientas" not in spec
     line = _spec_line(spec, "Herramientas de A")
     spec_tools = set(re.findall(r"`([^`]+)`", line))
     assert spec_tools == set(TOOL_REGISTRY)
-    assert len(spec_tools) == 8
+    assert len(spec_tools) == 7

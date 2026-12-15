@@ -1,10 +1,4 @@
-"""CLI de calibración de la demo: Groq gratuito (`groq_free`) u OpenRouter→Groq (`openrouter_groq`).
-
-Nota sobre ``--variant baseline``: para repetir la línea base por ``openrouter_groq`` no se
-usa este código directamente porque los prompts ya cambiaron tras el commit congelado.
-La línea base se ejecuta desde un worktree del commit congelado con este script aplicado
-(operación reservada al Orquestador).
-"""
+"""CLI de calibración de la demo (`groq_free` u `openrouter_groq`)."""
 
 import argparse
 import hashlib
@@ -23,7 +17,6 @@ from campaignpilot.evaluation.demo_profile import (
     DEMO_PAID_CAP_USD,
     build_demo_paid_provider,
     build_demo_provider,
-    build_demo_toolkit,
     make_demo_bench_profile,
     validate_demo_run,
 )
@@ -119,7 +112,6 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--out", default=None)
     parser.add_argument("--cache", default=None)
     parser.add_argument("--min-interval", type=float, default=8.0)
-    parser.add_argument("--variant", choices=("con_serie", "sin_serie"), default="con_serie")
     parser.add_argument("--half", type=int, choices=(0, 1), default=None)
     parser.add_argument(
         "--provider",
@@ -144,11 +136,11 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     suffix = "-orq" if args.provider == "openrouter_groq" else ""
     if args.canary is not None and args.set_name == "dev":
-        default_out = f"data/demo_calibration/runs/dev-{args.variant}{suffix}-canary"
+        default_out = f"data/demo_calibration/runs/dev{suffix}-canary"
     elif args.set_name == "dev":
-        default_out = f"data/demo_calibration/runs/dev-{args.variant}{suffix}"
+        default_out = f"data/demo_calibration/runs/dev{suffix}"
     else:
-        default_out = f"data/demo_calibration/runs/holdout-b{args.block}-{args.variant}{suffix}"
+        default_out = f"data/demo_calibration/runs/holdout-b{args.block}{suffix}"
     default_cache = (
         "data/cache/demo_calibration_orq"
         if args.provider == "openrouter_groq"
@@ -177,7 +169,6 @@ def main(argv: Sequence[str] | None = None) -> None:
         paced = PacedProvider(metered_or_raw, min_interval_s=args.min_interval)
         miss_counter = _CallCounter(paced)
         provider = _CallCounter(CachedProvider(miss_counter, cache_dir))
-        toolkit = build_demo_toolkit(args.variant)
         eval_set = load_eval_set(
             ROOT / "eval" / "scenarios" / "manifest_demo_v1.json",
             full_set_name,
@@ -210,8 +201,6 @@ def main(argv: Sequence[str] | None = None) -> None:
             git_sha=agent_fingerprint,
             detector_config=load_detector_config(),
             agent_config=DEMO_AGENT_CONFIG,
-            agent_toolkit=toolkit,
-            variant=args.variant,
         )
         finished_at_utc = datetime.now(UTC).isoformat()
     except (ValueError, subprocess.CalledProcessError) as error:
@@ -223,7 +212,6 @@ def main(argv: Sequence[str] | None = None) -> None:
         "git_head": git_head,
         "agent_fingerprint": agent_fingerprint,
         "provider": args.provider,
-        "variant": args.variant,
         "set": args.set_name,
         "block": args.block,
         "half": args.half,

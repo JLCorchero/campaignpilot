@@ -15,7 +15,6 @@ from campaignpilot.agent.prompts import (
     STATUS_CONVENTION,
     SYNTHESIS_PROMPT,
     SYSTEM_PROMPT,
-    SYSTEM_PROMPT_NO_SERIES,
 )
 
 # Copia literal de `SHARED_CONVENTIONS` en HEAD antes de T6.5 (CA-1).
@@ -97,72 +96,44 @@ def test_ca2_detector_note_has_no_detector_params(forbidden):
     assert forbidden not in DETECTOR_NOTE
 
 
-@pytest.mark.parametrize(
-    ("variant_name", "prompt"),
-    [
-        ("con_serie", SYSTEM_PROMPT),
-        ("sin_serie", SYSTEM_PROMPT_NO_SERIES),
-    ],
-)
-def test_ca2_detector_note_constraints_and_in_both_variants(variant_name, prompt):
-    """CA-2: `DETECTOR_NOTE` cumple longitud, sin dígitos, cita `all` y entra en ambas variantes."""
-    assert len(DETECTOR_NOTE) >= 60, variant_name
+def test_ca2_detector_note_constraints():
+    """CA-2: `DETECTOR_NOTE` cumple longitud, sin dígitos, cita `all` y entra en `SYSTEM_PROMPT`."""
+    assert len(DETECTOR_NOTE) >= 60
     assert re.search(r"\d", DETECTOR_NOTE) is None
     assert "all" in DETECTOR_NOTE
     assert "registre evidencias" in DETECTOR_NOTE
-    assert DETECTOR_NOTE in prompt
+    assert DETECTOR_NOTE in SYSTEM_PROMPT
 
 
-# --- CA-3: Presencia/ausencia de get_weekly_series y convenciones compartidas ---
+# --- CA-3: Ausencia de get_weekly_series y convenciones compartidas ---
 
 
-def test_ca3_series_mention_differs_between_variants():
-    """CA-3: `SYSTEM_PROMPT` menciona `get_weekly_series`; `SYSTEM_PROMPT_NO_SERIES` no."""
-    assert "get_weekly_series" in SYSTEM_PROMPT
-    assert "get_weekly_series" not in SYSTEM_PROMPT_NO_SERIES
-    assert "compare_periods" in SYSTEM_PROMPT_NO_SERIES
+def test_ca3_no_weekly_series_and_compare_periods_present():
+    """CA-3: `SYSTEM_PROMPT` no menciona `get_weekly_series` y mantiene `compare_periods`."""
+    assert "get_weekly_series" not in SYSTEM_PROMPT
+    assert "compare_periods" in SYSTEM_PROMPT
 
 
-@pytest.mark.parametrize(
-    ("variant_name", "prompt"),
-    [
-        ("con_serie", SYSTEM_PROMPT),
-        ("sin_serie", SYSTEM_PROMPT_NO_SERIES),
-    ],
-)
 @pytest.mark.parametrize(
     "convention",
     [*_SYSTEM_CONVENTIONS, CANARY_LINE, _ANTI_INJECTION_LINE],
 )
-def test_ca3_both_variants_preserve_conventions_and_anti_injection(
-    variant_name, prompt, convention
-):
-    """CA-3: ambas variantes conservan las convenciones compartidas, el canario y anti-inyección."""
-    assert convention in prompt, variant_name
+def test_ca3_system_prompt_preserves_conventions_and_anti_injection(convention):
+    """CA-3: `SYSTEM_PROMPT` conserva las convenciones compartidas, el canario y anti-inyección."""
+    assert convention in SYSTEM_PROMPT
 
 
 # --- CA-4: Acotación del método y prohibición de «cada canal» ---
 
 
-@pytest.mark.parametrize(
-    ("variant_name", "prompt"),
-    [
-        ("con_serie", SYSTEM_PROMPT),
-        ("sin_serie", SYSTEM_PROMPT_NO_SERIES),
-    ],
-)
-def test_ca4_method_scope_open_questions_out_of_scope_and_no_each_channel(variant_name, prompt):
+def test_ca4_method_scope_open_questions_out_of_scope_and_no_each_channel():
     """CA-4: acota el método a diagnóstico/estado, redirige abiertas y evita «cada canal»."""
-    normalized = " ".join(prompt.split())
-    assert "solo en preguntas de diagnóstico o estado de la cuenta" in normalized.lower(), (
-        variant_name
-    )
-    assert "en preguntas abiertas de ranking ve directo a aggregate o get_metrics" in normalized, (
-        variant_name
-    )
-    assert "en preguntas fuera de alcance no llames a herramientas" in normalized, variant_name
+    normalized = " ".join(SYSTEM_PROMPT.split())
+    assert "solo en preguntas de diagnóstico o estado de la cuenta" in normalized.lower()
+    assert "en preguntas abiertas de ranking ve directo a aggregate o get_metrics" in normalized
+    assert "en preguntas fuera de alcance no llames a herramientas" in normalized
     # Frontera negativa: la condición P0-1 de Neon prohíbe exigir consultar cada canal.
-    assert "cada canal" not in normalized.lower(), variant_name
+    assert "cada canal" not in normalized.lower()
 
 
 # --- CA-5: SYNTHESIS_PROMPT con nueva viñeta no_anomaly y sin métricas fijas ---

@@ -12,7 +12,6 @@ from campaignpilot.agent.catalog import (
     BASE_METRICS,
     parse_entity,
     parse_period,
-    parse_week_range,
     unit_for,
 )
 from campaignpilot.agent.evidence import EvidenceLedger
@@ -75,30 +74,6 @@ class GetMetricsResult(ToolModel):
     entity: str
     period: str
     metrics: list[MetricResult]
-
-
-class GetWeeklySeriesArgs(ToolModel):
-    """Argumentos para consultar una serie semanal de métricas base."""
-
-    entity: str = Field(min_length=1)
-    metrics: list[str] = Field(min_length=1, max_length=4)
-    weeks: str = Field(min_length=1)
-
-
-class WeeklySeriesPoint(ToolModel):
-    """Valor semanal de una métrica con su periodo simple y su evidencia."""
-
-    week: str = Field(min_length=1)
-    metric: str = Field(min_length=1)
-    value: EvidenceValue
-
-
-class GetWeeklySeriesResult(ToolModel):
-    """Resultado de `get_weekly_series`."""
-
-    entity: str
-    weeks: str
-    series: list[WeeklySeriesPoint]
 
 
 class PeriodComparison(ToolModel):
@@ -239,35 +214,6 @@ def get_metrics(conn: object, ledger: EvidenceLedger, args: GetMetricsArgs) -> G
         evidence = _record(ledger, metric, args.entity, args.period, value)
         results.append(MetricResult(metric=metric, value=evidence))
     return GetMetricsResult(entity=args.entity, period=args.period, metrics=results)
-
-
-def get_weekly_series(
-    conn: object, ledger: EvidenceLedger, args: GetWeeklySeriesArgs
-) -> GetWeeklySeriesResult:
-    """Consulta una serie semanal de métricas base y registra evidencias de forma atómica."""
-    entity_ref = _parse_entity(args.entity)
-    weeks = _parse_week_range(args.weeks)
-    if not 1 <= len(args.metrics) <= 4:
-        raise ToolError("get_weekly_series admite entre 1 y 4 métricas.")
-    if len(set(args.metrics)) != len(args.metrics):
-        raise ToolError("Las métricas de get_weekly_series no pueden estar duplicadas.")
-    for metric in args.metrics:
-        _validate_metric(metric)
-        if metric == "budget_exhausted_hour":
-            raise ToolError("get_weekly_series no admite budget_exhausted_hour.")
-
-    fetched: list[tuple[str, str, float]] = []
-    for week in weeks:
-        start, end = _period_bounds(week)
-        for metric in args.metrics:
-            value = _query_metric(conn, entity_ref, start, end, metric)
-            fetched.append((week, metric, value))
-
-    series: list[WeeklySeriesPoint] = []
-    for week, metric, value in fetched:
-        evidence = _record(ledger, metric, args.entity, week, value)
-        series.append(WeeklySeriesPoint(week=week, metric=metric, value=evidence))
-    return GetWeeklySeriesResult(entity=args.entity, weeks=args.weeks, series=series)
 
 
 def compare_periods(
@@ -656,14 +602,6 @@ def _parse_period(period: str):
     return parsed
 
 
-def _parse_week_range(weeks: str) -> tuple[str, ...]:
-    """Valida un rango de semanas ISO y convierte errores del catálogo a `ToolError`."""
-    try:
-        return parse_week_range(weeks)
-    except ValueError as error:
-        raise ToolError(f"Rango de semanas no válido: {weeks}.") from error
-
-
 def _period_bounds(period: str) -> tuple[date, date]:
     """Devuelve límites semiabiertos de un periodo individual."""
     parsed = _parse_period(period)
@@ -951,13 +889,6 @@ TOOL_REGISTRY: dict[str, ToolSpec] = {
         result_model=GetMetricsResult,
         fn=get_metrics,
         description_es="Consulta métricas de una entidad durante un periodo.",
-    ),
-    "get_weekly_series": ToolSpec(
-        name="get_weekly_series",
-        args_model=GetWeeklySeriesArgs,
-        result_model=GetWeeklySeriesResult,
-        fn=get_weekly_series,
-        description_es="Consulta una serie semanal de métricas base en un rango de 2 a 8 semanas.",
     ),
     "compare_periods": ToolSpec(
         name="compare_periods",

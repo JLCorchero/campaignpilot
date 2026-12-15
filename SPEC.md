@@ -58,8 +58,8 @@
 - `detector.detect(conn, config, week) -> list[Detection]` y `pipeline.run_pipeline(conn, config, week) -> Diagnosis`; solo leen las tablas públicas de DuckDB. Reglas, τ y limitaciones en ADR-004; configuración en `eval/config/detector.yaml`.
 
 ## Capa determinista del agente A (desde la Fase 3)
-- **Paquete `campaignpilot.agent`:** `catalog`, `evidence` (`EvidenceLedger`), `tools` (8 herramientas + `TOOL_REGISTRY`), `render` y `verifier`. No importa ni `generator`, ni `scenarios`, ni `store`; recibe la conexión de DuckDB ya abierta.
-- **Herramientas de A:** `get_metrics`, `get_weekly_series`, `compare_periods`, `aggregate`, `decompose_metric`, `budget_pacing`, `check_tracking`, `detect_anomalies`.
+- **Paquete `campaignpilot.agent`:** `catalog`, `evidence` (`EvidenceLedger`), `tools` (7 herramientas + `TOOL_REGISTRY`), `render` y `verifier`. No importa ni `generator`, ni `scenarios`, ni `store`; recibe la conexión de DuckDB ya abierta.
+- **Herramientas de A:** `get_metrics`, `compare_periods`, `aggregate`, `decompose_metric`, `budget_pacing`, `check_tracking`, `detect_anomalies`.
 - **Métricas:** `<m>` o `<m>.<derivada>`.
   - `BASE_METRICS` es igual a `labels.METRIC_UNITS` (lo vigila un test).
   - `AUX_METRICS`: daily_budget, avg_daily_spend, aov, tracking_ratio y budget_share.

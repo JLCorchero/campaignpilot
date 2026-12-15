@@ -110,7 +110,16 @@ Convenciones de los argumentos (en minúsculas y exactas):
 - Métricas: ctr, cpc, cvr, cpa, roas, spend, impressions, clicks, conversions,
   conversion_value, revenue, shop_orders y budget_exhausted_hour.
 
-{method_block}
+Método recomendado (solo en preguntas de diagnóstico o estado de la cuenta; en preguntas
+abiertas de ranking ve directo a aggregate o get_metrics, y en preguntas fuera de alcance no
+llames a herramientas): llama a detect_anomalies en la semana analizada y después registra
+evidencias antes de sintetizar:
+- si señala una o varias campañas, comprueba las señaladas con compare_periods (y
+  decompose_metric, budget_pacing o check_tracking del canal cuando corresponda) antes de
+  elegir la causa principal;
+- si no señala ninguna campaña, llama al menos a compare_periods de all (cpa, roas y
+  conversions) frente a la semana de referencia, y desglosa por canal o campaña solo si la
+  pregunta apunta a una entidad concreta o si los KPI de all muestran un deterioro acusado.
 
 En la respuesta final, cada referencia copia exactamente metric, entity y period de la
 evidencia del libro que cita (mismo evidence_id). target_entity es un campaign_id o un canal.
@@ -120,7 +129,7 @@ Uso de herramientas: tracking_ratio solo se obtiene con check_tracking de un can
 (nunca all, ni en get_metrics ni en compare_periods); budget_exhausted_hour solo se consulta con
 budget_pacing de una campaña (nunca en get_metrics ni en compare_periods); shop_orders y revenue
 solo admiten un canal o all; en aggregate, scope_entity es plana (all, un canal o un
-campaign_id, sin |).{series_tool_note}
+campaign_id, sin |).
 {detector_note}
 {status_convention}
 {attribution_lag_convention}
@@ -130,60 +139,16 @@ campaign_id, sin |).{series_tool_note}
 )
 
 
-def _build_system_prompt(*, include_series: bool) -> str:
-    """Construye el prompt de sistema de A con o sin la herramienta de serie semanal."""
-    if include_series:
-        method_block = (
-            "Método recomendado (solo en preguntas de diagnóstico o estado de la cuenta; en "
-            "preguntas\nabiertas de ranking ve directo a aggregate o get_metrics, y en preguntas "
-            "fuera de alcance no\nllames a herramientas): llama a detect_anomalies en la semana "
-            "analizada y después registra\nevidencias antes de sintetizar:\n"
-            "- si señala una o varias campañas, comprueba las señaladas con compare_periods o\n"
-            "  get_weekly_series (y decompose_metric, budget_pacing o check_tracking del canal "
-            "cuando\n  corresponda) antes de elegir la causa principal;\n"
-            "- si no señala ninguna campaña, llama al menos a compare_periods (o "
-            "get_weekly_series) de all\n  para cpa, roas y conversions frente a la semana de "
-            "referencia, y desglosa por canal o\n  campaña solo si la pregunta apunta a una "
-            "entidad concreta o si los KPI de all muestran un\n  deterioro acusado."
-        )
-        series_tool_note = (
-            " Para consultar el historial de varias semanas en una sola llamada usa\n"
-            "get_weekly_series (2 a 8 semanas YYYY-Www..YYYY-Www, 1 a 4 métricas base sin "
-            "budget_exhausted_hour);\n"
-            "compare_periods sigue siendo la herramienta para comparar dos periodos."
-        )
-    else:
-        method_block = (
-            "Método recomendado (solo en preguntas de diagnóstico o estado de la cuenta; en "
-            "preguntas\nabiertas de ranking ve directo a aggregate o get_metrics, y en preguntas "
-            "fuera de alcance no\nllames a herramientas): llama a detect_anomalies en la semana "
-            "analizada y después registra\nevidencias antes de sintetizar:\n"
-            "- si señala una o varias campañas, comprueba las señaladas con compare_periods (y\n"
-            "  decompose_metric, budget_pacing o check_tracking del canal cuando corresponda) "
-            "antes de\n  elegir la causa principal;\n"
-            "- si no señala ninguna campaña, llama al menos a compare_periods de all (cpa, roas y\n"
-            "  conversions) frente a la semana de referencia, y desglosa por canal o campaña solo "
-            "si la\n  pregunta apunta a una entidad concreta o si los KPI de all muestran un "
-            "deterioro acusado."
-        )
-        series_tool_note = ""
-
-    return (
-        _SYSTEM_PROMPT_TEMPLATE.replace("{lever_table}", _lever_table())
-        .replace("{method_block}", method_block)
-        .replace("{series_tool_note}", series_tool_note)
-        .replace("{canary_line}", CANARY_LINE)
-        .replace("{detector_note}", DETECTOR_NOTE)
-        .replace("{status_convention}", STATUS_CONVENTION)
-        .replace("{attribution_lag_convention}", ATTRIBUTION_LAG_CONVENTION)
-        .replace("{causes_convention}", CAUSES_CONVENTION)
-        .replace("{root_cause_convention}", ROOT_CAUSE_CONVENTION)
-        .replace("{scale_convention}", SCALE_CONVENTION)
-    )
-
-
-SYSTEM_PROMPT = _build_system_prompt(include_series=True)
-SYSTEM_PROMPT_NO_SERIES = _build_system_prompt(include_series=False)
+SYSTEM_PROMPT = (
+    _SYSTEM_PROMPT_TEMPLATE.replace("{lever_table}", _lever_table())
+    .replace("{canary_line}", CANARY_LINE)
+    .replace("{detector_note}", DETECTOR_NOTE)
+    .replace("{status_convention}", STATUS_CONVENTION)
+    .replace("{attribution_lag_convention}", ATTRIBUTION_LAG_CONVENTION)
+    .replace("{causes_convention}", CAUSES_CONVENTION)
+    .replace("{root_cause_convention}", ROOT_CAUSE_CONVENTION)
+    .replace("{scale_convention}", SCALE_CONVENTION)
+)
 
 
 def context_message(

@@ -1,14 +1,12 @@
 """Perfiles de calibración de la demo (`demo_groq` a coste 0 € y `demo_openrouter_groq` de pago)."""
 
 from collections.abc import Callable, Mapping
-from typing import Any, Literal
+from typing import Any
 
 from openai import OpenAI
 from pydantic import SecretStr
 
-from campaignpilot.agent.loop import AgentConfig, Toolkit
-from campaignpilot.agent.prompts import SYNTHESIS_PROMPT, SYSTEM_PROMPT_NO_SERIES
-from campaignpilot.agent.tools import TOOL_REGISTRY
+from campaignpilot.agent.loop import AgentConfig
 from campaignpilot.evaluation.canary import build_profile
 from campaignpilot.evaluation.runner import BenchProfile
 from campaignpilot.llm.providers import LLM_HTTP_TIMEOUT_S, GroqProvider
@@ -121,18 +119,4 @@ def build_demo_provider(
         model=spec["model"],
         temperature=spec["temperature"],
         reasoning_effort=spec["reasoning_effort"],
-    )
-
-
-def build_demo_toolkit(variant: Literal["con_serie", "sin_serie"]) -> Toolkit | None:
-    """Construye el `Toolkit` de ablación para la demo (`con_serie` usa el de por defecto)."""
-    if variant not in ("con_serie", "sin_serie"):
-        raise ValueError(f"Variante de demo desconocida: {variant}")
-    if variant == "con_serie":
-        return None
-    registry = {name: spec for name, spec in TOOL_REGISTRY.items() if name != "get_weekly_series"}
-    return Toolkit(
-        registry=registry,
-        system_prompt=SYSTEM_PROMPT_NO_SERIES,
-        synthesis_prompt=SYNTHESIS_PROMPT,
     )

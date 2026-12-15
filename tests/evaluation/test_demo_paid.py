@@ -167,7 +167,7 @@ def test_ca1_groq_free_regression_identical_behavior_and_meta(tmp_path, monkeypa
 
     demo_calibrate.main(["--provider", "groq_free", "--set", "dev", "--min-interval", "0"])
 
-    out_dir = tmp_path / "data" / "demo_calibration" / "runs" / "dev-con_serie"
+    out_dir = tmp_path / "data" / "demo_calibration" / "runs" / "dev"
     meta_path = out_dir / "run_meta.json"
     assert meta_path.is_file()
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -265,7 +265,7 @@ def test_ca3_budget_boundary_persists_ledger_and_cache_hits_free(tmp_path, monke
 
     demo_calibrate.main(["--provider", "openrouter_groq", "--set", "dev", "--min-interval", "0"])
 
-    out_dir = tmp_path / "data" / "demo_calibration" / "runs" / "dev-con_serie-orq"
+    out_dir = tmp_path / "data" / "demo_calibration" / "runs" / "dev-orq"
     summary = json.loads((out_dir / "run_summary.json").read_text(encoding="utf-8"))
     assert summary["stopped_reason"] == "presupuesto"
     # El primer escenario no debe quedar escrito si se cortó a mitad, o solo los completos.
@@ -368,7 +368,7 @@ def test_ca4_non_groq_origin_stops_with_modelo(tmp_path, monkeypatch, bad_origin
 
     demo_calibrate.main(["--provider", "openrouter_groq", "--set", "dev", "--min-interval", "0"])
 
-    out_dir = tmp_path / "data" / "demo_calibration" / "runs" / "dev-con_serie-orq"
+    out_dir = tmp_path / "data" / "demo_calibration" / "runs" / "dev-orq"
     summary = json.loads((out_dir / "run_summary.json").read_text(encoding="utf-8"))
     assert summary["stopped_reason"] == "modelo"
 
@@ -405,8 +405,6 @@ def test_ca5_canary_runs_first_n_in_dedicated_dir_and_prints_summary(tmp_path, m
             "openrouter_groq",
             "--set",
             "dev",
-            "--variant",
-            "sin_serie",
             "--canary",
             "3",
             "--min-interval",
@@ -414,7 +412,7 @@ def test_ca5_canary_runs_first_n_in_dedicated_dir_and_prints_summary(tmp_path, m
         ]
     )
 
-    out_dir = tmp_path / "data" / "demo_calibration" / "runs" / "dev-sin_serie-orq-canary"
+    out_dir = tmp_path / "data" / "demo_calibration" / "runs" / "dev-orq-canary"
     assert out_dir.is_dir()
     result_ids = sorted(p.stem for p in (out_dir / "results" / "A").glob("*.json"))
     assert result_ids == ["sc_401", "sc_402", "sc_403"]
@@ -488,7 +486,7 @@ def test_ca6_sessions_jsonl_fields_and_separate_caches(tmp_path, monkeypatch):
     assert free_cache != paid_cache
 
     paid_sessions_path = (
-        tmp_path / "data" / "demo_calibration" / "runs" / "dev-con_serie-orq" / "sessions.jsonl"
+        tmp_path / "data" / "demo_calibration" / "runs" / "dev-orq" / "sessions.jsonl"
     )
     assert paid_sessions_path.is_file()
     entry = json.loads(paid_sessions_path.read_text(encoding="utf-8").splitlines()[-1])
