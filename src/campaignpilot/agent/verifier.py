@@ -75,8 +75,11 @@ def verify(
     answer: AgentAnswer,
     ledger: EvidenceLedger,
     campaign_channels: Mapping[str, str],
+    *,
+    analysis_week: str | None = None,
 ) -> VerificationReport:
     """Valida todas las afirmaciones y acciones sin interpretar la prosa libre."""
+    _ = analysis_week
     issues: list[VerificationIssue] = []
     known_bases = {"all", *(channel.value for channel in Channel), *campaign_channels}
     known_bases.update(parse_entity(evidence.entity).base for evidence in ledger.entries())

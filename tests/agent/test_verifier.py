@@ -543,3 +543,183 @@ def test_t36_numeral_espanol_se_rechaza(word: str) -> None:
     )
 
     assert VerificationErrorCode.number_word in {issue.code for issue in report.issues}
+
+
+def _empty_ledger_answer(status: AnswerStatus, text: str) -> AgentAnswer:
+    """Construye una abstención con un claim sin referencias para libro vacío."""
+    return AgentAnswer(
+        status=status,
+        root_causes=[],
+        claims=[Claim(text_template=text, refs=[])],
+        actions=[],
+    )
+
+
+@pytest.mark.parametrize("status", [AnswerStatus.insufficient_data, AnswerStatus.out_of_scope])
+def test_t64_ca1_libro_vacio_acepta_analysis_week_y_rechaza_reference_week(
+    status: AnswerStatus,
+) -> None:
+    """CA-1 (T6.4): con libro vacío, analysis_week se acepta y reference_week da literal_digit."""
+    ledger = EvidenceLedger()
+    accepted = verify(
+        _empty_ledger_answer(status, "Sin datos suficientes en 2026-W48."),
+        ledger,
+        CAMPAIGN_CHANNELS,
+        analysis_week="2026-W48",
+    )
+    assert accepted.ok is True
+    assert accepted.issues == []
+
+    rejected = verify(
+        _empty_ledger_answer(status, "Sin datos frente a 2026-W47."),
+        ledger,
+        CAMPAIGN_CHANNELS,
+        analysis_week="2026-W48",
+    )
+    assert rejected.ok is False
+    assert VerificationErrorCode.literal_digit in {issue.code for issue in rejected.issues}
+
+
+@pytest.mark.parametrize(
+    "bad_week",
+    [
+        "48",
+        "2026-W48/2026-W47",
+        "2026-11-23..2026-11-29",
+        "2025-W53",
+        "٢٠٢٦-W٤٨",
+        "",
+        "2026-W00",
+        "2026-W54",
+    ],
+)
+def test_t64_ca2_analysis_week_invalida_lanza_value_error(bad_week: str) -> None:
+    """CA-2 (T6.4): la validación cerrada de analysis_week rechaza formatos o semanas inválidas."""
+    answer = _empty_ledger_answer(AnswerStatus.insufficient_data, "Sin datos suficientes.")
+    with pytest.raises(ValueError):
+        verify(answer, EvidenceLedger(), CAMPAIGN_CHANNELS, analysis_week=bad_week)
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        "2026-w48",
+        "2026-W4",
+        "2026-W048",
+        "2025-W53",
+        "2026-W53",
+        "2026-02-30",
+        "2026-W48.5",
+        "2026-W48-01",
+        "2026-W48/2026-W47",
+        "٢٠٢٦-W٤٨",
+    ],
+)
+def test_t64_ca3_formas_casi_canonicas_dan_literal_digit(token: str) -> None:
+    """CA-3 (T6.4): formas casi canónicas de semana o fecha se rechazan con literal_digit."""
+    answer = _empty_ledger_answer(AnswerStatus.insufficient_data, f"Sin datos en {token}.")
+    report = verify(answer, EvidenceLedger(), CAMPAIGN_CHANNELS, analysis_week="2026-W48")
+
+    assert report.ok is False
+    assert VerificationErrorCode.literal_digit in {issue.code for issue in report.issues}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Sin datos en 2026-W48.",
+        "Sin datos (2026-W48)",
+        "Sin datos en 2026-W48,",
+    ],
+)
+def test_t64_ca4_puntuacion_adyacente_se_acepta(text: str) -> None:
+    """CA-4 (T6.4): la puntuación adyacente a analysis_week no impide aceptarla."""
+    answer = _empty_ledger_answer(AnswerStatus.insufficient_data, text)
+    report = verify(answer, EvidenceLedger(), CAMPAIGN_CHANNELS, analysis_week="2026-W48")
+
+    assert report.ok is True
+
+
+def test_t64_ca4_cifra_tras_semana_con_puntuacion_da_literal_digit() -> None:
+    """CA-4 (T6.4): un porcentaje tras analysis_week sigue disparando literal_digit."""
+    answer = _empty_ledger_answer(AnswerStatus.insufficient_data, "2026-W48: 15 %")
+    report = verify(answer, EvidenceLedger(), CAMPAIGN_CHANNELS, analysis_week="2026-W48")
+
+    assert report.ok is False
+    assert VerificationErrorCode.literal_digit in {issue.code for issue in report.issues}
+
+
+def test_t64_ca5_rango_diario_del_libro_acepta_extremos_y_rechaza_fuera() -> None:
+    """CA-5 (T6.4): un rango diario en el libro acepta sus dos extremos y rechaza otra fecha."""
+    ledger = EvidenceLedger()
+    ledger.record("spend", "cmp_07", "2026-11-23..2026-11-29", 12.5)
+
+    ok_report = verify(
+        _answer_with_text("Entre 2026-11-23 y 2026-11-29: {ev_1}.", ledger),
+        ledger,
+        {"cmp_07": "meta"},
+    )
+    assert ok_report.ok is True
+
+    bad_report = verify(
+        _answer_with_text("Hasta 2026-11-30: {ev_1}.", ledger),
+        ledger,
+        {"cmp_07": "meta"},
+    )
+    assert bad_report.ok is False
+    assert VerificationErrorCode.literal_digit in {issue.code for issue in bad_report.issues}
+
+
+def test_t64_ca6_propiedad_de_cierre_con_analysis_week_y_libro_vacio() -> None:
+    """CA-6 (T6.4): prune_unverified cierra la verificación con analysis_week y libro vacío."""
+    ledger = EvidenceLedger()
+
+    only_invalid = _empty_ledger_answer(AnswerStatus.insufficient_data, "Sin datos en 2026-W47.")
+    report_invalid = verify(only_invalid, ledger, CAMPAIGN_CHANNELS, analysis_week="2026-W48")
+    assert report_invalid.ok is False
+    pruned_empty = prune_unverified(only_invalid, report_invalid)
+    assert pruned_empty.status == AnswerStatus.insufficient_data
+    assert pruned_empty.claims == []
+    assert verify(pruned_empty, ledger, CAMPAIGN_CHANNELS, analysis_week="2026-W48").ok is True
+
+    mixed = AgentAnswer(
+        status=AnswerStatus.insufficient_data,
+        root_causes=[],
+        claims=[
+            Claim(text_template="Sin datos en 2026-W48.", refs=[]),
+            Claim(text_template="Variación de 15 %.", refs=[]),
+        ],
+        actions=[],
+    )
+    report_mixed = verify(mixed, ledger, CAMPAIGN_CHANNELS, analysis_week="2026-W48")
+    pruned_mixed = prune_unverified(mixed, report_mixed)
+    assert len(pruned_mixed.claims) == 1
+    assert pruned_mixed.claims[0].text_template == "Sin datos en 2026-W48."
+    assert verify(pruned_mixed, ledger, CAMPAIGN_CHANNELS, analysis_week="2026-W48").ok is True
+
+
+def test_t64_ca7_propiedad_determinista_cadenas_fuera_de_periodos_dan_literal_digit() -> None:
+    """CA-7 (T6.4): 240 cadenas aleatorias fuera de {analysis_week} dan siempre literal_digit."""
+    rng = random.Random(20261215)
+    ledger = EvidenceLedger()
+    tokens: list[str] = []
+
+    for _ in range(80):
+        tokens.append(str(rng.randint(1, 9999)))
+    for _ in range(80):
+        year = rng.randint(2020, 2028)
+        month = rng.randint(1, 12)
+        day = rng.randint(1, 28)
+        tokens.append(f"{year:04d}-{month:02d}-{day:02d}")
+    while len(tokens) < 240:
+        year = rng.randint(2020, 2028)
+        week = rng.randint(1, 52)
+        candidate = f"{year:04d}-W{week:02d}"
+        if candidate != "2026-W48":
+            tokens.append(candidate)
+
+    for token in tokens:
+        answer = _empty_ledger_answer(AnswerStatus.insufficient_data, f"Dato {token}.")
+        report = verify(answer, ledger, CAMPAIGN_CHANNELS, analysis_week="2026-W48")
+        assert report.ok is False, f"No rechazado: {token}"
+        assert VerificationErrorCode.literal_digit in {issue.code for issue in report.issues}
