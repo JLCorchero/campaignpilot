@@ -11,7 +11,7 @@
 - **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; renombrado desde `CPilot` el 2026-12-13; GitHub redirige y el `origin` local aún apunta a `CPilot`). `main` subida en `2550f25`, con la rama `fase-5-benchmark` y la etiqueta `bench-v1` (commit congelado del benchmark, `49c0e36`).
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0. Registro de la auditoría (P1-2): `1666c75` (ampliación de la lista blanca en `llm/providers.py`, fichero crítico) y `f249da7` (`merge_runs`, carril rápido) se commitearon sin un `test(...)` en rojo previo; la auditoría de cierre los cubrió. Desde ahora, rojo previo también en ampliaciones de 2 líneas.
-- **Siguiente acción:** desplegar T6.7 con el visto bueno del usuario (API en el Space de HF con `make space`; la web se publica en Vercel al fusionar con `main`). Después: T6.9 (README), el vídeo cuando la UI esté cerrada y el cierre 5A-5D.
+- **Siguiente acción:** API de T6.7 ya desplegada en el Space (`3979941`, 2026-12-15); la web sale en Vercel al fusionar con `main`. Ahora: T6.9 (README), el vídeo cuando la UI esté cerrada y el cierre 5A-5D.
 - **T6.7 hecho en la rama:** 8 precalculados nuevos (`140d489`; 7 de 8 con diagnóstico; `sc_002` y `sc_005` nombran la campaña) y la API en vivo con 15 preguntas al día y 429 si Groq agota su cupo (`7ad7389`).
 - **Calibración cerrada:** `holdout` aprobado, 70,0 % frente a 42,5 % (+27,5 pp, IC95 de [+12,5; +42,5]) y `healthy` 9/10 (Enmienda 4 de ADR-008). Gasto de OpenRouter 0,65 $ de los 4 $. La serie semanal está descartada y revertida (T6.5d).
 - **Estado de la Fase 6:** commiteados T6.0-T6.4, T6.8b, T6.5 (prompts de la ronda 1 y `--variant`), T6.5a (3 etiquetas `insufficient_data` corregidas) y el retoque de UI (KPI y píldora).

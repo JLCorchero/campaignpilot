@@ -34,3 +34,4 @@ y `npx vercel deploy --prod`. El `.vercelignore` de la raíz solo deja subir `we
 ## Estado actual (2026-12-12)
 - API: `https://jlcorchero-campaignpilot-api.hf.space` (`TRUSTED_PROXIES=10.0.0.0/8`, el proxy de HF llega desde 10.20.x.x).
 - Web: `https://campaingpilot.vercel.app` (`ALLOWED_ORIGIN` del Space).
+- 2026-12-15 (T6.7): API actualizada (commit del Space `3979941`): candidato calibrado, 8 precalculados nuevos, 15 preguntas en vivo al día y 429 cuando Groq agota su cupo (comprobado en producción). La web sigue con la versión de `main` hasta el merge de la Fase 6.
