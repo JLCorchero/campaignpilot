@@ -1,6 +1,6 @@
 # ADR-008 — Ajustes de la demo tras el benchmark: serie semanal, semanas sanas y periodos literales
 
-- **Estado:** propuesto, ronda 2 (2026-12-15); la pre-revisión de la ronda 2 dio APROBADO CON CONDICIONES (`docs/phases/audits/FASE_6_prerevision_plan_r2.md`), con las condiciones ya aplicadas. Pendiente de la aprobación del usuario.
+- **Estado:** aceptado (2026-12-15) por el usuario, umbrales de §5 incluidos, tras dos rondas de pre-revisión: ronda 1 BLOQUEADO y ronda 2 APROBADO CON CONDICIONES, con las condiciones aplicadas (`docs/phases/audits/FASE_6_prerevision_plan*.md`).
 - **Decisores:** usuario y Orquestador.
 - **Pre-revisión, ronda 1:** `docs/phases/audits/FASE_6_prerevision_plan.md`, con veredicto BLOQUEADO: 2 P0, 6 P1 y 3 P2, todos incorporados aquí.
 - **Decisiones del usuario (2026-12-15):**

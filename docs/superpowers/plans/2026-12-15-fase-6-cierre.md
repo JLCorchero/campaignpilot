@@ -1,4 +1,4 @@
-# Fase 6 — Demo mejorada, vista del benchmark, README, RGPD y Reglamento de IA, guion del vídeo (plan, ronda 2)
+# Fase 6 — Demo mejorada, vista del benchmark, README, RGPD y Reglamento de IA, guion del vídeo (plan aprobado)
 
 - **Rama:** `fase-6-cierre`. **ADR:** `docs/adr/ADR-008-demo-tras-el-benchmark.md` (propuesto, ronda 2).
 - **Pre-revisión, ronda 1:** `docs/phases/audits/FASE_6_prerevision_plan.md` (BLOQUEADO). Sus P0, P1 y P2 están incorporados aquí, con las decisiones del usuario del 2026-12-15.

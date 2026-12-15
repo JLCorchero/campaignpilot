@@ -6,12 +6,12 @@
 
 ## 1. Foto actual
 - **Última actualización:** 2026-12-15
-- **Fase activa:** Fase 6 (UI completa, README, RGPD y Reglamento de IA, vídeo y cierre público) en la rama `fase-6-cierre`. Plan de fase pendiente de redactar y pre-revisar. Fases 0-5 fusionadas en `main` (Fase 5 en `2550f25`).
+- **Fase activa:** Fase 6 (UI completa, README, RGPD y Reglamento de IA, vídeo y cierre público) en la rama `fase-6-cierre`. Plan `docs/superpowers/plans/2026-12-15-fase-6-cierre.md` y ADR-008 aceptados (2026-12-15, umbrales incluidos). Fases 0-5 fusionadas en `main` (Fase 5 en `2550f25`).
 - **Producción:** API en el Space de HF `JLCorchero/campaignpilot-api`; web en `https://campaingpilot.vercel.app` (Vercel publica desde `main`).
 - **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; renombrado desde `CPilot` el 2026-12-13; GitHub redirige y el `origin` local aún apunta a `CPilot`). `main` subida en `2550f25`, con la rama `fase-5-benchmark` y la etiqueta `bench-v1` (commit congelado del benchmark, `49c0e36`).
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0. Registro de la auditoría (P1-2): `1666c75` (ampliación de la lista blanca en `llm/providers.py`, fichero crítico) y `f249da7` (`merge_runs`, carril rápido) se commitearon sin un `test(...)` en rojo previo; la auditoría de cierre los cubrió. Desde ahora, rojo previo también en ampliaciones de 2 líneas.
-- **Siguiente acción:** plan de la Fase 6 (0A) con las decisiones del usuario → pre-revisión de Neon en high → aprobación. Deuda heredada de `FASE_5_ENTREGABLE.md`:
+- **Siguiente acción:** T6.0 (congelación ligada a `bench-v1-final`, etiqueta local sin subir), T6.1 (sets `calibration_demo`), T6.2 (perfil `demo_groq` y línea base en `dev`) y la parte de datos de T6.8 antes de tocar los prompts de A. Deuda heredada:
   - `healthy` y `literal_digit` en la demo con `gpt-oss-120b`;
   - regenerar los precalculados;
   - en el README, separar la versión congelada del benchmark (`bench-v1`) de la de la demo.
