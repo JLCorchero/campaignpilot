@@ -104,6 +104,22 @@ class RunMetaSummary(BaseModel):
     set_sha256: str = ""
 
 
+class Declaration(BaseModel):
+    """Declaración estructurada que acompaña a las cifras (ADR-008 §6)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str
+    kind: str
+    applies_to: list[str]
+    text: str
+
+
+def load_declarations(path: Path) -> list[Declaration]:
+    """Lee las declaraciones del benchmark (stub)."""
+    return []
+
+
 class BenchReport(BaseModel):
     """Informe estructurado del benchmark para renderizado Markdown y JSON estático."""
 
@@ -115,6 +131,9 @@ class BenchReport(BaseModel):
     r2: dict[str, R2Evaluation]
     r3: R3Evaluation | None = None
     pareto: list[ParetoPoint]
+    official_profile: str | None = None
+    frontier: dict[str, dict[str, SystemSummary]] = {}
+    declarations: list[Declaration] = []
 
 
 def _read_json(path: Path, label: str) -> dict[str, Any]:
@@ -279,7 +298,12 @@ def merge_runs(runs: Sequence[RunScores]) -> list[RunScores]:
     return list(merged.values())
 
 
-def build_report(runs: Sequence[RunScores], frontier_ids: Sequence[str]) -> BenchReport:
+def build_report(
+    runs: Sequence[RunScores],
+    frontier_ids: Sequence[str],
+    *,
+    declarations: Sequence[Declaration] = (),
+) -> BenchReport:
     """Construye el informe agregado con reglas R1-R4 y frontera de Pareto."""
     provenance_runs = sorted(runs, key=lambda run: (run.profile, run.set_name, run.subset or ""))
     ordered_runs = sorted(
