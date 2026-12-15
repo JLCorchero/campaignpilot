@@ -107,3 +107,10 @@
   - T6.4 (semana analizada en el verificador).
   - Las huellas se registran tras la reversión.
 - **Coste acumulado de la calibración de pago:** 0,31 $ de los 4,00 $.
+
+## Candidato congelado (antes de abrir el `holdout`)
+- **Commit:** `07f3b9e`, tras la reversión de T6.3 en T6.5d.
+- **Identidad:** `SYSTEM_PROMPT`, `SYNTHESIS_PROMPT` y los esquemas de las 7 herramientas son idénticos byte a byte a los de la variante sin serie medida en `dev`; lo vigila `tests/agent/test_candidate_frozen.py`.
+- **Huella del agente:** `agent-5ee75a8f42fce8d323db499187df5eac35160d03905a605a25bbb2f0d5deba86`.
+- **Línea base de T6.6:** código del agente en `d633104` (huella `agent-97ebd28c…`), ejecutado desde un worktree con la misma infraestructura de calibración.
+- **`holdout`:** 4 bloques de 10 del manifiesto. En cada bloque, línea base y candidato van por OpenRouter hacia Groq en la misma sesión. Nadie ha leído escenarios ni trazas de `holdout` hasta ahora.
