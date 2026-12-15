@@ -1,0 +1,137 @@
+{
+  "scenario_id": "sc_002",
+  "mode": "precomputed",
+  "status": "answered",
+  "text_lines": [
+    "El CPA de la campaña cmp_07 en 2026-W48 es 41,20 €, frente a 16,58 € en 2026-W47, lo que representa un aumento absoluto de +24,61 €. Este empeoramiento se debe principalmente a la contribución del CVR (+24,61 €)."
+  ],
+  "segments": [
+    [
+      {
+        "text": "El CPA de la campaña cmp_07 en 2026-W48 es ",
+        "evidence_id": null
+      },
+      {
+        "text": "41,20 €",
+        "evidence_id": "ev_1"
+      },
+      {
+        "text": ", frente a ",
+        "evidence_id": null
+      },
+      {
+        "text": "16,58 €",
+        "evidence_id": "ev_2"
+      },
+      {
+        "text": " en 2026-W47, lo que representa un aumento absoluto de ",
+        "evidence_id": null
+      },
+      {
+        "text": "+24,61 €",
+        "evidence_id": "ev_3"
+      },
+      {
+        "text": ". Este empeoramiento se debe principalmente a la contribución del CVR (",
+        "evidence_id": null
+      },
+      {
+        "text": "+24,61 €",
+        "evidence_id": "ev_5"
+      },
+      {
+        "text": ").",
+        "evidence_id": null
+      }
+    ]
+  ],
+  "actions": [
+    "Revisar la landing en cmp_07 (requiere aprobación humana)"
+  ],
+  "evidences": [
+    {
+      "evidence_id": "ev_1",
+      "metric": "cpa",
+      "entity": "cmp_07",
+      "period": "2026-W48",
+      "value": 41.19801685768427,
+      "unit": "EUR"
+    },
+    {
+      "evidence_id": "ev_2",
+      "metric": "cpa",
+      "entity": "cmp_07",
+      "period": "2026-W47",
+      "value": 16.584366846163892,
+      "unit": "EUR"
+    },
+    {
+      "evidence_id": "ev_3",
+      "metric": "cpa.delta_abs",
+      "entity": "cmp_07",
+      "period": "2026-W48/2026-W47",
+      "value": 24.61365001152038,
+      "unit": "EUR"
+    },
+    {
+      "evidence_id": "ev_5",
+      "metric": "cpa.contrib_cvr",
+      "entity": "cmp_07",
+      "period": "2026-W48/2026-W47",
+      "value": 24.613650011520374,
+      "unit": "EUR"
+    }
+  ],
+  "trace": [
+    {
+      "step": 1,
+      "kind": "tool",
+      "tool": "detect_anomalies",
+      "args": {
+        "week": "2026-W48"
+      },
+      "latency_ms": 1.8253179878229275,
+      "tokens_in": 1350,
+      "tokens_out": 73,
+      "verdict": "ok",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "error_type": null,
+      "http_status": null
+    },
+    {
+      "step": 2,
+      "kind": "tool",
+      "tool": "decompose_metric",
+      "args": {
+        "current": "2026-W48",
+        "entity": "cmp_07",
+        "metric": "cpa",
+        "reference": "2026-W47"
+      },
+      "latency_ms": 1.2708930007647723,
+      "tokens_in": 1428,
+      "tokens_out": 74,
+      "verdict": "ok",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "error_type": null,
+      "http_status": null
+    },
+    {
+      "step": 3,
+      "kind": "synthesis",
+      "tool": null,
+      "args": null,
+      "latency_ms": 1.0722449951572344,
+      "tokens_in": 1862,
+      "tokens_out": 462,
+      "verdict": "verificado",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "error_type": null,
+      "http_status": null
+    }
+  ],
+  "degraded_reason": null
+}
