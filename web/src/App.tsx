@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import {
-  Activity,
   AlertCircle,
   ArrowUpRight,
   Check,
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react'
 import { AgentJourney } from '@/components/AgentJourney'
 import { BenchmarkView } from '@/components/BenchmarkView'
+import { BrandMark } from '@/components/BrandMark'
 import { EvidencePanel } from '@/components/EvidencePanel'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -25,6 +25,7 @@ import { actionClipboardText } from '@/lib/actions'
 import { auditStamp } from '@/lib/auditStamp'
 import { findEvidence, getStatusLabel } from '@/lib/format'
 import { segmentDisplay } from '@/lib/segmentDisplay'
+import { isSubmitShortcut } from '@/lib/shortcuts'
 import { stratumLabel } from '@/lib/scenarioLabels'
 import { resolveInitialTheme, THEME_STORAGE_KEY } from '@/lib/theme'
 import type { AnswerStatus, AskMode, AskResponse, Scenario, Segment } from '@/lib/types'
@@ -308,7 +309,8 @@ function App() {
   const serverLabel = serverState === 'ready' ? 'Servidor disponible' : serverState === 'error' ? 'Servidor no disponible' : 'Arranque en frío · hasta 90 s'
 
   return (
-    <main className="app-shell">
+    <div className="app-shell">
+      <a className="skip-link" href="#contenido">Saltar al contenido</a>
       <header className="topbar">
         <a
           className="brand"
@@ -316,7 +318,7 @@ function App() {
           aria-label="CampaignPilot, inicio"
           onClick={() => setActiveView('analyst')}
         >
-          <span className="brand-mark"><Activity size={19} aria-hidden="true" /></span>
+          <span className="brand-mark"><BrandMark size={19} /></span>
           <span className="brand-name">Campaign<span>Pilot</span></span>
         </a>
         <span className="topbar-product">PAID MEDIA AUDIT</span>
@@ -368,6 +370,7 @@ function App() {
         <span>{AI_TRANSPARENCY_NOTICE}</span>
       </div>
 
+      <main id="contenido" tabIndex={-1}>
       <div
         id="app-panel-analyst"
         role="tabpanel"
@@ -422,14 +425,23 @@ function App() {
                 id="campaign-question"
                 value={question}
                 onChange={(event) => setQuestion(event.target.value)}
+                onKeyDown={(event) => {
+                  if (isSubmitShortcut(event)) {
+                    event.preventDefault()
+                    void runAnalysis(scenarioId, question, mode)
+                  }
+                }}
                 maxLength={500}
                 placeholder="Ej.: ¿Por qué ha subido el CPA en Meta esta semana?"
                 rows={4}
                 disabled={serverState !== 'ready'}
               />
-              <Button type="submit" size="lg" className="submit-button" disabled={serverState !== 'ready' || isSubmitting || !scenarioId || !question.trim()}>
-                {isSubmitting ? <><LoaderCircle className="spin" size={16} aria-hidden="true" /> Analizando…</> : <>Lanzar análisis <ArrowUpRight size={16} aria-hidden="true" /></>}
-              </Button>
+              <div className="submit-row">
+                <Button type="submit" size="lg" className="submit-button" disabled={serverState !== 'ready' || isSubmitting || !scenarioId || !question.trim()}>
+                  {isSubmitting ? <><LoaderCircle className="spin" size={16} aria-hidden="true" /> Analizando…</> : <>Lanzar análisis <ArrowUpRight size={16} aria-hidden="true" /></>}
+                </Button>
+                <span className="shortcut-hint" aria-label="Atajo de teclado: Command o Control más Enter">⌘/Ctrl + Enter</span>
+              </div>
               <p className="mode-footnote"><CircleHelp size={14} aria-hidden="true" />{mode === 'live' ? 'En vivo consume cuota diaria; el envío siempre es manual.' : 'Precalculado responde al seleccionar un escenario.'}</p>
             </form>
           </section>
@@ -447,7 +459,7 @@ function App() {
           )}
           {!response && !requestError && !isSubmitting && (
             <div className="panel empty-result">
-              <span className="empty-mark"><Activity size={22} aria-hidden="true" /></span>
+              <span className="empty-mark"><BrandMark size={22} /></span>
               <p className="eyebrow">LISTO PARA ANALIZAR</p>
               <h3>El diagnóstico aparecerá aquí</h3>
               <p>Selecciona un escenario para iniciar el análisis precalculado, o cambia a modo en vivo y envía tu pregunta manualmente.</p>
@@ -513,7 +525,7 @@ function App() {
                 </div>
               </article>
 
-              <div className="result-tabs" role="tablist" aria-label="Detalles del análisis" onKeyDown={handleTabKeyDown}>
+              <div className="result-tabs" data-active={activeTab} role="tablist" aria-label="Detalles del análisis" onKeyDown={handleTabKeyDown}>
                 <button type="button" id="result-tab-evidence" role="tab" aria-selected={activeTab === 'evidence'} aria-controls="result-panel-evidence" tabIndex={activeTab === 'evidence' ? 0 : -1} onClick={() => setActiveTab('evidence')}>
                   Evidencias <span>{response.evidences.length.toString().padStart(2, '0')}</span>
                 </button>
@@ -554,9 +566,10 @@ function App() {
       >
         {activeView === 'benchmark' && <BenchmarkView />}
       </div>
+      </main>
 
       <footer className="site-footer"><span><strong>CampaignPilot</strong><span className="footer-divider">/</span> Análisis de campañas pagadas</span><span>Datos sintéticos · Solo recomienda; no ejecuta</span></footer>
-    </main>
+    </div>
   )
 }
 

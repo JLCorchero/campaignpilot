@@ -29,7 +29,7 @@ export interface Journey {
 }
 
 function latencyLabel(response: AskResponse, milliseconds: number | null | undefined): string | null {
-  if (response.mode === 'precomputed') return 'caché'
+  if (response.mode === 'precomputed') return null
   return `${Math.round(milliseconds ?? 0)} ms`
 }
 

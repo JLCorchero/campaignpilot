@@ -7,6 +7,12 @@ export interface SubmitShortcutEvent {
   isComposing?: boolean
 }
 
-export function isSubmitShortcut(_event: SubmitShortcutEvent): boolean {
-  return false
+export function isSubmitShortcut(event: SubmitShortcutEvent): boolean {
+  return (
+    event.key === 'Enter'
+    && Boolean(event.metaKey || event.ctrlKey)
+    && !event.shiftKey
+    && !event.altKey
+    && !event.isComposing
+  )
 }

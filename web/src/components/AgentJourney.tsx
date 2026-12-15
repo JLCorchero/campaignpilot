@@ -49,7 +49,7 @@ export function AgentJourney({ response, question, highlightedEvidenceId, pinned
       </header>
 
       <ol className="journey-list">
-        <li className="journey-step">
+        <li className="journey-step is-traversed">
           <span className="journey-node question-node" aria-hidden="true">?</span>
           <div className="journey-step-content">
             <div className="journey-step-heading"><h3>Pregunta</h3><Latency label={journey.question.latencyLabel} /></div>
@@ -57,7 +57,7 @@ export function AgentJourney({ response, question, highlightedEvidenceId, pinned
           </div>
         </li>
 
-        <li className="journey-step">
+        <li className="journey-step is-traversed">
           <span className="journey-node tool-node" aria-hidden="true"><Wrench size={15} /></span>
           <div className="journey-step-content">
             <div className="journey-step-heading"><h3>Herramientas</h3><Latency label={journey.tools[0]?.latencyLabel ?? journey.evidence.latencyLabel} /></div>
@@ -83,7 +83,7 @@ export function AgentJourney({ response, question, highlightedEvidenceId, pinned
           </div>
         </li>
 
-        <li className="journey-step">
+        <li className="journey-step is-traversed">
           <span className="journey-node evidence-node" aria-hidden="true"><CheckCircle2 size={16} /></span>
           <div className="journey-step-content">
             <div className="journey-step-heading"><h3>Evidencias citadas y verificadas</h3><Latency label={journey.evidence.latencyLabel} /></div>
@@ -109,7 +109,7 @@ export function AgentJourney({ response, question, highlightedEvidenceId, pinned
           </div>
         </li>
 
-        <li className="journey-step">
+        <li className="journey-step is-traversed">
           <span className="journey-node verifier-node" aria-hidden="true"><CircleDashed size={17} /></span>
           <div className="journey-step-content">
             <div className="journey-step-heading"><h3>Verificador</h3><Latency label={journey.verifier[0]?.latencyLabel ?? journey.answer.latencyLabel} /></div>
@@ -137,7 +137,7 @@ export function AgentJourney({ response, question, highlightedEvidenceId, pinned
           </div>
         </li>
 
-        <li className="journey-step answer-step">
+        <li className="journey-step is-traversed answer-step">
           <span className="journey-node answer-node" aria-hidden="true"><CheckCircle2 size={16} /></span>
           <div className="journey-step-content">
             <div className="journey-step-heading"><h3>Respuesta</h3><Latency label={journey.answer.latencyLabel} /></div>

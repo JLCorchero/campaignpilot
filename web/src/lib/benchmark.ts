@@ -299,6 +299,38 @@ function parseR3(raw: unknown): R3Entry | string {
   }
 }
 
+function parsePareto(raw: unknown): ParetoEntry[] | string {
+  if (!Array.isArray(raw)) return 'La sección "pareto" debe ser una lista.'
+  const result: ParetoEntry[] = []
+  for (let index = 0; index < raw.length; index += 1) {
+    const item = raw[index]
+    if (!isRecord(item)) return `La entrada pareto #${index + 1} debe ser un objeto.`
+    if (typeof item.profile !== 'string' || !VALID_PROFILES.has(item.profile as BenchmarkProfile)) {
+      return `Perfil pareto no válido en #${index + 1}.`
+    }
+    if (typeof item.system !== 'string' || !VALID_SYSTEM_SET.has(item.system)) {
+      return `Sistema pareto no válido en #${index + 1}.`
+    }
+    if (!isFiniteNumber(item.cost_usd) || item.cost_usd <= 0) {
+      return `cost_usd debe ser finito y mayor que 0 en pareto #${index + 1}.`
+    }
+    if (!isFiniteNumber(item.task_rate) || item.task_rate < 0 || item.task_rate > 1) {
+      return `task_rate debe estar entre 0 y 1 en pareto #${index + 1}.`
+    }
+    if (typeof item.dominated !== 'boolean') {
+      return `dominated debe ser booleano en pareto #${index + 1}.`
+    }
+    result.push({
+      profile: item.profile as BenchmarkProfile,
+      system: item.system as BenchmarkSystem,
+      cost_usd: item.cost_usd,
+      task_rate: item.task_rate,
+      dominated: item.dominated,
+    })
+  }
+  return result
+}
+
 function parseDeclarations(raw: unknown): BenchmarkDeclaration[] | string {
   if (!Array.isArray(raw)) return 'La sección "declarations" debe ser una lista.'
   const result: BenchmarkDeclaration[] = []
@@ -344,6 +376,9 @@ export function parseBenchmark(raw: unknown): ParseBenchmarkResult {
   const r3 = parseR3(raw.r3)
   if (typeof r3 === 'string') return { ok: false, error: r3 }
 
+  const pareto = parsePareto(raw.pareto)
+  if (typeof pareto === 'string') return { ok: false, error: pareto }
+
   const declarations = parseDeclarations(raw.declarations)
   if (typeof declarations === 'string') return { ok: false, error: declarations }
 
@@ -356,7 +391,7 @@ export function parseBenchmark(raw: unknown): ParseBenchmarkResult {
       r1,
       r2,
       r3,
-      pareto: [],
+      pareto,
       declarations,
     },
   }
@@ -530,14 +565,170 @@ export function buildKpiStrip(data: BenchmarkData): BenchmarkKpi[] {
   return kpis
 }
 
-export function buildParetoPoints(_data: BenchmarkData): ParetoPoint[] {
-  return []
+const SYSTEM_ORDER: Record<BenchmarkSystem, number> = { A: 0, B: 1, C: 2 }
+const PROFILE_ORDER_MAP: Record<BenchmarkProfile, number> = { haiku: 0, gpt_oss: 1, opus: 2 }
+
+export function buildParetoPoints(data: BenchmarkData): ParetoPoint[] {
+  return data.pareto
+    .slice()
+    .sort((a, b) => {
+      const profileDiff = PROFILE_ORDER_MAP[a.profile] - PROFILE_ORDER_MAP[b.profile]
+      if (profileDiff !== 0) return profileDiff
+      return SYSTEM_ORDER[a.system] - SYSTEM_ORDER[b.system]
+    })
+    .map((entry) => ({
+      profile: entry.profile,
+      system: entry.system,
+      costUsd: entry.cost_usd,
+      taskRate: entry.task_rate,
+      dominated: entry.dominated,
+      official: entry.profile === data.official_profile,
+      label: `${entry.system} · ${PROFILE_LABELS[entry.profile] ?? entry.profile}`,
+      costLabel: formatNullableCostUsd(entry.cost_usd),
+      taskLabel: formatPercent(entry.task_rate),
+    }))
 }
 
-export function paretoLayout(_points: readonly ParetoPoint[], _box: ParetoBox): ParetoLayout {
-  return { points: [], xTicks: [], yTicks: [] }
+function normalizePadding(padding: number | ParetoPadding): ParetoPadding {
+  if (typeof padding === 'number') {
+    return { top: padding, right: padding, bottom: padding, left: padding }
+  }
+  return padding
 }
 
-export function buildDecisionCards(_data: BenchmarkData): DecisionCard[] {
-  return []
+function formatLogCostTick(value: number, exp?: number): string {
+  if (exp !== undefined) {
+    return exp < 0
+      ? formatEsNumber(value, -exp, { suffix: ' $' })
+      : formatEsNumber(value, 0, { suffix: ' $' })
+  }
+  return formatEsNumber(value, 2, { suffix: ' $' })
+}
+
+export function paretoLayout(points: readonly ParetoPoint[], box: ParetoBox): ParetoLayout {
+  const pad = normalizePadding(box.padding)
+  const innerLeft = pad.left
+  const innerRight = box.width - pad.right
+  const innerWidth = innerRight - innerLeft
+  const innerTop = pad.top
+  const innerBottom = box.height - pad.bottom
+  const innerHeight = innerBottom - innerTop
+
+  const yTickValues = [0, 0.25, 0.5, 0.75, 1]
+  const yTicks: ParetoTick[] = yTickValues.map((value) => ({
+    value,
+    label: formatEsNumber(value, 0, { powerOfTen: 2, suffix: ' %' }),
+    pos: innerBottom - value * innerHeight,
+  }))
+
+  if (points.length === 0) {
+    return { points: [], xTicks: [], yTicks }
+  }
+
+  const logCosts = points.map((point) => Math.log10(point.costUsd))
+  const minLog = Math.min(...logCosts)
+  const maxLog = Math.max(...logCosts)
+  const spanLog = maxLog - minLog
+
+  if (spanLog === 0) {
+    const centerX = innerLeft + innerWidth / 2
+    const sampleCost = points[0]!.costUsd
+    return {
+      points: points.map((point) => ({
+        ...point,
+        x: centerX,
+        y: innerBottom - point.taskRate * innerHeight,
+      })),
+      xTicks: [{ value: sampleCost, label: formatLogCostTick(sampleCost), pos: centerX }],
+      yTicks,
+    }
+  }
+
+  const xForLog = (logValue: number): number => innerLeft + ((logValue - minLog) / spanLog) * innerWidth
+  const positioned: PositionedParetoPoint[] = points.map((point) => ({
+    ...point,
+    x: xForLog(Math.log10(point.costUsd)),
+    y: innerBottom - point.taskRate * innerHeight,
+  }))
+
+  const minExp = Math.ceil(minLog - 1e-12)
+  const maxExp = Math.floor(maxLog + 1e-12)
+  const xTicks: ParetoTick[] = []
+  for (let exp = minExp; exp <= maxExp; exp += 1) {
+    const value = 10 ** exp
+    xTicks.push({
+      value,
+      label: formatLogCostTick(value, exp),
+      pos: xForLog(exp),
+    })
+  }
+  if (xTicks.length === 0) {
+    const minCost = Math.min(...points.map((point) => point.costUsd))
+    const maxCost = Math.max(...points.map((point) => point.costUsd))
+    xTicks.push(
+      { value: minCost, label: formatLogCostTick(minCost), pos: innerLeft },
+      { value: maxCost, label: formatLogCostTick(maxCost), pos: innerRight },
+    )
+  }
+
+  return { points: positioned, xTicks, yTicks }
+}
+
+const VERDICT_TONES: Record<string, DecisionTone> = {
+  'A compensa': 'positive',
+  'C basta en este set': 'negative',
+  'A no inferior a B': 'positive',
+  'no se demuestra la no inferioridad de A': 'neutral',
+  'compatible con no inferioridad': 'positive',
+  refutada: 'negative',
+  'no concluyente': 'neutral',
+}
+
+function formatDecisionCi(ci: ConfidenceInterval): string {
+  const diff = formatSignedPp(ci.diff)
+  const lo = formatEsNumber(ci.lo, 1, { powerOfTen: 2, explicitSign: true })
+  const hi = formatEsNumber(ci.hi, 1, { powerOfTen: 2, explicitSign: true })
+  return `${diff} [${lo}; ${hi}]`
+}
+
+export function buildDecisionCards(data: BenchmarkData): DecisionCard[] {
+  const officialProfile = data.official_profile
+  const r1Entry = data.r1[officialProfile] ?? Object.values(data.r1)[0]
+  const r2Entry = data.r2[officialProfile] ?? Object.values(data.r2)[0]
+  const cards: DecisionCard[] = []
+
+  if (r1Entry) {
+    const verdict = r1Entry.decision.verdict
+    cards.push({
+      ruleId: 'R1',
+      title: `R1 · A frente a C (${PROFILE_LABELS[officialProfile] ?? officialProfile})`,
+      verdict,
+      ciFormatted: formatDecisionCi(r1Entry.overall_ci),
+      tone: VERDICT_TONES[verdict] ?? 'neutral',
+    })
+  }
+  if (r2Entry) {
+    const verdict = r2Entry.verdict
+    cards.push({
+      ruleId: 'R2',
+      title: `R2 · A frente a B (${PROFILE_LABELS[officialProfile] ?? officialProfile})`,
+      verdict,
+      ciFormatted: formatDecisionCi(r2Entry.ci),
+      tone: VERDICT_TONES[verdict] ?? 'neutral',
+      ...(r2Entry.b_factual_error_rate !== null
+        ? { note: `Error fáctico de B: ${formatPercent(r2Entry.b_factual_error_rate)}` }
+        : {}),
+    })
+  }
+  const r3Verdict = data.r3.verdict
+  cards.push({
+    ruleId: 'R3',
+    title: 'R3 · A (Claude Haiku 5.5) frente a B (Claude Opus 5.5)',
+    verdict: r3Verdict,
+    ciFormatted: formatDecisionCi(data.r3.ci),
+    tone: VERDICT_TONES[r3Verdict] ?? 'neutral',
+    ...(data.r3.advertencia ? { note: data.r3.advertencia } : {}),
+  })
+
+  return cards
 }
