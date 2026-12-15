@@ -10,6 +10,7 @@ from campaignpilot.detector import load_detector_config
 from campaignpilot.evaluation.demo_profile import (
     DEMO_AGENT_CONFIG,
     build_demo_provider,
+    build_demo_toolkit,
     make_demo_bench_profile,
     validate_demo_run,
 )
@@ -60,9 +61,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error(str(error))
 
     default_out = (
-        "data/demo_calibration/runs/dev"
+        f"data/demo_calibration/runs/dev-{args.variant}"
         if args.set_name == "dev"
-        else f"data/demo_calibration/runs/holdout-b{args.block}"
+        else f"data/demo_calibration/runs/holdout-b{args.block}-{args.variant}"
     )
     out_dir = _project_path(args.out or default_out)
     cache_dir = _project_path(args.cache)
@@ -74,6 +75,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             cache_dir,
         )
         profile = make_demo_bench_profile("demo_groq")
+        toolkit = build_demo_toolkit(args.variant)
         eval_set = load_eval_set(
             ROOT / "eval" / "scenarios" / "manifest_demo_v1.json",
             full_set_name,
@@ -88,6 +90,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             git_sha=_git_head_sha(),
             detector_config=load_detector_config(),
             agent_config=DEMO_AGENT_CONFIG,
+            agent_toolkit=toolkit,
+            variant=args.variant,
         )
     except (ValueError, subprocess.CalledProcessError) as error:
         parser.error(str(error))

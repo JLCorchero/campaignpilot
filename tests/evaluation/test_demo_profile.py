@@ -442,7 +442,7 @@ def test_ca6_build_demo_toolkit_does_not_share_ledger_between_scenarios():
             DEMO_AGENT_CONFIG,
             toolkit=toolkit,
         )
-        assert run2.ledger.entries() == []
+        assert run2.ledger.entries() == ()
     finally:
         conn.close()
 

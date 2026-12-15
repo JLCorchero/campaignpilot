@@ -274,10 +274,11 @@ def _check_or_write_meta(
     systems: tuple[str, ...],
     git_sha: str,
     agent_config: AgentConfig,
+    variant: str | None = None,
 ) -> None:
     """Escribe `run_meta.json` en el primer arranque o verifica coincidencia exacta."""
     meta_path = out_dir / "run_meta.json"
-    expected_meta = {
+    expected_meta: dict[str, Any] = {
         "profile": profile.name,
         "model": profile.model,
         "provider_name": profile.provider_name,
@@ -291,6 +292,8 @@ def _check_or_write_meta(
         "git_sha": git_sha,
         "agent_config": agent_config.model_dump(mode="json"),
     }
+    if variant is not None:
+        expected_meta["variant"] = variant
     if meta_path.is_file():
         existing_meta = json.loads(meta_path.read_text(encoding="utf-8"))
         if existing_meta != expected_meta:
@@ -335,6 +338,7 @@ def _execute_pair(
     detector_config: DetectorConfig,
     agent_config: AgentConfig,
     clock: Callable[[], float],
+    agent_toolkit: Any = None,
 ) -> AgentRun:
     """Ejecuta un único par `(escenario, sistema)` sobre la conexión dada."""
     if system == "A":
@@ -345,6 +349,7 @@ def _execute_pair(
             provider,
             agent_config,
             clock=clock,
+            toolkit=agent_toolkit,
         )
     if system == "B":
         with open_readonly_copy(conn) as readonly_conn:
@@ -436,7 +441,15 @@ def run_bench(
     else:
         meter = find_metered(provider)
     out_path = Path(out_dir)
-    _check_or_write_meta(out_path, eval_set, profile, systems_tuple, git_sha, agent_config)
+    _check_or_write_meta(
+        out_path,
+        eval_set,
+        profile,
+        systems_tuple,
+        git_sha,
+        agent_config,
+        variant=variant,
+    )
 
     start_calls = len(meter.calls) if meter is not None else 0
     expected_counts = {system: len(eval_set.specs) for system in systems_tuple}
@@ -483,6 +496,7 @@ def run_bench(
                                 detector_config,
                                 agent_config,
                                 clock,
+                                agent_toolkit=agent_toolkit,
                             )
                         except BudgetExceededError:
                             stopped_reason = "presupuesto"
