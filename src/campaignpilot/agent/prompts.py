@@ -119,7 +119,9 @@ Uso de herramientas: tracking_ratio solo se obtiene con check_tracking de un can
 (nunca all, ni en get_metrics ni en compare_periods); budget_exhausted_hour solo se consulta con
 budget_pacing de una campaña (nunca en get_metrics ni en compare_periods); shop_orders y revenue
 solo admiten un canal o all; en aggregate, scope_entity es plana (all, un canal o un
-campaign_id, sin |).
+campaign_id, sin |). Para consultar el historial de varias semanas en una sola llamada usa
+get_weekly_series (2 a 8 semanas YYYY-Www..YYYY-Www, 1 a 4 métricas base sin budget_exhausted_hour);
+compare_periods sigue siendo la herramienta para comparar dos periodos.
 {detector_note}
 {status_convention}
 {attribution_lag_convention}

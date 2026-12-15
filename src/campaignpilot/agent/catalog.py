@@ -51,6 +51,7 @@ ADDITIVE_METRICS: frozenset[str] = frozenset(
 
 _CAMPAIGN_PATTERN = re.compile(r"cmp_\d{2}")
 _WEEK_PATTERN = re.compile(r"(\d{4})-W(\d{2})")
+_WEEK_RANGE_PATTERN = re.compile(r"(\d{4})-W(\d{2})\.\.(\d{4})-W(\d{2})", re.ASCII)
 _DAY_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}")
 _WEEKDAYS = frozenset({"mon", "tue", "wed", "thu", "fri", "sat", "sun"})
 _HOURS = frozenset(f"{hour:02d}" for hour in range(24))
@@ -198,6 +199,25 @@ def parse_period(period: str) -> PeriodRef:
 
 
 def parse_week_range(text: str) -> tuple[str, ...]:
-    """Valida un rango `YYYY-Www..YYYY-Www` y devuelve sus semanas ISO en orden."""
-    _ = text
-    return ()
+    """Valida un rango `YYYY-Www..YYYY-Www` de 2 a 8 semanas y devuelve sus semanas ISO en orden."""
+    match = _WEEK_RANGE_PATTERN.fullmatch(text)
+    if match is None:
+        raise ValueError(f"Rango de semanas mal formado: {text}")
+    start_year, start_week, end_year, end_week = (int(group) for group in match.groups())
+    try:
+        start_date = date.fromisocalendar(start_year, start_week, 1)
+        end_date = date.fromisocalendar(end_year, end_week, 1)
+    except ValueError as error:
+        raise ValueError(f"Semana ISO inválida en rango: {text}") from error
+    if end_date <= start_date:
+        raise ValueError(f"El rango debe incluir al menos 2 semanas en orden creciente: {text}")
+    weeks_count = ((end_date - start_date).days // 7) + 1
+    if not 2 <= weeks_count <= 8:
+        raise ValueError(f"El rango debe cubrir entre 2 y 8 semanas: {text}")
+    result: list[str] = []
+    current = start_date
+    for _ in range(weeks_count):
+        iso = current.isocalendar()
+        result.append(f"{iso.year:04d}-W{iso.week:02d}")
+        current += timedelta(days=7)
+    return tuple(result)
