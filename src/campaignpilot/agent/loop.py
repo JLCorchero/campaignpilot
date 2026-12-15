@@ -502,7 +502,7 @@ def run_agent(
             add_synthesis_trace(response, latency_ms, "sin_evidencias")
             return abstain("sin_evidencias")
 
-        report = verify(answer, ledger, campaign_channels)
+        report = verify(answer, ledger, campaign_channels, analysis_week=analysis_week)
         if report.ok:
             add_synthesis_trace(response, latency_ms, "verificado")
             return finish(answer)
