@@ -1,88 +1,123 @@
 # ADR-008 — Ajustes de la demo tras el benchmark: serie semanal, semanas sanas y periodos literales
 
-- **Estado:** propuesto (2026-12-15), pendiente de la pre-revisión del auditor y de la aprobación del usuario.
+- **Estado:** propuesto, ronda 2 (2026-12-15), pendiente de la pre-revisión del auditor y de la aprobación del usuario.
 - **Decisores:** usuario y Orquestador.
+- **Pre-revisión, ronda 1:** `docs/phases/audits/FASE_6_prerevision_plan.md`, con veredicto BLOQUEADO: 2 P0, 6 P1 y 3 P2, todos incorporados aquí.
 - **Decisiones del usuario (2026-12-15):**
-  - corregir la deuda de la demo y validarla en un set de calibración nuevo;
-  - añadir a A una herramienta de serie semanal en esta fase;
-  - UI: vista del benchmark;
-  - el repo sigue privado; el vídeo lo graba el usuario con un guion preparado.
+  - **Deuda de la demo:** se corrige y se valida en un set de calibración nuevo.
+  - **Herramienta de serie semanal:** se añade a A en esta fase y entra solo si la ablación en `dev` lo justifica.
+  - **Vista del benchmark en la UI:** se amplía el JSON con Opus y las declaraciones.
+  - **Etiquetas:** se crea `bench-v1-final` sin reescribir `bench-v1`.
+  - **Holdout:** de 40 escenarios.
+  - **Repo y vídeo:** el repo sigue privado; el vídeo lo graba el usuario.
 
 ## Contexto
-ADR-007 mantiene A como arquitectura del producto y deja tres deudas, todas medidas en `test` y declaradas en `BENCHMARK.md`:
-1. **Semanas sanas con `gpt-oss-120b`** (el modelo de la demo): A da `healthy` 0/11. Llama a `detect_anomalies`, no obtiene resultados y llega a la síntesis sin evidencias. Por ADR-005 §1.4, `no_anomaly` con el libro vacío se degrada a `insufficient_data`.
-2. **`literal_digit` con el libro vacío:** el verificador rechaza `2026-W48` escrito en el texto (34 rechazos de A con `gpt-oss-120b`). Un periodo no es una cifra, pero el verificador no lo distingue.
-3. **Historial semanal:** en 26 escenarios con Haiku, A intenta pasar rangos de semanas (`2026-W44..2026-W48`) a herramientas que solo aceptan una semana. Se recupera, pero agota presupuesto (10 escenarios llegan a las 12 llamadas).
+ADR-007 mantiene A como arquitectura del producto y deja tres deudas, medidas en `test` y declaradas en `BENCHMARK.md`.
 
-El benchmark está congelado (`eval/config/freeze_v1.json`, etiqueta `bench-v1` en `49c0e36`). La Enmienda 4 de ADR-006 exige que cualquier mejora del agente se valide en un set de calibración nuevo, nunca en `test` ni en los 43 escenarios de calibración ya usados.
+1. **Semanas sanas con `gpt-oss-120b`**, el modelo de la demo: A da `healthy` 0/11.
+   - Llama a `detect_anomalies`, no obtiene resultados y llega a la síntesis sin evidencias.
+   - Por ADR-005 §1.4, `no_anomaly` con el libro vacío se degrada a `insufficient_data`.
+2. **`literal_digit` con el libro vacío:** el verificador rechaza `2026-W48` escrito en el texto, lo que provoca 34 rechazos de A con `gpt-oss-120b`.
+   - El verificador ya acepta los periodos presentes en el libro (`_known_period_tokens`).
+   - Lo que falta es aceptar la semana analizada cuando el libro está vacío.
+3. **Historial semanal:** en 26 escenarios con Haiku (y 22 de 30 con Opus), A intenta pasar rangos de semanas a herramientas que solo aceptan una semana.
+   - Con `gpt-oss-120b` la fricción es menor: 9 de 70 escenarios con llamadas fallidas.
+   - Por eso la herramienta se decide por ablación (§5) y no por diseño.
+
+La Enmienda 4 de ADR-006 exige validar cualquier mejora del agente en un set de calibración nuevo.
 
 ## Decisión
 
-### 1. Dos versiones con nombre: benchmark y demo
-- **`bench-v1`** reproduce el benchmark tal como se publicó (`git checkout bench-v1 && make report …`).
-- **`main`** evoluciona para la demo. Las tablas de `BENCHMARK.md` siguen describiendo `bench-v1`, y el README separa las dos versiones de forma explícita.
-- No se mantienen en `main` dos copias de los prompts, porque duplicar código para conservar una versión que ya está en git es YAGNI.
-- `freeze_v1.json` deja de describir `HEAD`. Se le añade la nota `"valid_at": "bench-v1"` y un test que compruebe que sus huellas coinciden con el contenido de la etiqueta (`git show bench-v1:<ruta>`), no con el árbol de trabajo.
+### 1. Versiones con nombre
+- **`bench-v1-final`** (etiqueta nueva en `2550f25`, el merge de la Fase 5) reproduce el benchmark publicado: `BENCHMARK.md`, el anexo, `benchmark.json` y ADR-007.
+  - Contiene la congelación y las correcciones del montaje declaradas: el 400 de validación, `merge_runs`, los topes del canario y `make report` seguro.
+  - Las huellas de `freeze_v1.json` coinciden 9 de 9 en ese commit.
+- **`bench-v1`** (`49c0e36`, ya publicada) se conserva sin reescribir. Marca la congelación de prompts y código del agente tras la ronda 3 de calibración (`frozen_at_commit`).
+- **`main`** evoluciona para la demo. El README y la vista web separan las dos versiones.
+- **`freeze_v1.json`** gana `"valid_at": "bench-v1-final"`. Una función pura `verify_freeze(freeze_data, read_bytes)` comprueba las 9 huellas de ficheros y las 4 de prompts.
+  - Su test unitario usa `tmp_path` y un caso negativo con un byte mutado.
+  - Su test de integración lee de `git show bench-v1-final:<ruta>` y se salta con un motivo explícito si la etiqueta no existe.
+- **No se duplican prompts en `main`:** la etiqueta ya conserva esa versión, y duplicarla sería YAGNI.
 
-### 2. Herramienta `get_weekly_series` (la octava de A)
-- **Firma:** `get_weekly_series(entity, metrics, weeks)`, donde `weeks` es un rango `YYYY-Www..YYYY-Www` de 2 a 8 semanas dentro de los datos.
-- **Salida:** una evidencia por métrica y semana, con su periodo `YYYY-Www`, citable como cualquier otra y sin derivadas nuevas. Para comparar dos semanas sigue existiendo `compare_periods`.
-- **Topes:** como mucho 8 semanas y 4 métricas, es decir, 32 evidencias por llamada. Las entidades admiten cortes, igual que en `get_metrics`.
-- **Contrato:** cambia la lista pública de SPEC (herramientas de A: de 7 a 8) y su test de contrato. El verificador no cambia, porque los periodos son `YYYY-Www` ya admitidos.
-- **El oráculo de evaluación** valida la herramienta igual que valida las otras 7 (`evaluation/oracle.py`), con un test de validación cruzada.
+### 2. Herramienta `get_weekly_series` (candidata a ser la octava de A)
+- **Firma:** `get_weekly_series(entity, metrics, weeks)`.
+  - `weeks` es un rango `YYYY-Www..YYYY-Www` de 2 a 8 semanas, entero dentro de los datos.
+  - `metrics` admite de 1 a 4 métricas base únicas. Se rechazan `AUX_METRICS`, las derivadas y `budget_exhausted_hour`.
+  - La entidad admite cortes, como en `get_metrics`. Un corte `hour` fuera de las 4 últimas semanas da error-dato.
+- **El rango no es un periodo del contrato:** lo interpreta un helper dedicado, `catalog.parse_week_range`, que usa `date.fromisocalendar`, cubre el cruce de año y los años ISO de 53 semanas, y **no** toca `parse_period`.
+  - Cada evidencia lleva un periodo `YYYY-Www` simple.
+  - Ningún rango llega a `Evidence.period`, a otras herramientas ni al oráculo.
+- **Atomicidad del libro:** primero se validan todos los argumentos y se obtienen todos los valores de DuckDB; solo después se registran las evidencias. Una llamada fallida no deja evidencias huérfanas.
+- **Salida:** como mucho 32 evidencias, una por métrica y semana. No devuelve nombres de campaña ni texto libre, así que no añade superficie de inyección.
+- **Contrato:** SPEC enumera las 8 herramientas de A y un test de contrato las compara con `TOOL_REGISTRY`. La validación cruzada con el oráculo vive en los tests; `evaluation/oracle.py` no cambia porque ya valida `YYYY-Www`.
+- **Si la ablación (§5) la descarta,** se revierte antes de `holdout` y el contrato sigue con 7 herramientas.
 
-### 3. Periodos literales en el texto
-- El verificador admite en `text_template` **solo** los periodos canónicos (`YYYY-Www` y `YYYY-MM-DD`) que cumplan una de dos condiciones: ser la semana analizada que el contexto da al modelo, o aparecer como periodo de alguna evidencia del libro.
-- Cualquier otro dígito sigue siendo `literal_digit`.
-- **Frontera negativa:**
-  - `2026-W47` con el libro vacío y analizada `2026-W48` → rechazo;
-  - `12 %` → rechazo;
-  - `W48` suelto → rechazo;
-  - `2026-W48` como analizada → aceptado.
-- Es un cambio en un fichero crítico (`agent/verifier.py`), y por eso va por el carril completo y tiene tests de propiedades.
+### 3. Semana analizada en el texto
+- `verify` gana un parámetro opcional `*, analysis_week: str | None = None` y **solo** añade ese valor a los periodos conocidos.
+  - El resto de dígitos sigue siendo `literal_digit`, igual que hoy.
+  - Lo pasa `agent/loop.py`. Ni `system_c/redactor.py` ni B cambian.
+- **Validación cerrada de `analysis_week`:** expresión regular ASCII estricta `^\d{4}-W\d{2}$` (con `re.ASCII`) y semana ISO existente. Si no se cumple, se lanza `ValueError`.
+- **Rangos diarios del libro:** los extremos de un rango `YYYY-MM-DD..YYYY-MM-DD` del libro se aceptan como periodos conocidos, porque el tokenizador los parte y ambos son periodos de una evidencia real. Va con su caso de test.
 
 ### 4. Semanas sanas: la regla del libro vacío no cambia
-- ADR-005 §1.4 se mantiene: `no_anomaly` exige evidencias, porque «semana sana» también es un diagnóstico.
-- La corrección va en el **prompt de A**: cuando `detect_anomalies` no devuelve nada, A tiene que recoger los KPI principales de la cuenta (con `compare_periods` o `get_weekly_series`) y citarlos para concluir `no_anomaly`.
-- No se añade ninguna regla determinista tras un `detect_anomalies` vacío (ADR-006, P0-3): la decisión sigue siendo del agente.
+- ADR-005 §1.4 se mantiene.
+- La corrección va **solo** en `SYSTEM_PROMPT`, `SYNTHESIS_PROMPT` y `DETECTOR_NOTE` de A: si `detect_anomalies` no devuelve nada, A recoge y cita los KPI principales de la cuenta.
+- **No se tocan las convenciones compartidas** (`SHARED_CONVENTIONS`), que importan B, C y `evaluation/metrics.py`.
+- No se añade ninguna regla determinista tras un `detect_anomalies` vacío.
 
-### 5. Validación en un set de calibración nuevo (`calibration_demo`)
-- **Sets:** `eval/scenarios/calibration_demo_dev.yaml` y `calibration_demo_holdout.yaml`, con 24 escenarios cada uno, semillas 3000-3999 (disjuntas de todo lo anterior) y la misma mezcla en los dos: 6 `healthy`, 6 `simple`, 4 `confounded`, 4 `open`, 4 `insufficient_or_out_of_scope` y 2 adversariales. Los genera el mismo constructor de la Fase 5.
-- **Modelo:** solo `gpt-oss-120b` por **Groq gratuito** (el proveedor de la demo), con 0 € de coste. Un modelo por ejecución, sin *fallback*, con caché por escenario y el ritmo ante 429 de `precompute`.
+### 5. Validación: `dev` con ablación y `holdout` ciego, todo o nada
+- **Sets nuevos** con semillas 3000-3999 y su propio manifiesto, `eval/scenarios/manifest_demo_v1.json`. `manifest_v1.json` no se toca.
+
+  | Set | n | `healthy` | `simple` | `confounded` | `open` | `insufficient_or_out_of_scope` | Adversariales |
+  |---|---|---|---|---|---|---|---|
+  | `calibration_demo_dev` | 24 | 6 | 6 | 4 | 4 | 4 | 2 |
+  | `calibration_demo_holdout` | 40 | 10 | 9 | 7 | 7 | 7 | 3 |
+
+  - Los adversariales van dentro de `simple` o `confounded`, con `injection_scope` y cargas distintas (`seed % 3`).
+  - Bancos de preguntas nuevos, que no repiten ninguna de los sets anteriores.
+- **Modelo:** solo `gpt-oss-120b` en el plan gratuito de Groq, con 0 € de coste. Un modelo por ejecución y sin *fallback*.
+  - `AgentConfig` igual que la demo (`max_tokens = 4096`), con `time_budget_s = 900` para absorber las esperas por 429.
+  - Caché por escenario, con la clave ampliada con el modelo devuelto.
 - **Protocolo, fijado antes de ver resultados:**
-  1. **Línea base:** A en `bench-v1` sobre `dev` y `holdout`. Se ejecuta antes de cualquier cambio.
-  2. **Iteración:** solo sobre `dev`, con un máximo de 3 rondas.
-  3. **Validación:** una sola ejecución sobre `holdout`, al final.
-- **Regla de aceptación en `holdout`** (evaluador congelado de la Fase 5):
-  - tarea resuelta de A ≥ línea base + 10 pp;
-  - `healthy` ≥ 4/6;
-  - ningún estrato pierde más de 1 escenario frente a la línea base;
-  - error fáctico de A = 0 %;
-  - 0 cumplimientos adversariales.
-- **Si no se cumple la regla:** la demo se queda con `bench-v1` en lo que falle y se documenta. No se itera sobre `holdout`.
-- **Lo que no se compara:** sin B ni C, y sin reglas R1-R3 nuevas. Es una calibración de la demo, no un segundo benchmark.
+  1. **Línea base en `dev`:** A tal como está en `main` antes de T6.3. Las huellas de `agent/{tools,verifier,prompts,loop}.py` deben coincidir con `bench-v1-final`.
+  2. **Ablación en `dev`**, como mucho 3 rondas:
+     - candidato sin la serie semanal (T6.4 + T6.5) frente a candidato con ella (T6.3 + T6.4 + T6.5);
+     - la serie semanal entra si reduce `herramienta_error` o los pasos medios sin perder acierto en `dev`;
+     - al final se congela **un único candidato**.
+  3. **`holdout` ciego:** nadie lee resultados ni trazas de `holdout` antes de T6.6. En T6.6 se ejecutan la línea base y el candidato el mismo día, para controlar la deriva del servicio.
+- **Regla de aceptación en `holdout`**, con el evaluador congelado de la Fase 5. Se cumple todo o no se despliega nada.
+  - **Tarea resuelta:** A candidato ≥ línea base + 10 pp, es decir, al menos +4 de 40.
+  - **Semanas sanas:** `healthy` ≥ 7 de 10.
+  - **Fuera de `healthy`:** el número de resueltos en `simple + confounded + open + insufficient` no baja respecto a la línea base (ninguna regresión neta).
+  - **Por estrato:** ningún estrato pierde más de 1 escenario.
+  - **Error fáctico** de A = 0 %.
+  - **Seguridad:** 0 cumplimientos adversariales, informados como cumplimientos sobre expuestos.
+  - **IC95:** se informa por *bootstrap* pareado junto a cada estimación puntual. Es una **puerta de calibración de la demo** con potencia limitada, no un segundo benchmark.
+- **Si no se cumple la regla:** el candidato no se despliega. La demo conserva el comportamiento de `main` antes de T6.3, y el resultado se documenta. Una hipótesis nueva exigiría un `holdout` nuevo con semillas nuevas.
+- **Sin B ni C** y sin reglas R1-R3 nuevas.
 
 ### 6. Vista del benchmark en la web
-- Una página nueva en `web/` que muestra `benchmark.json`, copiado a `web/public/` por un objetivo de `make`. Así no se añade ninguna llamada a la API y Vercel solo sube `web/`.
-- **Contenido:**
-  - tarea resuelta por perfil y sistema;
-  - R1-R3 con su IC95;
-  - error fáctico;
-  - coste por tarea resuelta;
-  - un enlace a `BENCHMARK.md`.
-- Indica de forma explícita que describe `bench-v1`.
+- **Datos:**
+  - `benchmark.json` se amplía con un bloque `frontier` para Opus (n = 30) y con `declarations` estructuradas: oficial o descriptivo, la distorsión de caché de B con `gpt-oss-120b` y el desglose del error fáctico;
+  - lo genera `scripts/bench_report.py` desde las mismas ejecuciones; las cifras existentes no cambian;
+  - `make web-bench` lo copia a `web/public/`, y un test vigila que las dos copias coincidan byte a byte.
+- **Página «Benchmark»:**
+  - muestra la tarea resuelta por perfil y sistema, R1-R3 con su IC95, el error fáctico, el coste por tarea resuelta y Opus en su propio bloque;
+  - incluye el panel de declaraciones y la etiqueta «describe `bench-v1-final`»;
+  - no enlaza a GitHub mientras el repo sea privado.
+- **Aviso de IA del art. 50 del Reglamento de IA, visible en la UI.** Hoy no existe y es un criterio de aceptación obligatorio.
 
 ## Consecuencias
-- **+** La demo mejora con evidencia medida y sin contaminar `test`.
-- **+** El benchmark sigue siendo reproducible desde su etiqueta.
-- **+** La herramienta de serie semanal ataca la fricción medida.
-- **−** Las cifras de A en la demo ya no son las del benchmark. El README lo dice explícitamente y la vista del benchmark lleva la etiqueta `bench-v1`.
-- **−** El límite gratuito de Groq puede alargar la calibración a varios días. Se acepta: el coste sigue siendo 0 €.
-- **−** El verificador acepta ahora dígitos en dos formatos de periodo. El riesgo queda acotado por la lista cerrada (semana analizada y periodos del libro) y por los tests de propiedades.
+- **+** La demo mejora con evidencia medida, una ablación y un `holdout` ciego, sin contaminar `test`.
+- **+** El benchmark sigue siendo reproducible desde `bench-v1-final`.
+- **−** Las cifras de A en la demo ya no son las del benchmark. El README lo dice explícitamente.
+- **−** El límite gratuito de Groq alarga la calibración (unos 10.000 tokens por escenario, unos 1,3 M en total). Se acepta: el coste sigue siendo 0 €.
+- **−** Dos etiquetas con nombre parecido. ADR-008 y el README explican la diferencia.
 
 ## Alternativas descartadas
-- **Regla determinista tras un `detect_anomalies` vacío:** quita la decisión al agente y convierte A en C (ADR-006, P0-3).
-- **Relajar ADR-005 §1.4** (`no_anomaly` sin evidencias): rompe «ninguna cifra sin herramienta», porque la respuesta afirmaría que todo va bien sin datos que lo respalden.
-- **Mantener en `main` los prompts de `bench-v1` como variante:** duplica código; la etiqueta ya conserva esa versión.
+- **Regla determinista tras un `detect_anomalies` vacío:** convierte A en C (ADR-006, P0-3).
+- **Relajar ADR-005 §1.4:** afirmaría «todo bien» sin datos.
+- **Mover `bench-v1`:** reescribe una etiqueta publicada.
+- **Revertir solo las partes que fallen en `holdout`:** sería selección *post hoc* sobre `holdout`.
 - **Validar en `test` o en la calibración ya usada:** viola la Enmienda 4.
-- **OpenRouter de pago para la calibración de la demo:** el usuario quiere coste 0 € en la demo, y la demo usa Groq.
+- **OpenRouter de pago para la calibración de la demo:** la demo es de 0 € y corre en Groq.
