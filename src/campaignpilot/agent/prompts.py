@@ -137,6 +137,7 @@ SYSTEM_PROMPT = (
     .replace("{root_cause_convention}", ROOT_CAUSE_CONVENTION)
     .replace("{scale_convention}", SCALE_CONVENTION)
 )
+SYSTEM_PROMPT_NO_SERIES: str = ""
 
 
 def context_message(

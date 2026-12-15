@@ -422,6 +422,8 @@ def run_bench(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
     backoff_s: tuple[float, ...] = (5.0, 15.0, 45.0),
+    agent_toolkit: Any = None,
+    variant: str | None = None,
 ) -> BenchSummary:
     """Ejecuta el benchmark por escenario y sistema con reanudación, caché y cortes."""
     systems_tuple = _validate_run_inputs(eval_set, profile, systems)

@@ -50,6 +50,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--out", default=None)
     parser.add_argument("--cache", default="data/cache/demo_calibration")
     parser.add_argument("--min-interval", type=float, default=8.0)
+    parser.add_argument("--variant", choices=("con_serie", "sin_serie"), default="con_serie")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     full_set_name = _SET_MAP[args.set_name]

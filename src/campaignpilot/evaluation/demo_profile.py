@@ -1,12 +1,12 @@
 """Perfil de calibración de la demo (`demo_groq`) a coste 0 €."""
 
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, Literal
 
 from openai import OpenAI
 from pydantic import SecretStr
 
-from campaignpilot.agent.loop import AgentConfig
+from campaignpilot.agent.loop import AgentConfig, Toolkit
 from campaignpilot.evaluation.runner import BenchProfile
 from campaignpilot.llm.providers import LLM_HTTP_TIMEOUT_S, GroqProvider
 
@@ -97,3 +97,10 @@ def build_demo_provider(
         temperature=spec["temperature"],
         reasoning_effort=spec["reasoning_effort"],
     )
+
+
+def build_demo_toolkit(variant: Literal["con_serie", "sin_serie"]) -> Toolkit | None:
+    """Stub inicial: construye el `Toolkit` de ablación para la demo."""
+    if variant not in ("con_serie", "sin_serie"):
+        raise ValueError(f"Variante de demo desconocida: {variant}")
+    return None

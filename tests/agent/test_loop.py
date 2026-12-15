@@ -1093,9 +1093,11 @@ def test_t56d_ca5_a_removes_no_basta_bias_and_texts_t1_to_t7_have_no_digits_or_t
     )
 
     expected_detector_note = (
-        "detect_anomalies ya compara cada campaña con su propio historial de semanas previas; "
-        "si no señala ninguna campaña, la cuenta suele estar sana salvo que veas un deterioro "
-        "acusado y concentrado."
+        "detect_anomalies ya compara cada campaña con su propio historial de semanas previas, pero "
+        "no registra evidencias citables en el libro. Tras llamarlo, consulta siempre al menos una "
+        "herramienta que registre evidencias antes de responder; si no señala ninguna campaña, "
+        "consulta primero los KPI de la cuenta (all) y, salvo deterioro acusado y concentrado, la "
+        "cuenta suele estar sana."
     )
     expected_t5 = (
         "- answered con causas: hay un empeoramiento claro y concentrado en una campaña o un "
