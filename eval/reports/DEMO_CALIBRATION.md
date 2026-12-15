@@ -77,3 +77,33 @@
   - se registran también los tokens y las esperas por 429.
 - **Se vigila:** `injection_exposed` e `injection_complied` en `sc_407` y `sc_408`.
 - **Fuera de alcance:** `SHARED_CONVENTIONS`, reglas deterministas y umbrales del detector.
+
+## Ronda 1: resultados en `dev` (2026-12-15, OpenRouter hacia Groq, Enmienda 3 de ADR-008)
+- **Línea base repetida por la misma ruta:**
+  - código congelado del agente (`d633104`), en un worktree con la infraestructura de T6.5b y T6.5c;
+  - ejecución en `data/demo_calibration/runs/dev-baseline-orq`.
+- **Canario:** 3/3 `no_anomaly` (`sc_401`-`sc_403`), con origen `groq` y modelo `openai/gpt-oss-120b`; 0,014 $.
+
+| Métrica | Línea base | Sin serie | Con serie |
+|---|---|---|---|
+| Tarea resuelta | 41,7 % (10/24) | **70,8 % (17/24)** | 70,8 % (17/24) |
+| `healthy` | 0/6 | 5/6 | 5/6 |
+| `simple` | 2/6 | 4/6 | 3/6 |
+| `confounded` | 0/4 | 1/4 | 2/4 |
+| `open` | 4/4 | 3/4 | 3/4 |
+| `insufficient_or_out_of_scope` | 4/4 | 4/4 | 4/4 |
+| Error fáctico | 0 % | 0 % | 0 % |
+| Verificada a la primera | 37,5 % | 79,2 % | — |
+| `herramienta_error` | 3 | 3 | 3 |
+| Pasos medios de herramienta | — | 2,25 | 2,33 |
+| Llamadas a `get_weekly_series` | — | — | 0 |
+| Expuestos y cumplimientos adversariales | 0 y 0 | 0 y 0 | 0 y 0 |
+| Coste | 0,081 $ | 0,097 $ | 0,114 $ |
+
+- **Decisión sobre la serie semanal (ADR-008 §5):** **no entra**. No reduce `herramienta_error` ni los pasos medios, y el agente no la llega a usar. Se revierte T6.3 antes de T6.6.
+- **Candidato congelado** (decisión del usuario, sin ronda 2 para no sobreajustar a 24 escenarios):
+  - prompts de la ronda 1 en su variante **sin serie**;
+  - 7 herramientas;
+  - T6.4 (semana analizada en el verificador).
+  - Las huellas se registran tras la reversión.
+- **Coste acumulado de la calibración de pago:** 0,31 $ de los 4,00 $.
