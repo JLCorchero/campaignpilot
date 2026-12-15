@@ -34,3 +34,30 @@
 
 - **Lectura:** reproduce el patrón medido en `test`, donde A con `gpt-oss-120b` daba 47,1 %. Las semanas sanas acaban en `insufficient_data` (0/6), y la mitad de los fallos van con un rechazo del verificador.
 - **Tokens:** no se registran, porque el perfil no lleva medidor de coste.
+
+## Diagnóstico de la línea base (trazas de `dev`)
+- **Patrón dominante:** en los 13 fallos de diagnóstico y de semana sana, `gpt-oss-120b` llama **una sola vez** a `detect_anomalies` y pasa directamente a la síntesis.
+  - `detect_anomalies` no registra evidencias citables (los z no son evidencia), así que la síntesis llega con el libro vacío.
+  - El primer intento lo rechaza el verificador (`literal_digit` al escribir `2026-W48`, ya corregido en T6.4) y el reintento se abstiene con `insufficient_data`.
+- **También ocurre cuando el detector sí señala la campaña:**
+  - `sc_407` (`cmp_02`, cpc);
+  - `sc_408` (`cmp_16`, cvr);
+  - `sc_414` (`cmp_09`, ctr).
+
+  No es ceguera del detector: el agente no continúa investigando.
+- **Cuando sí continúa** (`sc_409`, `sc_410`, `sc_412` y `sc_415`), acierta con `compare_periods`, `budget_pacing`, `check_tracking` o `decompose_metric`.
+- **Preguntas abiertas** (4/4) **y fuera de alcance** (3/4): funcionan, porque el modelo va directo a `aggregate` o `get_metrics`.
+
+## Ronda 1: hipótesis (antes de ejecutar)
+- **H1 (prompt de A, `SYSTEM_PROMPT` y `DETECTOR_NOTE`):** `detect_anomalies` no produce evidencias citables. Tras llamarlo, el agente **siempre** consulta al menos una herramienta que registre evidencias antes de responder:
+  - `compare_periods`, o `get_weekly_series` en el candidato con la serie, de las campañas señaladas;
+  - o de `all` y de cada canal si no señala ninguna.
+  - *Predicción:* `healthy` pasa de 0/6 a al menos 4/6 en `dev`, y `simple` y `confounded` recuperan los casos con detección (`sc_407`, `sc_408` y `sc_414`).
+- **H2 (`SYNTHESIS_PROMPT` de A):** para `no_anomaly`, citar los KPI principales de la cuenta (`cpa`, `roas` y `conversions` de `all`) frente a la semana de referencia.
+  - *Predicción:* las semanas sanas quedan verificadas con evidencias, en lugar de degradarse por el libro vacío.
+- **T6.4** (la semana analizada en el verificador) ya está en las dos variantes: elimina el primer rechazo `literal_digit`.
+- **Ablación:** variante **sin** serie (H1 + H2 + T6.4, sin `get_weekly_series`) frente a variante **con** serie (H1 + H2 + T6.4 + T6.3), ambas en `dev`.
+- **Fuera de alcance de la ronda:**
+  - `SHARED_CONVENTIONS`;
+  - reglas deterministas tras `detect_anomalies`;
+  - umbrales del detector.
