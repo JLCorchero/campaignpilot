@@ -139,24 +139,44 @@ def test_ca1_run_bench_allows_no_metered_only_for_zero_cost_profile(tmp_path):
 
 
 def test_ca2_ast_no_eval_keys_or_bench_provider():
-    """CA-2: `demo_profile.py` y `demo_calibrate.py` no referencian claves ni proveedores eval."""
-    forbidden_tokens = (
+    """CA-2: la ruta gratuita (`build_demo_provider`) no toca claves ni proveedores de evaluación,
+    y `demo_calibrate.py` no lee claves de evaluación directamente.
+
+    Desde T6.5c, `demo_profile.py` también aloja la ruta de pago puntual
+    (`build_demo_paid_provider`, Enmienda 3 de ADR-008) y `demo_calibrate.py` la invoca con
+    `--profile demo_openrouter_groq`; por eso solo la función gratuita tiene prohibido llamarla.
+    """
+    key_tokens = (
         "EVAL_ANTHROPIC_API_KEY",
         "EVAL_OPENROUTER_API_KEY",
         "load_eval_api_key",
         "bench_provider",
     )
-    for path in (DEMO_PROFILE_PATH, DEMO_CALIBRATE_PATH):
-        source = path.read_text(encoding="utf-8")
-        tree = ast.parse(source)
-        names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)} | {
-            node.value
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        }
+    paid_tokens = ("build_profile", "build_demo_paid_provider")
+    profile_tree = ast.parse(DEMO_PROFILE_PATH.read_text(encoding="utf-8"))
+    free_path = [
+        node
+        for node in ast.walk(profile_tree)
+        if isinstance(node, ast.FunctionDef) and node.name == "build_demo_provider"
+    ]
+    assert len(free_path) == 1, "demo_profile.py debe definir build_demo_provider una sola vez"
+    calibrate_tree = ast.parse(DEMO_CALIBRATE_PATH.read_text(encoding="utf-8"))
+    checks = (
+        ("build_demo_provider", free_path[0], key_tokens + paid_tokens),
+        ("demo_calibrate.py", calibrate_tree, key_tokens),
+    )
+    for label, tree, forbidden_tokens in checks:
+        names = (
+            {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+            | {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+            | {
+                node.value
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Constant) and isinstance(node.value, str)
+            }
+        )
         for token in forbidden_tokens:
-            assert token not in names, f"{path.name} referencia {token}"
-            assert token not in source, f"{path.name} contiene {token}"
+            assert token not in names, f"{label} referencia {token}"
 
 
 def test_ca2_rejects_env_with_only_eval_api_keys():

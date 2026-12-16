@@ -14,6 +14,7 @@ import {
   buildRuleRows,
   buildTestBars,
   declarationKindLabel,
+  detailsSummary,
   paretoFrontierPath,
   paretoLayout,
   parseBenchmark,
@@ -550,4 +551,21 @@ test('CA-6 (T6.12): paretoFrontierPath devuelve null con menos de 2 puntos no do
   ]
   assert.equal(paretoFrontierPath(single, 200), null)
   assert.equal(paretoFrontierPath([], 200), null)
+})
+
+test('CA-3 (T6.13): detailsSummary lee n del test, n de la frontera y el número de declaraciones del JSON', () => {
+  const data = loadBenchmarkData()
+  assert.equal(detailsSummary(data), 'test n = 70, frontera n = 30 y 6 declaraciones')
+  const variant: BenchmarkData = {
+    ...data,
+    main: { haiku: { A: { ...data.main.haiku.A!, n: 12 } } },
+    frontier: { opus: { A: { ...data.frontier.opus.A!, n: 5 } } },
+    declarations: data.declarations.slice(0, 1),
+  }
+  assert.equal(detailsSummary(variant), 'test n = 12, frontera n = 5 y 1 declaración')
+})
+
+test('CA-3 (T6.13): detailsSummary omite la frontera si no hay datos de frontera', () => {
+  const data = loadBenchmarkData()
+  assert.equal(detailsSummary({ ...data, frontier: {}, declarations: [] }), 'test n = 70 y 0 declaraciones')
 })

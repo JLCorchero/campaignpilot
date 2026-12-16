@@ -535,6 +535,11 @@ const DECLARATION_KIND_LABELS: Record<string, string> = {
 }
 
 /** Etiqueta legible en español del tipo de declaración; si es desconocido, el propio valor. */
+/** Resumen de las tablas plegadas con los tamaños de muestra y el número de declaraciones (stub de T6.13). */
+export function detailsSummary(_data: BenchmarkData): string {
+  return ''
+}
+
 export function declarationKindLabel(kind: string): string {
   return DECLARATION_KIND_LABELS[kind] ?? kind
 }
