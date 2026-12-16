@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Mapping
+from datetime import date
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
@@ -11,6 +12,7 @@ from campaignpilot.agent.evidence import EvidenceLedger
 from campaignpilot.contracts import AgentAnswer, AnswerStatus, Channel, Evidence, Lever, RootCause
 
 _MARKER = re.compile(r"\{(ev_[0-9]+)\}")
+_ANALYSIS_WEEK_RE = re.compile(r"^\d{4}-W\d{2}$", re.ASCII)
 _NUMERIC_TOKEN = re.compile(r"(?<!\w)[\w]+(?:[|=./-][\w]+)*", re.UNICODE)
 _NUMBER_WORD = re.compile(
     r"\b(?:cero|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|"
@@ -75,6 +77,8 @@ def verify(
     answer: AgentAnswer,
     ledger: EvidenceLedger,
     campaign_channels: Mapping[str, str],
+    *,
+    analysis_week: str | None = None,
 ) -> VerificationReport:
     """Valida todas las afirmaciones y acciones sin interpretar la prosa libre."""
     issues: list[VerificationIssue] = []
@@ -82,6 +86,8 @@ def verify(
     known_bases.update(parse_entity(evidence.entity).base for evidence in ledger.entries())
     known_entities = set(known_bases)
     known_periods = _known_period_tokens(ledger)
+    if analysis_week is not None:
+        known_periods.add(_validate_analysis_week(analysis_week))
 
     def add_issue(
         code: VerificationErrorCode,
@@ -256,6 +262,15 @@ def _is_known_entity_token(token: str, known_entities: set[str]) -> bool:
     return entity.dim != "campaign" or entity.value in known_entities
 
 
+def _validate_analysis_week(analysis_week: str) -> str:
+    """Valida que la semana analizada sea una semana ISO YYYY-Www ASCII existente."""
+    if "\n" in analysis_week or _ANALYSIS_WEEK_RE.fullmatch(analysis_week) is None:
+        raise ValueError(f"Semana analizada inválida: {analysis_week!r}")
+    year_text, week_text = analysis_week.split("-W", maxsplit=1)
+    date.fromisocalendar(int(year_text), int(week_text), 1)
+    return analysis_week
+
+
 def _known_period_tokens(ledger: EvidenceLedger) -> set[str]:
     """Devuelve periodos citados en evidencias y sus componentes comparados válidos."""
     periods: set[str] = set()
@@ -267,6 +282,10 @@ def _known_period_tokens(ledger: EvidenceLedger) -> set[str]:
             except ValueError:
                 continue
             periods.add(part)
+            if ".." in part:
+                start, end = part.split("..", maxsplit=1)
+                periods.add(start)
+                periods.add(end)
     return periods
 
 

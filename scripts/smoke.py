@@ -51,6 +51,7 @@ def main() -> None:
         )
     answer = agent_layer_smoke()
     loop_smoke(answer)
+    empty_ledger_analysis_week_smoke()
     sql_agent_smoke()
     system_c_smoke()
 
@@ -274,6 +275,22 @@ def system_c_smoke() -> None:
         raise SystemExit(f"Smoke de C: respuesta no verificada ({run.degraded_reason})")
     causes = [cause.value for cause in run.answer.root_causes]
     print(f"pipeline C · estado={run.answer.status.value} · causas={causes} · verificado")
+
+
+def empty_ledger_analysis_week_smoke() -> None:
+    """Libro vacío e insufficient_data citando la semana analizada: debe quedar verificado."""
+    answer = AgentAnswer(
+        status=AnswerStatus.insufficient_data,
+        root_causes=[],
+        claims=[Claim(text_template="No hay datos suficientes en 2026-W48.", refs=[])],
+        actions=[],
+    )
+    report = verify(answer, EvidenceLedger(), {}, analysis_week="2026-W48")
+    if not report.ok:
+        raise SystemExit(
+            f"Smoke de semana analizada: el verificador rechaza la respuesta: {report}"
+        )
+    print("verificador T6.4 · libro vacío + insufficient_data en 2026-W48 · verificado")
 
 
 if __name__ == "__main__":

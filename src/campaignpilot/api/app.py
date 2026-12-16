@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
-from campaignpilot.agent.loop import run_agent
+from campaignpilot.agent.loop import AgentRun, run_agent
 from campaignpilot.agent.render import render_segments
 from campaignpilot.api.limits import LiveLimiter, client_ip
 from campaignpilot.contracts import AnswerStatus
@@ -20,6 +20,9 @@ from campaignpilot.store import load_world
 
 _LIMIT_MESSAGE = (
     "Se ha alcanzado el límite de preguntas en vivo de hoy. Prueba el modo precalculado."
+)
+_PROVIDER_LIMIT_MESSAGE = (
+    "El modelo gratuito ha agotado su cupo por ahora. Prueba el modo precalculado."
 )
 _CLOSED_LIST_MESSAGE = "El escenario solicitado no existe."
 _MISSING_PRECOMPUTED_MESSAGE = "No hay respuesta precalculada para este escenario."
@@ -36,7 +39,7 @@ class ApiConfig(BaseModel):
     scenarios_path: Path
     precomputed_dir: Path
     counter_path: Path
-    daily_limit: int = 20
+    daily_limit: int = 15
     per_ip_limit: int = 3
 
 
@@ -96,6 +99,11 @@ def response_from_run(scenario_id: str, mode: str, run: Any) -> AskResponse:
         trace=[step.model_dump(mode="json") for step in run.trace],
         degraded_reason=run.degraded_reason,
     )
+
+
+def _provider_rate_limited(run: AgentRun) -> bool:
+    """Indica si la ejecución se degradó por un 429 del proveedor (cupo agotado)."""
+    return any(step.kind == "degrade" and step.http_status == 429 for step in run.trace)
 
 
 def create_app(
@@ -163,6 +171,8 @@ def create_app(
             run = run_agent(body.question, conn, channels, provider_factory())
         finally:
             conn.close()
+        if _provider_rate_limited(run):
+            raise HTTPException(status_code=429, detail=_PROVIDER_LIMIT_MESSAGE)
         return response_from_run(body.scenario_id, "live", run)
 
     return app

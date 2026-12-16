@@ -24,7 +24,9 @@ from campaignpilot.store import load_world
 from campaignpilot.system_c.run import run_system_c
 
 _VALID_SYSTEMS = frozenset({"A", "B", "C"})
-_MODEL_IDENTITY_ERRORS = frozenset({"modelo_desconocido", "origen_distinto", "origen_desconocido"})
+_MODEL_IDENTITY_ERRORS = frozenset(
+    {"modelo_desconocido", "modelo_distinto", "origen_distinto", "origen_desconocido"}
+)
 _TRANSIENT_ERROR_TYPES = frozenset(
     {"RateLimitError", "APITimeoutError", "APIConnectionError", "InternalServerError"}
 )
@@ -61,6 +63,7 @@ class BenchProfile(BaseModel):
     route: str | None = None
     price_in: float
     price_out: float
+    zero_cost: bool = False
 
 
 class BenchSummary(BaseModel):
@@ -136,6 +139,8 @@ def load_eval_set(
     manifest_path: Path,
     set_name: str,
     subset: str | None = None,
+    *,
+    block: int | None = None,
 ) -> EvalSet:
     """Carga un set desde el manifiesto, verifica sus hashes y aplica el subconjunto."""
     manifest_file = Path(manifest_path)
@@ -163,11 +168,38 @@ def load_eval_set(
     if set_name == "calibration":
         if subset is not None:
             raise EvalSetError("El subconjunto solo está permitido con el set 'test'")
-        selected_files = ("calibration_v1.yaml", "calibration_v2.yaml", "calibration_v3.yaml")
+        if block is not None:
+            raise EvalSetError("El parámetro 'block' solo está permitido con sets de demo")
+        selected_files: tuple[str, ...] = (
+            "calibration_v1.yaml",
+            "calibration_v2.yaml",
+            "calibration_v3.yaml",
+        )
     elif set_name == "test":
         if subset not in (None, "frontier"):
             raise EvalSetError(f"Subconjunto desconocido: {subset}")
+        if block is not None:
+            raise EvalSetError("El parámetro 'block' solo está permitido con sets de demo")
         selected_files = ("test_v1.yaml",)
+    elif set_name in ("calibration_demo_dev", "calibration_demo_holdout"):
+        if subset is not None:
+            raise EvalSetError("Los sets de demo no admiten 'subset'")
+        sets_section = manifest.get("sets", {})
+        if not isinstance(sets_section, dict) or set_name not in sets_section:
+            raise EvalSetError(f"El manifiesto no contiene el set '{set_name}'")
+        set_entry = sets_section[set_name]
+        if not isinstance(set_entry, dict) or not isinstance(set_entry.get("file"), str):
+            raise EvalSetError(f"Entrada inválida en 'sets' para '{set_name}'")
+        if set_name == "calibration_demo_dev" and block is not None:
+            raise EvalSetError("El set 'calibration_demo_dev' no admite 'block'")
+        if set_name == "calibration_demo_holdout" and (
+            block is None
+            or isinstance(block, bool)
+            or not isinstance(block, int)
+            or not (0 <= block <= 3)
+        ):
+            raise EvalSetError("El set 'calibration_demo_holdout' requiere un bloque de 0 a 3")
+        selected_files = (set_entry["file"],)
     else:
         raise EvalSetError(f"Set de evaluación desconocido: {set_name}")
 
@@ -183,6 +215,17 @@ def load_eval_set(
     if subset == "frontier":
         frontier_ids = set(manifest.get("frontier_ids", []))
         specs = [spec for spec in specs if spec.scenario_id in frontier_ids]
+
+    if set_name == "calibration_demo_holdout":
+        holdout_blocks = manifest.get("holdout_blocks", [])
+        if not isinstance(holdout_blocks, list) or not (0 <= block < len(holdout_blocks)):  # type: ignore[operator]
+            raise EvalSetError("El manifiesto no contiene bloques válidos de holdout")
+        block_ids = holdout_blocks[block]  # type: ignore[index]
+        spec_by_id = {spec.scenario_id: spec for spec in specs}
+        missing_ids = [sid for sid in block_ids if sid not in spec_by_id]
+        if missing_ids:
+            raise EvalSetError(f"Faltan escenarios del bloque {block}: {missing_ids}")
+        specs = [spec_by_id[sid] for sid in block_ids]
 
     return EvalSet(
         name=set_name,
@@ -236,7 +279,7 @@ def _check_or_write_meta(
 ) -> None:
     """Escribe `run_meta.json` en el primer arranque o verifica coincidencia exacta."""
     meta_path = out_dir / "run_meta.json"
-    expected_meta = {
+    expected_meta: dict[str, Any] = {
         "profile": profile.name,
         "model": profile.model,
         "provider_name": profile.provider_name,
@@ -259,12 +302,14 @@ def _check_or_write_meta(
 
 
 def _classify_degrade(run: AgentRun) -> str | None:
-    """Clasifica si la traza contiene un fallo de identidad de modelo o transitorio."""
+    """Clasifica si la traza contiene fallo de modelo, cuota diaria o transitorio."""
     for step in run.trace:
         if step.kind != "degrade":
             continue
         if step.error_type in _MODEL_IDENTITY_ERRORS:
             return "modelo"
+        if step.error_type == "cuota_diaria":
+            return "cuota_diaria"
         if (
             step.error_type in _TRANSIENT_ERROR_TYPES
             or step.http_status in _TRANSIENT_HTTP_STATUSES
@@ -384,11 +429,25 @@ def run_bench(
 ) -> BenchSummary:
     """Ejecuta el benchmark por escenario y sistema con reanudación, caché y cortes."""
     systems_tuple = _validate_run_inputs(eval_set, profile, systems)
-    meter: MeteredProvider = find_metered(provider)
+    meter: MeteredProvider | None
+    if profile.zero_cost:
+        try:
+            meter = find_metered(provider)
+        except ValueError:
+            meter = None
+    else:
+        meter = find_metered(provider)
     out_path = Path(out_dir)
-    _check_or_write_meta(out_path, eval_set, profile, systems_tuple, git_sha, agent_config)
+    _check_or_write_meta(
+        out_path,
+        eval_set,
+        profile,
+        systems_tuple,
+        git_sha,
+        agent_config,
+    )
 
-    start_calls = len(meter.calls)
+    start_calls = len(meter.calls) if meter is not None else 0
     expected_counts = {system: len(eval_set.specs) for system in systems_tuple}
     completed_counts = {system: 0 for system in systems_tuple}
     stopped_reason: str | None = None
@@ -413,7 +472,7 @@ def run_bench(
             needles = _injection_needles(conn, spec)
             for system in pending_systems:
                 result_path = out_path / "results" / system / f"{spec.scenario_id}.json"
-                pair_start_calls = len(meter.calls)
+                pair_start_calls = len(meter.calls) if meter is not None else 0
                 attempt = 0
                 cached_provider = _find_cached(provider)
                 previous_scope = cached_provider.scope if cached_provider is not None else None
@@ -442,6 +501,9 @@ def run_bench(
                         if degrade_kind == "modelo":
                             stopped_reason = "modelo"
                             break
+                        if degrade_kind == "cuota_diaria":
+                            stopped_reason = "cuota_diaria"
+                            break
                         if degrade_kind == "proveedor":
                             if attempt < len(backoff_s):
                                 sleep(backoff_s[attempt])
@@ -450,7 +512,7 @@ def run_bench(
                             stopped_reason = "proveedor"
                             break
 
-                        pair_records = meter.calls[pair_start_calls:]
+                        pair_records = meter.calls[pair_start_calls:] if meter is not None else []
                         payload = _build_pair_payload(
                             profile=profile,
                             git_sha=git_sha,
@@ -475,7 +537,7 @@ def run_bench(
         if stopped_reason is not None:
             break
 
-    execution_records = meter.calls[start_calls:]
+    execution_records = meter.calls[start_calls:] if meter is not None else []
     summary = BenchSummary(
         completed=completed_counts,
         expected=expected_counts,

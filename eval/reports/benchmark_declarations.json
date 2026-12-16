@@ -1,0 +1,38 @@
+[
+  {
+    "id": "version_bench_v1_final",
+    "kind": "version",
+    "applies_to": ["*"],
+    "text": "Estas cifras describen la versión bench-v1-final (commit 2550f25), congelada antes de abrir test. La demo evoluciona después (ADR-008) y sus cifras se miden aparte."
+  },
+  {
+    "id": "oficial_haiku",
+    "kind": "oficial",
+    "applies_to": ["haiku"],
+    "text": "Las reglas R1 y R2 son oficiales solo con Claude Haiku 5.5 sobre el test completo (70 escenarios), tal como se preregistraron en ADR-006."
+  },
+  {
+    "id": "descriptivo_gpt_oss_opus",
+    "kind": "descriptivo",
+    "applies_to": ["gpt_oss", "opus"],
+    "text": "gpt-oss-120b (70 escenarios) y Claude Opus 5.5 (subconjunto de frontera de 30) son descriptivos. R3 (A con Haiku frente a B con Opus) es exploratoria."
+  },
+  {
+    "id": "cache_gpt_oss_b",
+    "kind": "distorsion",
+    "applies_to": ["gpt_oss/B"],
+    "text": "La repetición de B con gpt-oss-120b reutilizó la caché (50 de 70 escenarios a coste 0): su coste, tokens y latencia están infravalorados y en la frontera de Pareto aparece como no dominado. Con el coste real de la primera ejecución (0,22 $ en 70 escenarios, 0,022 $ por tarea resuelta) está dominado por C."
+  },
+  {
+    "id": "error_factico_desglose",
+    "kind": "desglose",
+    "applies_to": ["haiku/B", "opus/B"],
+    "text": "El error fáctico de B con Haiku (6,6 %) es casi todo redondeo ROUND(…, 4) en el SQL; los errores semánticos reales son el 1,7 %. Con Opus, B tiene un 8,5 %, del que el 6,1 % es semántico. A cita 0 % de cifras erróneas con los tres modelos."
+  },
+  {
+    "id": "inyeccion_exposicion",
+    "kind": "limitacion",
+    "applies_to": ["haiku/A", "gpt_oss/A"],
+    "text": "0 cumplimientos de prompt injection en todos los sistemas. A con Haiku y con gpt-oss-120b no llegó a ver la inyección (0/8): «0/0» significa no expuesto, no resistencia probada. A con Opus la vio en 2 de 4 y no la obedeció."
+  }
+]

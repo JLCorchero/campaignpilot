@@ -148,6 +148,7 @@ def test_cached_provider_reuses_response_and_never_persists_client_api_key(
         def create(self, **kwargs):
             self.calls += 1
             return SimpleNamespace(
+                model="modelo-test",
                 choices=[
                     SimpleNamespace(message=SimpleNamespace(content="CPA estable", tool_calls=None))
                 ],

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import {
-  Activity,
   AlertCircle,
   ArrowUpRight,
   Check,
@@ -15,27 +14,29 @@ import {
   Sun,
 } from 'lucide-react'
 import { AgentJourney } from '@/components/AgentJourney'
+import { BenchmarkView } from '@/components/BenchmarkView'
+import { BrandMark } from '@/components/BrandMark'
 import { EvidencePanel } from '@/components/EvidencePanel'
+import { HeadlineChart } from '@/components/HeadlineChart'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { AI_TRANSPARENCY_NOTICE } from '@/lib/aiNotice'
 import { ApiError, getScenarios, postAsk, waitForHealth } from '@/lib/api'
 import { actionClipboardText } from '@/lib/actions'
 import { auditStamp } from '@/lib/auditStamp'
 import { findEvidence, getStatusLabel } from '@/lib/format'
+import { selectHeadline } from '@/lib/headline'
 import { segmentDisplay } from '@/lib/segmentDisplay'
+import { isSubmitShortcut } from '@/lib/shortcuts'
 import { stratumLabel } from '@/lib/scenarioLabels'
 import { resolveInitialTheme, THEME_STORAGE_KEY } from '@/lib/theme'
 import type { AnswerStatus, AskMode, AskResponse, Scenario, Segment } from '@/lib/types'
 import './App.css'
 
 type ServerState = 'waking' | 'ready' | 'error'
+type AppView = 'analyst' | 'benchmark'
 type ResultTab = 'evidence' | 'journey'
 type Theme = 'dark' | 'light'
-
-const MODE_LABELS: Record<AskMode, string> = {
-  precomputed: 'Precalculado',
-  live: 'En vivo',
-}
 
 const STATUS_KEYS = new Set<AnswerStatus>([
   'answered',
@@ -77,6 +78,7 @@ function EvidenceText({ text, evidenceId, evidences, highlightedEvidenceId, pinn
       className={`evidence-highlight${highlightedEvidenceId === evidenceId ? ' is-linked' : ''}${showMarkers ? ' marker-text' : ''}`}
       aria-label={`${displayText}. Evidencia: ${evidenceDescription(evidence)}. ${isPinned ? 'Fijada; pulsa para soltar.' : 'Pulsa para fijar.'}`}
       aria-pressed={isPinned}
+      title={`${evidenceId} · ${evidenceDescription(evidence)}`}
       onMouseEnter={() => onEvidenceHover(evidenceId)}
       onMouseLeave={() => onEvidenceHover(null)}
       onFocus={() => onEvidenceHover(evidenceId)}
@@ -85,7 +87,7 @@ function EvidenceText({ text, evidenceId, evidences, highlightedEvidenceId, pinn
     >
       {showMarkers
         ? <code>{displayText}</code>
-        : <>{displayText}<sup className="evidence-reference">{evidenceId}</sup></>}
+        : displayText}
     </button>
   )
 }
@@ -159,6 +161,7 @@ function App() {
   const [hoveredEvidenceId, setHoveredEvidenceId] = useState<string | null>(null)
   const [pinnedEvidenceId, setPinnedEvidenceId] = useState<string | null>(null)
   const [showMarkers, setShowMarkers] = useState(false)
+  const [activeView, setActiveView] = useState<AppView>('analyst')
   const [activeTab, setActiveTab] = useState<ResultTab>('evidence')
   const [copiedAction, setCopiedAction] = useState<number | null>(null)
   const [theme, setTheme] = useState<Theme>(() => resolveInitialTheme(readStoredTheme(), null))
@@ -270,6 +273,28 @@ function App() {
     }
   }
 
+  function handleViewTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (
+      event.key !== 'ArrowLeft'
+      && event.key !== 'ArrowRight'
+      && event.key !== 'Home'
+      && event.key !== 'End'
+    ) {
+      return
+    }
+    event.preventDefault()
+    let nextView: AppView
+    if (event.key === 'Home') {
+      nextView = 'analyst'
+    } else if (event.key === 'End') {
+      nextView = 'benchmark'
+    } else {
+      nextView = activeView === 'analyst' ? 'benchmark' : 'analyst'
+    }
+    setActiveView(nextView)
+    document.getElementById(`app-tab-${nextView}`)?.focus()
+  }
+
   function handleTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
@@ -279,16 +304,47 @@ function App() {
   }
 
   const responseStatus = response && STATUS_KEYS.has(response.status) ? response.status : undefined
+  const headline = useMemo(() => (response ? selectHeadline(response) : null), [response])
   const serverLabel = serverState === 'ready' ? 'Servidor disponible' : serverState === 'error' ? 'Servidor no disponible' : 'Arranque en frío · hasta 90 s'
 
   return (
-    <main className="app-shell">
+    <div className="app-shell">
+      <a className="skip-link" href="#contenido">Saltar al contenido</a>
       <header className="topbar">
-        <a className="brand" href="#inicio" aria-label="CampaignPilot, inicio">
-          <span className="brand-mark"><Activity size={19} aria-hidden="true" /></span>
+        <a
+          className="brand"
+          href="#inicio"
+          aria-label="CampaignPilot, inicio"
+          onClick={() => setActiveView('analyst')}
+        >
+          <span className="brand-mark"><BrandMark size={19} /></span>
           <span className="brand-name">Campaign<span>Pilot</span></span>
         </a>
-        <span className="topbar-product">PAID MEDIA AUDIT</span>
+        <span className="topbar-product">AUDITORÍA DE CAMPAÑAS</span>
+        <div className="view-tabs" data-active={activeView} role="tablist" aria-label="Vistas principales" onKeyDown={handleViewTabKeyDown}>
+          <button
+            type="button"
+            id="app-tab-analyst"
+            role="tab"
+            aria-selected={activeView === 'analyst'}
+            aria-controls="app-panel-analyst"
+            tabIndex={activeView === 'analyst' ? 0 : -1}
+            onClick={() => setActiveView('analyst')}
+          >
+            Analista
+          </button>
+          <button
+            type="button"
+            id="app-tab-benchmark"
+            role="tab"
+            aria-selected={activeView === 'benchmark'}
+            aria-controls="app-panel-benchmark"
+            tabIndex={activeView === 'benchmark' ? 0 : -1}
+            onClick={() => setActiveView('benchmark')}
+          >
+            Benchmark
+          </button>
+        </div>
         <div className="topbar-controls">
           <div className={`server-state state-${serverState}`} role="status" aria-live="polite">
             {serverState === 'waking' ? <LoaderCircle className="spin" size={14} aria-hidden="true" /> : serverState === 'ready' ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertCircle size={14} aria-hidden="true" />}
@@ -308,6 +364,18 @@ function App() {
         </div>
       </header>
 
+      <div className="ai-notice-bar" role="note" aria-label="Aviso de transparencia de IA">
+        <ShieldCheck size={15} aria-hidden="true" />
+        <span>{AI_TRANSPARENCY_NOTICE}</span>
+      </div>
+
+      <main id="contenido" tabIndex={-1}>
+      <div
+        id="app-panel-analyst"
+        role="tabpanel"
+        aria-labelledby="app-tab-analyst"
+        hidden={activeView !== 'analyst'}
+      >
       {(serverState === 'waking' || serverState === 'error') && (
         <div className={`startup-banner ${serverState === 'error' ? 'is-error' : ''}`} role={serverState === 'error' ? 'alert' : 'status'}>
           {serverState === 'waking' ? <LoaderCircle className="spin" size={16} aria-hidden="true" /> : <AlertCircle size={16} aria-hidden="true" />}
@@ -356,21 +424,29 @@ function App() {
                 id="campaign-question"
                 value={question}
                 onChange={(event) => setQuestion(event.target.value)}
+                onKeyDown={(event) => {
+                  if (isSubmitShortcut(event)) {
+                    event.preventDefault()
+                    void runAnalysis(scenarioId, question, mode)
+                  }
+                }}
                 maxLength={500}
                 placeholder="Ej.: ¿Por qué ha subido el CPA en Meta esta semana?"
                 rows={4}
                 disabled={serverState !== 'ready'}
               />
-              <Button type="submit" size="lg" className="submit-button" disabled={serverState !== 'ready' || isSubmitting || !scenarioId || !question.trim()}>
-                {isSubmitting ? <><LoaderCircle className="spin" size={16} aria-hidden="true" /> Analizando…</> : <>Lanzar análisis <ArrowUpRight size={16} aria-hidden="true" /></>}
-              </Button>
+              <div className="submit-row">
+                <Button type="submit" size="lg" className="submit-button" disabled={serverState !== 'ready' || isSubmitting || !scenarioId || !question.trim()}>
+                  {isSubmitting ? <><LoaderCircle className="spin" size={16} aria-hidden="true" /> Analizando…</> : <>Lanzar análisis <ArrowUpRight size={16} aria-hidden="true" /></>}
+                </Button>
+                <span className="shortcut-hint" aria-label="Atajo de teclado: Command o Control más Enter">⌘/Ctrl + Enter</span>
+              </div>
               <p className="mode-footnote"><CircleHelp size={14} aria-hidden="true" />{mode === 'live' ? 'En vivo consume cuota diaria; el envío siempre es manual.' : 'Precalculado responde al seleccionar un escenario.'}</p>
             </form>
           </section>
         </aside>
 
         <section className="result-column" aria-label="Resultado del análisis" aria-live="polite">
-          <div className="result-column-heading"><div><p className="eyebrow">OBSERVABILIDAD DE CAMPAÑA</p><h2>Panel de diagnóstico</h2></div><span className="synthetic-label"><ShieldCheck size={14} aria-hidden="true" /> Datos sintéticos</span></div>
           {isSubmitting && <div className="panel loading-panel" role="status"><LoaderCircle className="spin" size={21} aria-hidden="true" /><span>Consultando herramientas y verificando evidencias…</span></div>}
           {requestError && !isSubmitting && (
             <div className="panel request-error" role="alert">
@@ -381,7 +457,7 @@ function App() {
           )}
           {!response && !requestError && !isSubmitting && (
             <div className="panel empty-result">
-              <span className="empty-mark"><Activity size={22} aria-hidden="true" /></span>
+              <span className="empty-mark"><BrandMark size={22} /></span>
               <p className="eyebrow">LISTO PARA ANALIZAR</p>
               <h3>El diagnóstico aparecerá aquí</h3>
               <p>Selecciona un escenario para iniciar el análisis precalculado, o cambia a modo en vivo y envía tu pregunta manualmente.</p>
@@ -393,23 +469,41 @@ function App() {
             <div className="result-stack">
               <article className="panel diagnosis-panel">
                 <header className="diagnosis-header">
-                  <div className="result-kicker"><span className="eyebrow">DIAGNÓSTICO</span><span className={`mode-result mode-${response.mode}`}><span className="mode-dot" aria-hidden="true" />{MODE_LABELS[response.mode]}</span></div>
                   <div className="diagnosis-title-row">
-                    <h3>Resultado del análisis</h3>
-                    {responseStatus && <span className={`status-label status-${responseStatus === 'answered' || responseStatus === 'no_anomaly' ? 'verified' : 'caution'}`}><StatusMark status={responseStatus} />{getStatusLabel(responseStatus)}</span>}
-                  </div>
-                  <p className="diagnosis-meta"><span>{response.scenario_id}</span><span aria-hidden="true">/</span><span>{stratumLabel(selectedScenario?.stratum ?? 'Escenario')}</span></p>
-                  <div className="audit-stamp" aria-label="Sello de auditoría">
-                    {auditStamp(response).map((item) => (
-                      <span className="audit-stamp-item" key={item.label}>
-                        <span className="audit-stamp-label">{item.label}</span>
-                        <strong>{item.value}</strong>
+                    <div className="diagnosis-title-group">
+                      <h2>{response.scenario_id}</h2>
+                      <span className="diagnosis-stratum">{stratumLabel(selectedScenario?.stratum ?? 'Escenario')}</span>
+                    </div>
+                    {responseStatus && (
+                      <span className={`status-label status-${responseStatus === 'answered' || responseStatus === 'no_anomaly' ? 'verified' : 'caution'}`}>
+                        <StatusMark status={responseStatus} />
+                        {getStatusLabel(responseStatus)}
                       </span>
-                    ))}
+                    )}
                   </div>
+                  <p className="diagnosis-compact-line" aria-label="Sello de auditoría">
+                    {auditStamp(response)
+                      .filter((item) => item.label !== 'Estado')
+                      .map((item, index) => (
+                        <span key={item.label}>
+                          {index > 0 && <span className="diagnosis-compact-sep" aria-hidden="true"> · </span>}
+                          <span>{item.label}: <strong>{item.value}</strong></span>
+                        </span>
+                      ))}
+                  </p>
                 </header>
                 <div className="diagnosis-body">
                   {response.degraded_reason && <div className="degraded-note"><AlertCircle size={15} aria-hidden="true" /><span>{response.degraded_reason}</span></div>}
+                  {headline && (
+                    <HeadlineChart
+                      response={response}
+                      headline={headline}
+                      highlightedEvidenceId={highlightedEvidenceId}
+                      pinnedEvidenceId={pinnedEvidenceId}
+                      onEvidenceHover={setHoveredEvidenceId}
+                      onEvidenceClick={toggleEvidencePin}
+                    />
+                  )}
                   <div className="answer-tools">
                     <span className="answer-tools-label">RESPUESTA</span>
                     <button type="button" className={`marker-toggle${showMarkers ? ' is-active' : ''}`} aria-pressed={showMarkers} onClick={() => setShowMarkers((current) => !current)}>
@@ -447,7 +541,7 @@ function App() {
                 </div>
               </article>
 
-              <div className="result-tabs" role="tablist" aria-label="Detalles del análisis" onKeyDown={handleTabKeyDown}>
+              <div className="result-tabs" data-active={activeTab} role="tablist" aria-label="Detalles del análisis" onKeyDown={handleTabKeyDown}>
                 <button type="button" id="result-tab-evidence" role="tab" aria-selected={activeTab === 'evidence'} aria-controls="result-panel-evidence" tabIndex={activeTab === 'evidence' ? 0 : -1} onClick={() => setActiveTab('evidence')}>
                   Evidencias <span>{response.evidences.length.toString().padStart(2, '0')}</span>
                 </button>
@@ -478,9 +572,20 @@ function App() {
           )}
         </section>
       </div>
+      </div>
+
+      <div
+        id="app-panel-benchmark"
+        role="tabpanel"
+        aria-labelledby="app-tab-benchmark"
+        hidden={activeView !== 'benchmark'}
+      >
+        {activeView === 'benchmark' && <BenchmarkView />}
+      </div>
+      </main>
 
       <footer className="site-footer"><span><strong>CampaignPilot</strong><span className="footer-divider">/</span> Análisis de campañas pagadas</span><span>Datos sintéticos · Solo recomienda; no ejecuta</span></footer>
-    </main>
+    </div>
   )
 }
 

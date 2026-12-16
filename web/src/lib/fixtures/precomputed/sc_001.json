@@ -1,0 +1,124 @@
+{
+  "scenario_id": "sc_001",
+  "mode": "precomputed",
+  "status": "answered",
+  "text_lines": [
+    "El CPC de Meta en 2026-W48 es 0,41 €, lo que representa un aumento del +8,2 % respecto a 2026-W47."
+  ],
+  "segments": [
+    [
+      {
+        "text": "El CPC de Meta en 2026-W48 es ",
+        "evidence_id": null
+      },
+      {
+        "text": "0,41 €",
+        "evidence_id": "ev_1"
+      },
+      {
+        "text": ", lo que representa un aumento del ",
+        "evidence_id": null
+      },
+      {
+        "text": "+8,2 %",
+        "evidence_id": "ev_4"
+      },
+      {
+        "text": " respecto a 2026-W47.",
+        "evidence_id": null
+      }
+    ]
+  ],
+  "actions": [
+    "Ajustar puja en meta (requiere aprobación humana)"
+  ],
+  "evidences": [
+    {
+      "evidence_id": "ev_1",
+      "metric": "cpc",
+      "entity": "meta",
+      "period": "2026-W48",
+      "value": 0.4122700490568989,
+      "unit": "EUR"
+    },
+    {
+      "evidence_id": "ev_4",
+      "metric": "cpc.delta_pct",
+      "entity": "meta",
+      "period": "2026-W48/2026-W47",
+      "value": 0.08224292279351954,
+      "unit": "ratio"
+    }
+  ],
+  "trace": [
+    {
+      "step": 1,
+      "kind": "tool",
+      "tool": "detect_anomalies",
+      "args": {
+        "week": "2026-W48"
+      },
+      "latency_ms": 1.2505830090958625,
+      "tokens_in": 1348,
+      "tokens_out": 56,
+      "verdict": "ok",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "error_type": null,
+      "http_status": null
+    },
+    {
+      "step": 2,
+      "kind": "tool",
+      "tool": "compare_periods",
+      "args": {
+        "current": "2026-W48",
+        "entity": "meta",
+        "metrics": [
+          "cpc"
+        ],
+        "reference": "2026-W47"
+      },
+      "latency_ms": 1.000028001726605,
+      "tokens_in": 1426,
+      "tokens_out": 66,
+      "verdict": "ok",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "error_type": null,
+      "http_status": null
+    },
+    {
+      "step": 3,
+      "kind": "tool",
+      "tool": "budget_pacing",
+      "args": {
+        "campaign_id": "cmp_06",
+        "period": "2026-W48"
+      },
+      "latency_ms": 0.9797519887797534,
+      "tokens_in": 1593,
+      "tokens_out": 99,
+      "verdict": "ok",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "error_type": null,
+      "http_status": null
+    },
+    {
+      "step": 4,
+      "kind": "synthesis",
+      "tool": null,
+      "args": null,
+      "latency_ms": 0.9465839975746349,
+      "tokens_in": 1967,
+      "tokens_out": 275,
+      "verdict": "verificado",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "error_type": null,
+      "http_status": null
+    }
+  ],
+  "degraded_reason": null
+}

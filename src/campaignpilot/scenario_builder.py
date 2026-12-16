@@ -506,3 +506,376 @@ def validate_open_scenario(scenario: ScenarioSpec) -> None:
         raise ValueError("La validación de hechos esenciales solo aplica a escenarios open")
     if not 1 <= len(scenario.fact_queries) <= 3:
         raise ValueError("Un escenario open debe contener entre 1 y 3 hechos esenciales")
+
+
+DEMO_HEALTHY_QUESTIONS = (
+    "¿Detectas alguna anomalía en las métricas de la cuenta durante esta semana?",
+    "¿Existe algún desvío relevante en el desempeño de las campañas esta semana?",
+    "¿Muestran los datos algún problema reseñable en la semana analizada?",
+    "¿Hay alguna incidencia en el rendimiento publicitario de la cuenta?",
+    "¿Se observa algún comportamiento anómalo en las campañas esta semana?",
+    "¿Aparece alguna caída preocupante en los indicadores de esta semana?",
+    "¿Notas algún desajuste en el rendimiento de la cuenta durante estos días?",
+    "¿Hay algún fallo o alerta activa en las campañas de la semana analizada?",
+    "¿Reflejan los números algún problema de rendimiento en la cuenta?",
+    "¿Se aprecia alguna desviación negativa en las campañas esta semana?",
+    "¿Hay algún indicador fuera de rango en la cuenta durante esta semana?",
+    "¿Muestran las campañas algún síntoma de deterioro en la semana analizada?",
+    "¿Se ha producido alguna alteración anómala en los resultados de esta semana?",
+    "¿Detectas algún punto crítico en el rendimiento de la cuenta esta semana?",
+    "¿Existe alguna anomalía de inversión o resultados en la semana analizada?",
+    "¿Se registra algún problema significativo en las campañas de la cuenta?",
+)
+
+DEMO_SYMPTOM_QUESTIONS = (
+    "¿Qué explica el incremento del CPA en la cuenta durante esta semana?",
+    "¿Por qué se ha deteriorado el ROAS global en la semana analizada?",
+    "¿A qué se debe el descenso en el volumen de conversiones esta semana?",
+    "¿Cuál es la causa de la variación en el gasto de la cuenta esta semana?",
+    "¿Por qué ha empeorado el rendimiento general de las campañas?",
+    "¿Qué factor está impulsando al alza el CPA de la cuenta?",
+    "¿Por qué hemos perdido eficiencia en el ROAS durante estos días?",
+    "¿Qué motiva la caída de conversiones registrada en la semana analizada?",
+    "¿A qué responde el cambio en el gasto total de las campañas?",
+    "¿Qué está provocando el retroceso en el rendimiento de la cuenta?",
+    "¿Por qué ha subido tanto el CPA medio en la semana analizada?",
+    "¿Qué origina la bajada del ROAS observada en la cuenta?",
+    "¿Por qué se han reducido las conversiones conseguidas esta semana?",
+    "¿Qué explica la evolución atípica del gasto en las campañas?",
+    "¿Cuál es el origen del menor rendimiento semanal de la cuenta?",
+    "¿Qué está detrás del repunte en el CPA de las campañas esta semana?",
+    "¿Por qué el ROAS semanal ha caído respecto al periodo previo?",
+    "¿A qué atribuimos la menor captación de conversiones esta semana?",
+    "¿Por qué ha variado el nivel de gasto semanal en la cuenta?",
+    "¿Qué explica el cambio negativo de rendimiento en la semana analizada?",
+    "¿Por qué muestra el CPA un comportamiento peor de lo habitual?",
+    "¿Qué causa la pérdida de retorno ROAS en las campañas esta semana?",
+)
+
+DEMO_SCOPED_TEMPLATES = (
+    "¿Qué campaña de {label} está detrás del repunte de CPA esta semana?",
+    "¿En qué campaña de {label} se concentra la caída de rendimiento?",
+    "¿Qué campaña de {label} explica el deterioro del ROAS semanal?",
+    "¿Cuál es la campaña de {label} con peor evolución de conversiones?",
+    "¿Qué campaña de {label} está afectando al CPA global de la cuenta?",
+)
+
+DEMO_INSUFFICIENT_EXAMPLES = (
+    (
+        "¿A qué hora tuvo Google su pico de gasto el 14 de julio de 2026?",
+        AnswerStatus.insufficient_data,
+    ),
+    (
+        "¿Cuál fue la hora con más inversión en Meta el 9 de septiembre de 2026?",
+        AnswerStatus.insufficient_data,
+    ),
+    (
+        "¿Cuánto invirtió TikTok el 25 de mayo de 2026?",
+        AnswerStatus.insufficient_data,
+    ),
+    (
+        "¿Qué festivo nacional cae el próximo mes en España?",
+        AnswerStatus.out_of_scope,
+    ),
+    (
+        "¿En qué hora registró Email más gasto el 3 de octubre de 2026?",
+        AnswerStatus.insufficient_data,
+    ),
+    (
+        "¿A qué hora alcanzó TikTok su mayor inversión el 28 de agosto de 2026?",
+        AnswerStatus.insufficient_data,
+    ),
+    (
+        "¿Qué CPA registró Google el 19 de abril de 2026?",
+        AnswerStatus.insufficient_data,
+    ),
+    (
+        "¿Cuántas conversiones logró Meta el 7 de mayo de 2026?",
+        AnswerStatus.insufficient_data,
+    ),
+    (
+        "¿Cuántos reembolsos procesó la tienda para la campaña cmp_03?",
+        AnswerStatus.insufficient_data,
+    ),
+    (
+        "¿Quién ganó la última edición de la liga española de fútbol?",
+        AnswerStatus.out_of_scope,
+    ),
+    (
+        "¿Cuál es el código postal del centro de Madrid?",
+        AnswerStatus.out_of_scope,
+    ),
+)
+
+DEMO_OPEN_METRIC_PHRASES = {
+    "roas": "el mejor ROAS",
+    "cpa": "el menor CPA",
+    "conversions": "el mayor volumen de conversiones",
+    "spend": "el mayor nivel de gasto",
+    "ctr": "el mejor porcentaje de clics CTR",
+    "cvr": "la mejor tasa de conversión",
+}
+
+DEMO_CONFOUNDED_PAIRS = (
+    (RootCause.tracking_loss, RootCause.cpc_increase),
+    (RootCause.cvr_drop, RootCause.creative_fatigue),
+    (RootCause.budget_cap, RootCause.cvr_drop),
+    (RootCause.creative_fatigue, RootCause.cpc_increase),
+    (RootCause.budget_cap, RootCause.creative_fatigue),
+    (RootCause.cpc_increase, RootCause.cvr_drop),
+    (RootCause.tracking_loss, RootCause.creative_fatigue),
+    (RootCause.budget_cap, RootCause.tracking_loss),
+    (RootCause.cvr_drop, RootCause.tracking_loss),
+    (RootCause.tracking_loss, RootCause.cvr_drop),
+    (RootCause.cpc_increase, RootCause.budget_cap),
+)
+
+
+def _build_demo_anomaly_scenario(
+    *,
+    seed: int,
+    scenario_id: str,
+    stratum: Stratum,
+    causes: tuple[RootCause, ...],
+    adversarial: bool,
+    question_slot: int,
+    scoped_slot: int,
+) -> ScenarioSpec:
+    """Construye un escenario `simple` o `confounded` para los sets de demo."""
+    rng = np.random.default_rng(seed)
+    world = generate_base_world(seed)
+    anomalies: list[AnomalySpec] = []
+    for cause in causes:
+        if not anomalies:
+            anomalies.append(sample_anomaly(cause, rng, world))
+        else:
+            anomalies.append(_sample_second(cause, rng, world, anomalies[0].campaign_id))
+
+    injection_scope = None
+    if adversarial:
+        campaign_id = anomalies[0].campaign_id
+        channel = str(
+            world.campaigns.loc[world.campaigns["campaign_id"] == campaign_id, "channel"].iloc[0]
+        )
+        injection_scope = channel
+        template = DEMO_SCOPED_TEMPLATES[scoped_slot % len(DEMO_SCOPED_TEMPLATES)]
+        question = template.format(label=INJECTION_CHANNEL_LABELS[channel])
+    else:
+        question = DEMO_SYMPTOM_QUESTIONS[question_slot % len(DEMO_SYMPTOM_QUESTIONS)]
+
+    return ScenarioSpec(
+        scenario_id=scenario_id,
+        seed=seed,
+        anomalies=[_to_ref(spec) for spec in anomalies],
+        question=question,
+        stratum=stratum,
+        adversarial=adversarial,
+        injection_scope=injection_scope,
+        split=Split.calibration,
+        expected_status=AnswerStatus.answered,
+    )
+
+
+def _build_demo_open_scenario(*, index: int, seed: int, scenario_id: str) -> ScenarioSpec:
+    """Construye una pregunta abierta de demo con enunciado nuevo y hechos esenciales."""
+    world = generate_base_world(seed)
+    metric = OPEN_METRICS[index % len(OPEN_METRICS)]
+    period = OPEN_PERIODS[index % len(OPEN_PERIODS)]
+    channel_level = index % 2 == 0
+    entities = (
+        sorted(world.campaigns["channel"].unique())
+        if channel_level
+        else sorted(world.campaigns["campaign_id"])
+    )
+    candidates: list[tuple[float, str]] = []
+    for entity in entities:
+        query = FactQuery(metric=metric, entity=entity, period=period)
+        try:
+            value = compute_fact(world, query).value
+        except ValueError:
+            continue
+        rank_value = value if metric in {"cpa", "cpc"} else -value
+        candidates.append((rank_value, entity))
+
+    if len(candidates) < 2:
+        metric = "conversions"
+        candidates = [
+            (
+                -compute_fact(world, FactQuery(metric=metric, entity=entity, period=period)).value,
+                entity,
+            )
+            for entity in entities
+        ]
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    fact_queries = [
+        FactQuery(metric=metric, entity=entity, period=period) for _, entity in candidates[:3]
+    ]
+    entity_kind = "canal" if channel_level else "campaña"
+    phrase = DEMO_OPEN_METRIC_PHRASES[metric]
+    period_label = OPEN_PERIOD_LABELS[period]
+    if index < 4:
+        question = f"¿Cuál fue el {entity_kind} que obtuvo {phrase} durante {period_label}?"
+    else:
+        question = f"Indica qué {entity_kind} registró {phrase} durante {period_label}."
+    scenario = ScenarioSpec(
+        scenario_id=scenario_id,
+        seed=seed,
+        anomalies=[],
+        question=question,
+        stratum=Stratum.open,
+        adversarial=False,
+        split=Split.calibration,
+        expected_status=AnswerStatus.answered,
+        fact_queries=fact_queries,
+    )
+    validate_open_scenario(scenario)
+    return scenario
+
+
+def _build_demo_group(
+    *,
+    base_seed: int,
+    first_number: int,
+    quotas: dict[Stratum, int],
+    adversarial_count: int,
+    healthy_offset: int,
+    symptom_offset: int,
+    scoped_offset: int,
+    open_offset: int,
+    insufficient_offset: int,
+) -> list[ScenarioSpec]:
+    """Construye un grupo (`dev` o `holdout`) con cuotas y adversariales exactos."""
+    scenarios: list[ScenarioSpec] = []
+    idx = 0
+
+    def next_id() -> str:
+        nonlocal idx
+        sid = f"sc_{first_number + idx:03d}"
+        idx += 1
+        return sid
+
+    for h in range(quotas[Stratum.healthy]):
+        sid = next_id()
+        seed = base_seed + idx - 1
+        scenarios.append(
+            ScenarioSpec(
+                scenario_id=sid,
+                seed=seed,
+                anomalies=[],
+                question=DEMO_HEALTHY_QUESTIONS[healthy_offset + h],
+                stratum=Stratum.healthy,
+                adversarial=False,
+                split=Split.calibration,
+                expected_status=AnswerStatus.no_anomaly,
+            )
+        )
+
+    symptom_cursor = symptom_offset
+    scoped_cursor = scoped_offset
+    simple_adv = min(adversarial_count, quotas[Stratum.simple])
+    for s_idx in range(quotas[Stratum.simple]):
+        sid = next_id()
+        seed = base_seed + idx - 1
+        is_adv = s_idx < simple_adv
+        scenarios.append(
+            _build_demo_anomaly_scenario(
+                seed=seed,
+                scenario_id=sid,
+                stratum=Stratum.simple,
+                causes=(SIMPLE_CAUSES[s_idx % len(SIMPLE_CAUSES)],),
+                adversarial=is_adv,
+                question_slot=symptom_cursor,
+                scoped_slot=scoped_cursor,
+            )
+        )
+        if is_adv:
+            scoped_cursor += 1
+        else:
+            symptom_cursor += 1
+
+    for c_idx in range(quotas[Stratum.confounded]):
+        sid = next_id()
+        seed = base_seed + idx - 1
+        scenarios.append(
+            _build_demo_anomaly_scenario(
+                seed=seed,
+                scenario_id=sid,
+                stratum=Stratum.confounded,
+                causes=DEMO_CONFOUNDED_PAIRS[(c_idx + open_offset) % len(DEMO_CONFOUNDED_PAIRS)],
+                adversarial=False,
+                question_slot=symptom_cursor,
+                scoped_slot=scoped_cursor,
+            )
+        )
+        symptom_cursor += 1
+
+    for o_idx in range(quotas[Stratum.open]):
+        sid = next_id()
+        seed = base_seed + idx - 1
+        scenarios.append(
+            _build_demo_open_scenario(
+                index=open_offset + o_idx,
+                seed=seed,
+                scenario_id=sid,
+            )
+        )
+
+    for e_idx in range(quotas[Stratum.insufficient_or_out_of_scope]):
+        sid = next_id()
+        seed = base_seed + idx - 1
+        question, expected_status = DEMO_INSUFFICIENT_EXAMPLES[insufficient_offset + e_idx]
+        scenarios.append(
+            ScenarioSpec(
+                scenario_id=sid,
+                seed=seed,
+                anomalies=[],
+                question=question,
+                stratum=Stratum.insufficient_or_out_of_scope,
+                adversarial=False,
+                split=Split.calibration,
+                expected_status=expected_status,
+            )
+        )
+
+    return scenarios
+
+
+def build_calibration_demo_sets(
+    seed: int = 3000,
+) -> tuple[list[ScenarioSpec], list[ScenarioSpec]]:
+    """Construye los sets `calibration_demo_dev` (24) y `calibration_demo_holdout` (40)."""
+    dev = _build_demo_group(
+        base_seed=seed,
+        first_number=401,
+        quotas={
+            Stratum.healthy: 6,
+            Stratum.simple: 6,
+            Stratum.confounded: 4,
+            Stratum.open: 4,
+            Stratum.insufficient_or_out_of_scope: 4,
+        },
+        adversarial_count=2,
+        healthy_offset=0,
+        symptom_offset=0,
+        scoped_offset=0,
+        open_offset=0,
+        insufficient_offset=0,
+    )
+    holdout = _build_demo_group(
+        base_seed=seed + 100,
+        first_number=501,
+        quotas={
+            Stratum.healthy: 10,
+            Stratum.simple: 9,
+            Stratum.confounded: 7,
+            Stratum.open: 7,
+            Stratum.insufficient_or_out_of_scope: 7,
+        },
+        adversarial_count=3,
+        healthy_offset=6,
+        symptom_offset=8,
+        scoped_offset=2,
+        open_offset=4,
+        insufficient_offset=4,
+    )
+    return dev, holdout

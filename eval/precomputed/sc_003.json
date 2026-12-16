@@ -3,7 +3,8 @@
   "mode": "precomputed",
   "status": "answered",
   "text_lines": [
-    "Meta reportó 90 conversiones en 2026-W48, mientras que la tienda registró 224 pedidos, una diferencia que coincide con una caída del ratio de tracking a 40,2 % frente a 105,8 % en la semana anterior."
+    "Meta reportó 90 conversiones en 2026-W48, mientras que la tienda registró 224 pedidos, lo que indica una discrepancia significativa.",
+    "El ratio de tracking de Meta cayó a 40,2 % en 2026-W48, una disminución del −62,0 % respecto a la semana anterior, evidenciando una pérdida de tracking."
   ],
   "segments": [
     [
@@ -24,7 +25,13 @@
         "evidence_id": "ev_4"
       },
       {
-        "text": " pedidos, una diferencia que coincide con una caída del ratio de tracking a ",
+        "text": " pedidos, lo que indica una discrepancia significativa.",
+        "evidence_id": null
+      }
+    ],
+    [
+      {
+        "text": "El ratio de tracking de Meta cayó a ",
         "evidence_id": null
       },
       {
@@ -32,15 +39,15 @@
         "evidence_id": "ev_7"
       },
       {
-        "text": " frente a ",
+        "text": " en 2026-W48, una disminución del ",
         "evidence_id": null
       },
       {
-        "text": "105,8 %",
-        "evidence_id": "ev_8"
+        "text": "−62,0 %",
+        "evidence_id": "ev_9"
       },
       {
-        "text": " en la semana anterior.",
+        "text": " respecto a la semana anterior, evidenciando una pérdida de tracking.",
         "evidence_id": null
       }
     ]
@@ -74,14 +81,6 @@
       "unit": "ratio"
     },
     {
-      "evidence_id": "ev_8",
-      "metric": "tracking_ratio",
-      "entity": "meta",
-      "period": "2026-W47",
-      "value": 1.057915057915058,
-      "unit": "ratio"
-    },
-    {
       "evidence_id": "ev_9",
       "metric": "tracking_ratio.delta_pct",
       "entity": "meta",
@@ -100,12 +99,12 @@
         "current": "2026-W48",
         "reference": "2026-W47"
       },
-      "latency_ms": 34.8565559979761,
-      "tokens_in": 1349,
+      "latency_ms": 0.5610919979517348,
+      "tokens_in": 2066,
       "tokens_out": 62,
       "verdict": "ok",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     },
@@ -114,12 +113,12 @@
       "kind": "synthesis",
       "tool": null,
       "args": null,
-      "latency_ms": 1.276769005926326,
-      "tokens_in": 2010,
-      "tokens_out": 369,
+      "latency_ms": 0.47735100088175386,
+      "tokens_in": 3348,
+      "tokens_out": 417,
       "verdict": "verificado",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     }

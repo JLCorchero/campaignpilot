@@ -16,9 +16,11 @@ from campaignpilot.evaluation.metrics import FAILURE_TAGS, ScenarioScore
 from campaignpilot.evaluation.offline_double import OfflineBenchDouble
 from campaignpilot.evaluation.report import (
     BenchReport,
+    Declaration,
     ReportError,
     RunScores,
     build_report,
+    load_declarations,
     merge_runs,
     render_markdown,
     score_run,
@@ -847,3 +849,102 @@ def test_t510_make_report_writes_the_annex_not_the_narrative() -> None:
     recipe = MAKEFILE_PATH.read_text(encoding="utf-8").split("\nreport:", 1)[1].split("\n\n", 1)[0]
     assert "--md eval/reports/BENCHMARK_ANEXO.md" in recipe
     assert getattr(bench_report, "DEFAULT_MD_PATH", None) == "eval/reports/BENCHMARK_ANEXO.md"
+
+
+# ---------------------------------------------------------------------------
+# T6.8a · benchmark.json con el bloque de frontera y las declaraciones (ADR-008 §6)
+# ---------------------------------------------------------------------------
+
+
+def _t68_runs():
+    full_ids = ["f1", "f2", "f3", "f4", "extra1", "extra2"]
+    frontier_ids = ["f1", "f2", "f3", "f4"]
+    haiku = RunScores(
+        profile="haiku",
+        model="model-haiku",
+        set_name="test",
+        subset=None,
+        systems=["A", "B", "C"],
+        git_sha="sha1",
+        set_sha256="set1",
+        scores={
+            "A": _sample_scores(full_ids, solved_fn=lambda i, _: i % 2 == 0),
+            "B": _sample_scores(full_ids, solved_fn=lambda i, _: i < 3),
+            "C": _sample_scores(full_ids, solved_fn=lambda i, _: i == 0),
+        },
+    )
+    opus = RunScores(
+        profile="opus",
+        model="model-opus",
+        set_name="test",
+        subset="frontier",
+        systems=["A", "B"],
+        git_sha="sha2",
+        set_sha256="set1",
+        scores={
+            "A": _sample_scores(frontier_ids, solved_fn=lambda i, _: True),
+            "B": _sample_scores(frontier_ids, solved_fn=lambda i, _: i != 1),
+        },
+    )
+    return [haiku, opus], frontier_ids
+
+
+def test_t68a_frontier_block_summarizes_every_profile_on_the_frontier_ids() -> None:
+    runs, frontier_ids = _t68_runs()
+    report = build_report(runs, frontier_ids)
+    assert set(report.frontier) == {"haiku", "opus"}
+    assert set(report.frontier["opus"]) == {"A", "B"}
+    assert report.frontier["opus"]["A"].n == 4
+    assert report.frontier["opus"]["B"].task_rate == pytest.approx(3 / 4)
+    # Haiku se recorta a los 4 ids de frontera (en el set completo serían 6).
+    assert report.frontier["haiku"]["A"].n == 4
+    assert report.frontier["haiku"]["A"].task_rate == pytest.approx(2 / 4)
+    assert report.main["haiku"]["A"].n == 6
+    assert "opus" not in report.main
+
+
+def test_t68a_declarations_and_official_profile_pass_through() -> None:
+    runs, frontier_ids = _t68_runs()
+    declarations = [
+        Declaration(
+            id="cache_gpt_oss_b",
+            kind="distorsion",
+            applies_to=["gpt_oss/B"],
+            text="Coste infravalorado por la caché.",
+        )
+    ]
+    report = build_report(runs, frontier_ids, declarations=declarations)
+    assert report.official_profile == "haiku"
+    assert [d.id for d in report.declarations] == ["cache_gpt_oss_b"]
+    assert build_report(runs, frontier_ids).declarations == []
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [{"id": "x", "kind": "inventado", "applies_to": [], "text": "t"}],
+        [{"id": "x", "kind": "oficial", "applies_to": [], "text": ""}],
+        [{"id": "x", "kind": "oficial", "applies_to": [], "text": "t", "extra": 1}],
+        [
+            {"id": "x", "kind": "oficial", "applies_to": [], "text": "t"},
+            {"id": "x", "kind": "oficial", "applies_to": [], "text": "u"},
+        ],
+    ],
+)
+def test_t68a_load_declarations_rejects_invalid_payloads(tmp_path: Path, payload) -> None:
+    path = tmp_path / "declarations.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ReportError):
+        load_declarations(path)
+
+
+def test_t68a_repo_declarations_file_is_valid_and_covers_the_required_topics() -> None:
+    declarations = load_declarations(ROOT / "eval/reports/benchmark_declarations.json")
+    ids = {d.id for d in declarations}
+    assert {
+        "oficial_haiku",
+        "descriptivo_gpt_oss_opus",
+        "cache_gpt_oss_b",
+        "error_factico_desglose",
+        "version_bench_v1_final",
+    } <= ids

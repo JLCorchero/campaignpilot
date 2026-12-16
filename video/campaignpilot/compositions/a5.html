@@ -1,0 +1,93 @@
+<template>
+  <style>
+    @font-face { font-family: "Instrument Serif"; src: url("assets/fonts/instrument-serif.woff2") format("woff2"); font-weight: 400; }
+    @font-face { font-family: "Geist"; src: url("assets/fonts/geist.woff2") format("woff2"); font-weight: 100 900; }
+    #root { position: absolute; inset: 0; overflow: hidden; color: #f4efe6; font-family: "Geist", sans-serif; perspective: 1600px; }
+    #a5-cam { position: absolute; inset: 0; transform-style: preserve-3d; }
+    #a5-ring { position: absolute; left: 700px; top: 280px; width: 520px; height: 520px; }
+    .a5-pt { position: absolute; font-family: ui-monospace, Menlo, monospace; font-weight: 700; white-space: nowrap; }
+    #a5-flash { position: absolute; left: 660px; top: 170px; width: 600px; height: 600px; border-radius: 50%; background: radial-gradient(circle, rgba(244, 239, 230, 0.9) 0%, rgba(255, 90, 31, 0.55) 25%, rgba(255, 90, 31, 0) 65%); }
+    #a5-lock { position: absolute; left: 0; top: 330px; width: 1920px; display: flex; justify-content: center; align-items: center; gap: 44px; }
+    #a5-mark { width: 210px; height: 210px; }
+    #a5-word { padding: 0.08em 0 0.22em; font: 400 176px/1 "Instrument Serif", serif; letter-spacing: -0.025em; }
+    #a5-word em { font-style: normal; color: #ff5a1f; }
+    .a5-line { position: absolute; left: 0; width: 1920px; text-align: center; overflow: hidden; }
+    .a5-line > span { display: inline-block; }
+    #a5-stack { top: 640px; height: 60px; font-size: 44px; color: #a69d91; }
+    #a5-url { top: 730px; height: 64px; font: 600 48px ui-monospace, Menlo, monospace; }
+  </style>
+  <div id="root" data-composition-id="a5" data-width="1920" data-height="1080">
+    <div id="a5-burst" class="clip" data-layout-ignore data-start="0" data-duration="3.2">
+      <div id="a5-cam">
+      <div class="a5-pt" style="left:1498px;top:520px;color:#ff5a1f;font-size:30px" data-z="-300">{ev_1}</div>
+      <div class="a5-pt" style="left:437px;top:826px;color:#f4efe6;font-size:37px" data-z="-89">60,24 €</div>
+      <div class="a5-pt" style="left:1037px;top:-41px;color:#ff5a1f;font-size:44px" data-z="122">{ev_2}</div>
+      <div class="a5-pt" style="left:1311px;top:813px;color:#f4efe6;font-size:51px" data-z="333">22,70 €</div>
+      <div class="a5-pt" style="left:224px;top:437px;color:#ff5a1f;font-size:32px" data-z="-156">{ev_11}</div>
+      <div class="a5-pt" style="left:1735px;top:204px;color:#f4efe6;font-size:39px" data-z="55">−166</div>
+      <div class="a5-pt" style="left:800px;top:900px;color:#ff5a1f;font-size:46px" data-z="266">{ev_19}</div>
+      <div class="a5-pt" style="left:598px;top:73px;color:#f4efe6;font-size:53px" data-z="-223">−1,10 pp</div>
+      <div class="a5-pt" style="left:1859px;top:730px;color:#f4efe6;font-size:34px" data-z="-12">77,1 %</div>
+      <div class="a5-pt" style="left:356px;top:680px;color:#ff5a1f;font-size:41px" data-z="199">{ev_N}</div>
+      <div class="a5-pt" style="left:1310px;top:42px;color:#f4efe6;font-size:48px" data-z="-290">75,7 %</div>
+      <div class="a5-pt" style="left:1258px;top:1128px;color:#f4efe6;font-size:55px" data-z="-79">+30,0 pp</div>
+      <div class="a5-pt" style="left:361px;top:298px;color:#f4efe6;font-size:36px" data-z="132">47,1 %</div>
+      <div class="a5-pt" style="left:1804px;top:401px;color:#f4efe6;font-size:43px" data-z="343">0,0 %</div>
+      <div class="a5-pt" style="left:638px;top:813px;color:#ff5a1f;font-size:50px" data-z="-146">{ev_7}</div>
+      <div class="a5-pt" style="left:866px;top:56px;color:#f4efe6;font-size:31px" data-z="65">0,0076 $</div>
+      <div class="a5-pt" style="left:1650px;top:892px;color:#22c55e;font-size:38px" data-z="276">✓</div>
+      <div class="a5-pt" style="left:362px;top:536px;color:#f4efe6;font-size:45px" data-z="-213">DuckDB</div>
+      <div class="a5-pt" style="left:1506px;top:172px;color:#ff5a1f;font-size:52px" data-z="-2">{ev_4}</div>
+      <div class="a5-pt" style="left:917px;top:1122px;color:#f4efe6;font-size:33px" data-z="209">CPA</div>
+      </div>
+      <svg id="a5-ring" viewBox="0 0 520 520" aria-hidden="true">
+        <circle cx="260" cy="260" r="210" fill="none" stroke="#211e1b" stroke-width="30" />
+        <circle id="a5-arc" cx="260" cy="260" r="210" fill="none" stroke="#ff5a1f" stroke-width="30" stroke-linecap="round" transform="rotate(-90 260 260)" pathLength="1" stroke-dasharray="1" stroke-dashoffset="0.229" />
+      </svg>
+      <div id="a5-flash"></div>
+    </div>
+    <div id="a5-lock" class="clip" data-start="2.4" data-duration="4.6">
+      <svg id="a5-mark" viewBox="0 0 48 48" aria-hidden="true">
+        <path class="a5-p" d="M14 11c-2.6 0-3.5 1.8-3.5 4.4v5c0 1.6-1.1 2.6-2.7 3.1 1.6.5 2.7 1.5 2.7 3.1v5C10.5 34.2 11.4 36 14 36" fill="none" stroke="#F4EFE6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" opacity="0" />
+        <path class="a5-p" d="M34 11c2.6 0 3.5 1.8 3.5 4.4v5c0 1.6 1.1 2.6 2.7 3.1-1.6.5-2.7 1.5-2.7 3.1v5C37.5 34.2 36.6 36 34 36" fill="none" stroke="#F4EFE6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" opacity="0" />
+        <path id="a5-pulse" d="M15 24h3.5l2.5-7 4 14 2.5-7H33" fill="none" stroke="#FF5A1F" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" opacity="0" />
+      </svg>
+      <div id="a5-word">Campaign<em>Pilot</em></div>
+    </div>
+    <div id="a5-stack" class="a5-line clip" data-start="2.4" data-duration="4.6"><span>Python · DuckDB · bucle de agente propio · demo a 0 €</span></div>
+    <div id="a5-url" class="a5-line clip" data-hold data-start="2.4" data-duration="4.6"><span>campaingpilot.vercel.app</span></div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      const pts = gsap.utils.toArray(".a5-pt");
+      // Match cut: el anillo llega del acto anterior, se cierra y colapsa
+      tl.fromTo("#a5-ring", { scale: 0.5, rotation: 0 }, { scale: 0.5, rotation: 0, duration: 0.01 }, 0);
+      tl.to("#a5-arc", { attr: { "stroke-dashoffset": 0 }, duration: 0.6, ease: "power2.out" }, 0.05);
+      tl.to("#a5-ring", { scale: 0, rotation: 200, opacity: 0, duration: 0.9, ease: "power3.in" }, 1.3);
+      // Las cifras del vídeo aparecen en profundidad y convergen al centro
+      pts.forEach((el, i) => {
+        const z = Number(el.dataset.z);
+        const cx = 960 - parseFloat(el.style.left);
+        const cy = 520 - parseFloat(el.style.top);
+        tl.fromTo(el, { opacity: 0, z: z - 400, xPercent: -50, yPercent: -50 }, { opacity: 0.9, z: z, duration: 0.7, ease: "expo.out" }, 0.1 + i * 0.025);
+        tl.to(el, { x: cx, y: cy, z: 0, scale: 0.15, opacity: 0, duration: 1.0, ease: "power3.in" }, 1.2 + (i % 5) * 0.04);
+      });
+      tl.fromTo("#a5-cam", { rotationY: -12, rotationX: 6 }, { rotationY: 10, rotationX: -4, duration: 2.4, ease: "sine.inOut" }, 0);
+      tl.fromTo("#a5-flash", { scale: 0, opacity: 0 }, { scale: 1.6, opacity: 1, duration: 0.25, ease: "power2.out" }, 2.2);
+      tl.to("#a5-flash", { scale: 3, opacity: 0, duration: 0.7, ease: "power2.out" }, 2.45);
+      // Firma
+      tl.set(".a5-p", { opacity: 1 }, 2.55);
+      tl.set("#a5-pulse", { opacity: 1 }, 2.85);
+      tl.fromTo("#a5-mark", { scale: 1.5 }, { scale: 1, duration: 0.8, ease: "expo.out" }, 2.4);
+      tl.fromTo(".a5-p", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.6, ease: "power2.inOut", stagger: 0.08 }, 2.55);
+      tl.fromTo("#a5-pulse", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.5, ease: "power3.out" }, 2.85);
+      tl.fromTo("#a5-word", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.8, ease: "power3.out" }, 3.0);
+      tl.fromTo("#a5-stack > span", { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: "expo.out" }, 3.7);
+      tl.fromTo("#a5-url > span", { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: "expo.out" }, 4.0);
+      tl.fromTo("#a5-lock", { scale: 1 }, { scale: 1.04, duration: 4.6, ease: "none" }, 2.4);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["a5"] = tl;
+    })();
+  </script>
+</template>

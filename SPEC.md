@@ -35,7 +35,7 @@
 - **Rutas:** `GET /api/health`, `GET /api/scenarios`, `POST /api/ask`. (la ruta /api/eval/summary se aplaza a la Fase 5/6).
 - **AskRequest:** `scenario_id`, `question`, `mode` (question de 1 a 500 caracteres; mode = precomputed | live; scenario_id de la lista cerrada).
 - **AskResponse:** `scenario_id`, `mode`, `status`, `text_lines`, `segments`, `actions`, `evidences`, `trace`, `degraded_reason` (evidences = solo las citadas; segments = texto troceado con el evidence_id de cada cifra).
-- **Códigos de error:** `404`, `422`, `429`, `503` (escenario fuera de lista o sin precalculado; validación; límite diario o por IP; modo en vivo sin clave de Groq). Cuerpo: un JSON con detail y el mensaje en español.
+- **Códigos de error:** `404`, `422`, `429`, `503` (escenario fuera de lista o sin precalculado; validación; límite diario o por IP, o cupo del proveedor agotado; modo en vivo sin clave de Groq). Cuerpo: un JSON con detail y el mensaje en español.
 - **Arranque:** `uvicorn --factory campaignpilot.api.main:create_production_app`; paquete del Space con `make space` (ver `deploy/DESPLIEGUE.md`).
 
 ## Contrato de datos y evidencias (desde la Fase 1)
@@ -59,6 +59,7 @@
 
 ## Capa determinista del agente A (desde la Fase 3)
 - **Paquete `campaignpilot.agent`:** `catalog`, `evidence` (`EvidenceLedger`), `tools` (7 herramientas + `TOOL_REGISTRY`), `render` y `verifier`. No importa ni `generator`, ni `scenarios`, ni `store`; recibe la conexión de DuckDB ya abierta.
+- **Herramientas de A:** `get_metrics`, `compare_periods`, `aggregate`, `decompose_metric`, `budget_pacing`, `check_tracking`, `detect_anomalies`.
 - **Métricas:** `<m>` o `<m>.<derivada>`.
   - `BASE_METRICS` es igual a `labels.METRIC_UNITS` (lo vigila un test).
   - `AUX_METRICS`: daily_budget, avg_daily_spend, aov, tracking_ratio y budget_share.
@@ -72,6 +73,8 @@
 ## Agente B, sistema C y benchmark (desde la Fase 5)
 - **Herramientas de B:** `run_sql`, `record_fact` (`sql_agent.tools.build_sql_tool_specs`; `record_fact` registra de 1 a 6 celdas devueltas por `run_sql`).
 - **Perfiles del benchmark:** `haiku`, `gpt_oss`, `opus` (ADR-006; `opus` solo con el subconjunto `frontier` y los sistemas A y B).
+- **Perfil de calibración de la demo:** `demo_groq` (ADR-008; Groq gratuito `openai/gpt-oss-120b`, solo sistema A, sets `calibration_demo_dev` y `calibration_demo_holdout`).
+- **Perfil de pago puntual de la demo (cerrado):** `demo_openrouter_groq` (Enmienda 3 de ADR-008; OpenRouter hacia Groq `openai/gpt-oss-120b`, solo sistema A, clave `EVAL_OPENROUTER_API_KEY`, tope acumulativo `DEMO_PAID_CAP_USD` de 4 $; gastó 0,68 $ en T6.5c-T6.7 y no tiene más gasto aprobado).
 - **Taxonomía de fallos:** `degradado`, `rechazo_verificador`, `sintesis_invalida`, `herramienta_error`, `sql_erroneo`, `record_fact_fallido`, `error_factico`, `abstencion_indebida`, `causa_equivocada` (`evaluation.metrics.FAILURE_TAGS`).
 - **Veredictos R1:** `A compensa`, `C basta en este set`.
 - **Veredictos R2:** `A no inferior a B`, `no se demuestra la no inferioridad de A`.

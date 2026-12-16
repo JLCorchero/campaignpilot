@@ -3,51 +3,122 @@
   "mode": "precomputed",
   "status": "answered",
   "text_lines": [
-    "El CPA de Meta ha subido porque el número de conversiones cayó −58,9 % y la razón de tracking disminuyó −62,2 %."
+    "El CPA de Meta en 2026-W48 aumentó a 60,24 € frente a 22,70 €, coincidiendo con una caída de conversiones de −166 y una disminución del CVR de −1,10 pp.",
+    "El CPC subió ligeramente a 0,47 € desde 0,43 €, lo que explica solo una parte del aumento del CPA."
   ],
   "segments": [
     [
       {
-        "text": "El CPA de Meta ha subido porque el número de conversiones cayó ",
+        "text": "El CPA de Meta en 2026-W48 aumentó a ",
         "evidence_id": null
       },
       {
-        "text": "−58,9 %",
-        "evidence_id": "ev_3"
+        "text": "60,24 €",
+        "evidence_id": "ev_1"
       },
       {
-        "text": " y la razón de tracking disminuyó ",
+        "text": " frente a ",
         "evidence_id": null
       },
       {
-        "text": "−62,2 %",
-        "evidence_id": "ev_9"
+        "text": "22,70 €",
+        "evidence_id": "ev_2"
+      },
+      {
+        "text": ", coincidiendo con una caída de conversiones de ",
+        "evidence_id": null
+      },
+      {
+        "text": "−166",
+        "evidence_id": "ev_11"
+      },
+      {
+        "text": " y una disminución del CVR de ",
+        "evidence_id": null
+      },
+      {
+        "text": "−1,10 pp",
+        "evidence_id": "ev_19"
       },
       {
         "text": ".",
         "evidence_id": null
       }
+    ],
+    [
+      {
+        "text": "El CPC subió ligeramente a ",
+        "evidence_id": null
+      },
+      {
+        "text": "0,47 €",
+        "evidence_id": "ev_13"
+      },
+      {
+        "text": " desde ",
+        "evidence_id": null
+      },
+      {
+        "text": "0,43 €",
+        "evidence_id": "ev_14"
+      },
+      {
+        "text": ", lo que explica solo una parte del aumento del CPA.",
+        "evidence_id": null
+      }
     ]
   ],
   "actions": [
-    "Revisar el tracking en meta (requiere aprobación humana)"
+    "Revisar la landing en meta (requiere aprobación humana)"
   ],
   "evidences": [
     {
-      "evidence_id": "ev_3",
-      "metric": "conversions.delta_pct",
+      "evidence_id": "ev_1",
+      "metric": "cpa",
+      "entity": "meta",
+      "period": "2026-W48",
+      "value": 60.24254912381585,
+      "unit": "EUR"
+    },
+    {
+      "evidence_id": "ev_2",
+      "metric": "cpa",
+      "entity": "meta",
+      "period": "2026-W47",
+      "value": 22.700531626083375,
+      "unit": "EUR"
+    },
+    {
+      "evidence_id": "ev_11",
+      "metric": "conversions.delta_abs",
       "entity": "meta",
       "period": "2026-W48/2026-W47",
-      "value": -0.5886524822695035,
+      "value": -166.0,
+      "unit": "count"
+    },
+    {
+      "evidence_id": "ev_19",
+      "metric": "cvr.delta_abs",
+      "entity": "meta",
+      "period": "2026-W48/2026-W47",
+      "value": -0.01102109898524935,
       "unit": "ratio"
     },
     {
-      "evidence_id": "ev_9",
-      "metric": "tracking_ratio.delta_pct",
+      "evidence_id": "ev_13",
+      "metric": "cpc",
       "entity": "meta",
-      "period": "2026-W48/2026-W47",
-      "value": -0.6221180430340184,
-      "unit": "ratio"
+      "period": "2026-W48",
+      "value": 0.46643543574707236,
+      "unit": "EUR"
+    },
+    {
+      "evidence_id": "ev_14",
+      "metric": "cpc",
+      "entity": "meta",
+      "period": "2026-W47",
+      "value": 0.42594649800755285,
+      "unit": "EUR"
     }
   ],
   "trace": [
@@ -58,44 +129,71 @@
       "args": {
         "week": "2026-W48"
       },
-      "latency_ms": 1.4023880066815764,
-      "tokens_in": 1348,
-      "tokens_out": 56,
+      "latency_ms": 0.5401939997682348,
+      "tokens_in": 3345,
+      "tokens_out": 62,
       "verdict": "ok",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     },
     {
       "step": 2,
       "kind": "tool",
-      "tool": "check_tracking",
+      "tool": "compare_periods",
       "args": {
-        "channel": "meta",
         "current": "2026-W48",
+        "entity": "meta",
+        "metrics": [
+          "cpa",
+          "roas",
+          "conversions"
+        ],
         "reference": "2026-W47"
       },
-      "latency_ms": 0.8071400079643354,
-      "tokens_in": 1555,
-      "tokens_out": 52,
+      "latency_ms": 0.4809740057680756,
+      "tokens_in": 2272,
+      "tokens_out": 74,
       "verdict": "ok",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     },
     {
       "step": 3,
+      "kind": "tool",
+      "tool": "compare_periods",
+      "args": {
+        "current": "2026-W48",
+        "entity": "meta",
+        "metrics": [
+          "cpc",
+          "cvr"
+        ],
+        "reference": "2026-W47"
+      },
+      "latency_ms": 0.5697779997717589,
+      "tokens_in": 2615,
+      "tokens_out": 75,
+      "verdict": "ok",
+      "model": "openai/gpt-oss-120b",
+      "provider": "bench_openrouter",
+      "error_type": null,
+      "http_status": null
+    },
+    {
+      "step": 4,
       "kind": "synthesis",
       "tool": null,
       "args": null,
-      "latency_ms": 0.9377999958815053,
-      "tokens_in": 2175,
-      "tokens_out": 313,
+      "latency_ms": 0.5093159998068586,
+      "tokens_in": 4276,
+      "tokens_out": 464,
       "verdict": "verificado",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     }

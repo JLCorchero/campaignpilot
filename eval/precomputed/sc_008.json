@@ -3,12 +3,12 @@
   "mode": "precomputed",
   "status": "answered",
   "text_lines": [
-    "El día viernes es el que mejor convierte Meta en 2026-W48 con 52 conversiones (17,6 % de participación)."
+    "El día de la semana con más conversiones en Meta durante 2026-W48 es el viernes con 52 conversiones."
   ],
   "segments": [
     [
       {
-        "text": "El día viernes es el que mejor convierte Meta en 2026-W48 con ",
+        "text": "El día de la semana con más conversiones en Meta durante 2026-W48 es el viernes con ",
         "evidence_id": null
       },
       {
@@ -16,15 +16,7 @@
         "evidence_id": "ev_1"
       },
       {
-        "text": " conversiones (",
-        "evidence_id": null
-      },
-      {
-        "text": "17,6 %",
-        "evidence_id": "ev_2"
-      },
-      {
-        "text": " de participación).",
+        "text": " conversiones.",
         "evidence_id": null
       }
     ]
@@ -38,14 +30,6 @@
       "period": "2026-W48",
       "value": 52.0,
       "unit": "count"
-    },
-    {
-      "evidence_id": "ev_2",
-      "metric": "conversions.share",
-      "entity": "meta|weekday=fri",
-      "period": "2026-W48",
-      "value": 0.17627118644067796,
-      "unit": "ratio"
     }
   ],
   "trace": [
@@ -59,12 +43,12 @@
         "period": "2026-W48",
         "scope_entity": "meta"
       },
-      "latency_ms": 1.323898002738133,
-      "tokens_in": 1347,
+      "latency_ms": 0.5590049986494705,
+      "tokens_in": 2064,
       "tokens_out": 85,
       "verdict": "ok",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     },
@@ -73,12 +57,12 @@
       "kind": "synthesis",
       "tool": null,
       "args": null,
-      "latency_ms": 1.0951330041280016,
-      "tokens_in": 2425,
-      "tokens_out": 291,
+      "latency_ms": 0.48699200124247,
+      "tokens_in": 3763,
+      "tokens_out": 179,
       "verdict": "verificado",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     }

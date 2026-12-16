@@ -15,3 +15,7 @@ web/dist/
 build/
 .vercel/
 .env*.local
+
+# Vídeo: entorno local de voz y renders
+video/.tts-venv/
+video/renders/

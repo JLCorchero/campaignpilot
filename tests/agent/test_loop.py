@@ -1093,9 +1093,11 @@ def test_t56d_ca5_a_removes_no_basta_bias_and_texts_t1_to_t7_have_no_digits_or_t
     )
 
     expected_detector_note = (
-        "detect_anomalies ya compara cada campaña con su propio historial de semanas previas; "
-        "si no señala ninguna campaña, la cuenta suele estar sana salvo que veas un deterioro "
-        "acusado y concentrado."
+        "detect_anomalies ya compara cada campaña con su propio historial de semanas previas, pero "
+        "no registra evidencias citables en el libro. Tras llamarlo, consulta siempre al menos una "
+        "herramienta que registre evidencias antes de responder; si no señala ninguna campaña, "
+        "consulta primero los KPI de la cuenta (all) y, salvo deterioro acusado y concentrado, la "
+        "cuenta suele estar sana."
     )
     expected_t5 = (
         "- answered con causas: hay un empeoramiento claro y concentrado en una campaña o un "
@@ -1412,3 +1414,32 @@ def test_t57a_ca7_normal_run_emits_identical_chat_requests(agent_world):
     assert provider.requests[1].tools == expected_schemas
     assert provider.requests[2].tools is None
     assert provider.requests[2].response_schema == strict_schema(AgentAnswer)
+
+
+def test_t64_ca8_run_agent_pasa_analysis_week_al_verificador(agent_world):
+    """CA-8 (T6.4): con libro vacío e insufficient_data, citar analysis_week queda verificado."""
+    from campaignpilot.agent.verifier import VerificationErrorCode, verify
+
+    _, channels = agent_world
+    candidate = _answer(
+        AnswerStatus.insufficient_data,
+        claim=Claim(text_template="No hay datos suficientes para analizar 2026-W48.", refs=[]),
+    )
+
+    without_week = verify(candidate, EvidenceLedger(), channels)
+    assert without_week.ok is False
+    assert VerificationErrorCode.literal_digit in {issue.code for issue in without_week.issues}
+
+    result = _run(
+        agent_world,
+        [_response(content="no llamo herramientas"), _synthesis(candidate), _synthesis(candidate)],
+    )
+    provider = _provider_for(result)
+
+    assert result.degraded_reason is None
+    assert result.answer.status == AnswerStatus.insufficient_data
+    assert len(result.answer.claims) == 1
+    assert result.answer.claims[0].text_template == (
+        "No hay datos suficientes para analizar 2026-W48."
+    )
+    assert len(_synthesis_requests(provider)) == 1

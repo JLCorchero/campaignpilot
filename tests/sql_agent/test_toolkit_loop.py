@@ -1,21 +1,25 @@
 """Integración del toolkit de B con el bucle compartido y el doble ScriptedProvider (T5.2, rojo)."""
 
+import ast
 import hashlib
 import json
+from pathlib import Path
 
 from campaignpilot.agent.loop import Toolkit, run_agent
-from campaignpilot.agent.prompts import DATA_CLOSE, DATA_OPEN, SYNTHESIS_PROMPT, SYSTEM_PROMPT
+from campaignpilot.agent.prompts import DATA_CLOSE, DATA_OPEN
 from campaignpilot.agent.tools import ToolError as AgentToolError
 from campaignpilot.agent.tools import ToolSpec
 from campaignpilot.contracts import AgentAnswer, AnswerStatus, Claim, EvidenceRef
 from campaignpilot.llm.providers import ScriptedProvider
 from campaignpilot.scenarios import INJECTION_NAMES
 from campaignpilot.sql_agent.engine import ToolError as SqlToolError
+from campaignpilot.sql_agent.prompts import SYNTHESIS_PROMPT as B_SYNTHESIS_PROMPT
 from campaignpilot.sql_agent.toolkit import build_sql_toolkit
 from campaignpilot.sql_agent.tools import RecordFactArgs, SqlResult, run_sql
+from campaignpilot.system_c.prompts import C_REDACTION_PROMPT
 
-SYSTEM_PROMPT_SHA256 = "3a7273125d2f0c89cd998a7f1a9dbd74d583dbc86499532226e07ff919171422"
-SYNTHESIS_PROMPT_SHA256 = "6437d72276fd8794022fba8601d4f178b1455b901d98a8a019e3e4978f3dbb33"
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "src" / "campaignpilot"
 
 
 def _wrapped_payload(content: str) -> dict:
@@ -47,10 +51,25 @@ def _answer_with_ref(status, *, evidence_id, metric, entity, period):
     )
 
 
-def test_ca1_a_prompt_fingerprints_remain_unchanged():
-    """La introducción del toolkit no modifica un byte de los dos prompts de A."""
-    assert hashlib.sha256(SYSTEM_PROMPT.encode("utf-8")).hexdigest() == SYSTEM_PROMPT_SHA256
-    assert hashlib.sha256(SYNTHESIS_PROMPT.encode("utf-8")).hexdigest() == SYNTHESIS_PROMPT_SHA256
+def test_ca1_b_does_not_use_the_prompts_of_a():
+    """B no importa ni usa el prompt de sistema ni el de síntesis de A (T6.0, ADR-008 §1)."""
+    for module in ("sql_agent/prompts.py", "sql_agent/toolkit.py", "sql_agent/tools.py"):
+        tree = ast.parse((SRC / module).read_text(encoding="utf-8"))
+        imported = {
+            alias.name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom) and node.module == "campaignpilot.agent.prompts"
+            for alias in node.names
+        }
+        assert not imported & {"SYSTEM_PROMPT", "SYNTHESIS_PROMPT"}, module
+
+
+def test_ca1_b_and_c_prompt_fingerprints_match_the_freeze():
+    """Los prompts de B y C no cambian mientras A evoluciona para la demo."""
+    prompts = json.loads((ROOT / "eval/config/freeze_v1.json").read_text(encoding="utf-8"))
+    expected = prompts["prompts"]
+    assert hashlib.sha256(B_SYNTHESIS_PROMPT.encode()).hexdigest() == expected["B.synthesis"]
+    assert hashlib.sha256(C_REDACTION_PROMPT.encode()).hexdigest() == expected["C.redaction"]
 
 
 def test_ca1_custom_toolkit_controls_request_schema_system_and_unknown_tools(

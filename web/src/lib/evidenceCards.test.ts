@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 // @ts-expect-error El tsconfig de la UI excluye tipos Node; Node 26 ejecuta el test nativamente.
 import test from 'node:test'
 import { buildEvidenceCards } from './evidenceCards.ts'
-import { loadScenario } from './testFixtures.ts'
+import { loadLivePrecomputed, loadScenario } from './testFixtures.ts'
 
 test('CA-1: construye las tarjetas esperadas para los ocho precalculados', () => {
   assert.deepEqual(buildEvidenceCards(loadScenario('sc_001')), [
@@ -73,4 +73,15 @@ test('CA-2: cada referencia de tarjeta existe en evidences y no copia valores', 
     const ids = JSON.stringify(card).match(/ev_[A-Za-z0-9_]+/g) ?? []
     assert.ok(ids.every((id) => knownIds.has(id)), `ID ajeno a la respuesta: ${ids.join(', ')}`)
   }
+})
+
+test('T6.12: toda evidencia citada tiene tarjeta, incluidas las delta_abs sin pareja (sc_007 en vivo)', () => {
+  for (const id of ['sc_001', 'sc_002', 'sc_003', 'sc_004', 'sc_005', 'sc_006', 'sc_007', 'sc_008']) {
+    const response = loadLivePrecomputed(id)
+    const used = new Set(JSON.stringify(buildEvidenceCards(response)).match(/ev_[A-Za-z0-9_]+/g) ?? [])
+    const missing = response.evidences.map((evidence) => evidence.evidence_id).filter((evidenceId) => !used.has(evidenceId))
+    assert.deepEqual(missing, [], `${id}: evidencias sin tarjeta`)
+  }
+  const cards = buildEvidenceCards(loadLivePrecomputed('sc_007'))
+  assert.deepEqual(cards.find((card) => card.type === 'deltas'), { type: 'deltas', evidenceIds: ['ev_11', 'ev_19'] })
 })

@@ -287,3 +287,21 @@ def test_t55a1_oracle_does_not_import_forbidden_layers():
         module for module in _imported_modules(oracle_path) if _matches_any(module, forbidden)
     )
     assert offending == []
+
+
+def test_t62_eval_scripts_do_not_import_generator():
+    """CA-8: `bench_*.py`, `demo_calibrate.py` y `calibrate_detector.py` no importan `generator`."""
+    scripts_dir = Path(__file__).resolve().parents[1] / "scripts"
+    eval_scripts = sorted(scripts_dir.glob("bench_*.py"))
+    for name in ("demo_calibrate.py", "calibrate_detector.py"):
+        candidate = scripts_dir / name
+        assert candidate.is_file(), f"Falta scripts/{name}"
+        eval_scripts.append(candidate)
+
+    offending = sorted(
+        f"{path.name}: {module}"
+        for path in eval_scripts
+        for module in _imported_modules(path, scripts_dir.parent)
+        if _matches_any(module, DETECTOR_FORBIDDEN_GENERATOR)
+    )
+    assert offending == []

@@ -1,0 +1,241 @@
+[
+  {
+    "name": "get_metrics",
+    "description": "Consulta métricas de una entidad durante un periodo.",
+    "parameters": {
+      "additionalProperties": false,
+      "description": "Argumentos para consultar métricas de una entidad y periodo.",
+      "properties": {
+        "entity": {
+          "minLength": 1,
+          "title": "Entity",
+          "type": "string"
+        },
+        "period": {
+          "minLength": 1,
+          "title": "Period",
+          "type": "string"
+        },
+        "metrics": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Metrics",
+          "type": "array"
+        }
+      },
+      "required": [
+        "entity",
+        "period",
+        "metrics"
+      ],
+      "title": "GetMetricsArgs",
+      "type": "object"
+    }
+  },
+  {
+    "name": "compare_periods",
+    "description": "Compara métricas entre dos periodos.",
+    "parameters": {
+      "additionalProperties": false,
+      "description": "Argumentos para comparar métricas entre dos periodos.",
+      "properties": {
+        "entity": {
+          "minLength": 1,
+          "title": "Entity",
+          "type": "string"
+        },
+        "current": {
+          "minLength": 1,
+          "title": "Current",
+          "type": "string"
+        },
+        "reference": {
+          "minLength": 1,
+          "title": "Reference",
+          "type": "string"
+        },
+        "metrics": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Metrics",
+          "type": "array"
+        }
+      },
+      "required": [
+        "entity",
+        "current",
+        "reference",
+        "metrics"
+      ],
+      "title": "ComparePeriodsArgs",
+      "type": "object"
+    }
+  },
+  {
+    "name": "aggregate",
+    "description": "Desglosa una métrica por una dimensión.",
+    "parameters": {
+      "additionalProperties": false,
+      "description": "Argumentos para desglosar una métrica por una dimensión.",
+      "properties": {
+        "scope_entity": {
+          "minLength": 1,
+          "title": "Scope Entity",
+          "type": "string"
+        },
+        "period": {
+          "minLength": 1,
+          "title": "Period",
+          "type": "string"
+        },
+        "dim": {
+          "enum": [
+            "weekday",
+            "hour",
+            "device",
+            "channel",
+            "campaign"
+          ],
+          "title": "Dim",
+          "type": "string"
+        },
+        "metric": {
+          "minLength": 1,
+          "title": "Metric",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope_entity",
+        "period",
+        "dim",
+        "metric"
+      ],
+      "title": "AggregateArgs",
+      "type": "object"
+    }
+  },
+  {
+    "name": "decompose_metric",
+    "description": "Descompone CPA o ROAS entre dos periodos.",
+    "parameters": {
+      "additionalProperties": false,
+      "description": "Argumentos para descomponer CPA o ROAS entre dos periodos.",
+      "properties": {
+        "entity": {
+          "minLength": 1,
+          "title": "Entity",
+          "type": "string"
+        },
+        "current": {
+          "minLength": 1,
+          "title": "Current",
+          "type": "string"
+        },
+        "reference": {
+          "minLength": 1,
+          "title": "Reference",
+          "type": "string"
+        },
+        "metric": {
+          "enum": [
+            "cpa",
+            "roas"
+          ],
+          "title": "Metric",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity",
+        "current",
+        "reference",
+        "metric"
+      ],
+      "title": "DecomposeMetricArgs",
+      "type": "object"
+    }
+  },
+  {
+    "name": "budget_pacing",
+    "description": "Revisa el presupuesto y el ritmo de gasto de una campaña.",
+    "parameters": {
+      "additionalProperties": false,
+      "description": "Argumentos para revisar el ritmo de gasto de una campaña.",
+      "properties": {
+        "campaign_id": {
+          "minLength": 1,
+          "title": "Campaign Id",
+          "type": "string"
+        },
+        "period": {
+          "minLength": 1,
+          "title": "Period",
+          "type": "string"
+        }
+      },
+      "required": [
+        "campaign_id",
+        "period"
+      ],
+      "title": "BudgetPacingArgs",
+      "type": "object"
+    }
+  },
+  {
+    "name": "check_tracking",
+    "description": "Compara conversiones publicitarias y pedidos de tienda.",
+    "parameters": {
+      "additionalProperties": false,
+      "description": "Argumentos para comparar conversiones de plataforma y pedidos de tienda.",
+      "properties": {
+        "channel": {
+          "minLength": 1,
+          "title": "Channel",
+          "type": "string"
+        },
+        "current": {
+          "minLength": 1,
+          "title": "Current",
+          "type": "string"
+        },
+        "reference": {
+          "minLength": 1,
+          "title": "Reference",
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "current",
+        "reference"
+      ],
+      "title": "CheckTrackingArgs",
+      "type": "object"
+    }
+  },
+  {
+    "name": "detect_anomalies",
+    "description": "Detecta campañas anómalas en una semana ISO.",
+    "parameters": {
+      "additionalProperties": false,
+      "description": "Argumentos para ejecutar el detector en una semana ISO.",
+      "properties": {
+        "week": {
+          "minLength": 1,
+          "title": "Week",
+          "type": "string"
+        }
+      },
+      "required": [
+        "week"
+      ],
+      "title": "DetectAnomaliesArgs",
+      "type": "object"
+    }
+  }
+]

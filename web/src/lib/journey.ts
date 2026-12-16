@@ -6,30 +6,30 @@ export interface JourneyToolStep {
   argsSummary: string
   verdict: string | null
   error: string | null
-  latencyLabel: string
+  latencyLabel: string | null
 }
 
 export interface JourneyVerifierAttempt {
   verdict: string | null
   retried: boolean
-  latencyLabel: string
+  latencyLabel: string | null
 }
 
 export interface Journey {
-  question: { latencyLabel: string }
+  question: { latencyLabel: string | null }
   tools: JourneyToolStep[]
-  evidence: { evidenceIds: string[]; latencyLabel: string }
+  evidence: { evidenceIds: string[]; latencyLabel: string | null }
   verifier: JourneyVerifierAttempt[]
   answer: {
     status: AskResponse['status']
     degradedReason: string | null
     actionCount: number
-    latencyLabel: string
+    latencyLabel: string | null
   }
 }
 
-function latencyLabel(response: AskResponse, milliseconds: number | null | undefined): string {
-  if (response.mode === 'precomputed') return 'caché'
+function latencyLabel(response: AskResponse, milliseconds: number | null | undefined): string | null {
+  if (response.mode === 'precomputed') return null
   return `${Math.round(milliseconds ?? 0)} ms`
 }
 

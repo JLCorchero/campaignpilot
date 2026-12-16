@@ -2,10 +2,52 @@
   "scenario_id": "sc_005",
   "mode": "precomputed",
   "status": "insufficient_data",
-  "text_lines": [],
-  "segments": [],
+  "text_lines": [
+    "El CTR de la campaña cmp_08 en 2026-W48 es 1,00 %, con una caída del −14,6 % respecto a 2026-W47, pero no se dispone de evidencia de que las impresiones se mantengan estables."
+  ],
+  "segments": [
+    [
+      {
+        "text": "El CTR de la campaña cmp_08 en 2026-W48 es ",
+        "evidence_id": null
+      },
+      {
+        "text": "1,00 %",
+        "evidence_id": "ev_25"
+      },
+      {
+        "text": ", con una caída del ",
+        "evidence_id": null
+      },
+      {
+        "text": "−14,6 %",
+        "evidence_id": "ev_28"
+      },
+      {
+        "text": " respecto a 2026-W47, pero no se dispone de evidencia de que las impresiones se mantengan estables.",
+        "evidence_id": null
+      }
+    ]
+  ],
   "actions": [],
-  "evidences": [],
+  "evidences": [
+    {
+      "evidence_id": "ev_25",
+      "metric": "ctr",
+      "entity": "cmp_08",
+      "period": "2026-W48",
+      "value": 0.009955594393123372,
+      "unit": "ratio"
+    },
+    {
+      "evidence_id": "ev_28",
+      "metric": "ctr.delta_pct",
+      "entity": "cmp_08",
+      "period": "2026-W48/2026-W47",
+      "value": -0.14618616088894681,
+      "unit": "ratio"
+    }
+  ],
   "trace": [
     {
       "step": 1,
@@ -14,40 +56,66 @@
       "args": {
         "week": "2026-W48"
       },
-      "latency_ms": 0.9608569962438196,
-      "tokens_in": 1348,
-      "tokens_out": 53,
+      "latency_ms": 0.6032410019543022,
+      "tokens_in": 3095,
+      "tokens_out": 57,
       "verdict": "ok",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     },
     {
       "step": 2,
-      "kind": "synthesis",
-      "tool": null,
-      "args": null,
-      "latency_ms": 0.7878879987401888,
-      "tokens_in": 1452,
-      "tokens_out": 93,
-      "verdict": "no_verificado",
+      "kind": "tool",
+      "tool": "aggregate",
+      "args": {
+        "dim": "hour",
+        "metric": "ctr",
+        "period": "2026-W48",
+        "scope_entity": "cmp_08"
+      },
+      "latency_ms": 0.4994120026822202,
+      "tokens_in": 2121,
+      "tokens_out": 60,
+      "verdict": "ok",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     },
     {
       "step": 3,
+      "kind": "tool",
+      "tool": "compare_periods",
+      "args": {
+        "current": "2026-W48",
+        "entity": "cmp_08",
+        "metrics": [
+          "ctr"
+        ],
+        "reference": "2026-W47"
+      },
+      "latency_ms": 0.6771049957023934,
+      "tokens_in": 3270,
+      "tokens_out": 57,
+      "verdict": "ok",
+      "model": "openai/gpt-oss-120b",
+      "provider": "bench_openrouter",
+      "error_type": null,
+      "http_status": null
+    },
+    {
+      "step": 4,
       "kind": "synthesis",
       "tool": null,
       "args": null,
-      "latency_ms": 0.8194080000976101,
-      "tokens_in": 1517,
-      "tokens_out": 91,
+      "latency_ms": 0.549636002688203,
+      "tokens_in": 5244,
+      "tokens_out": 285,
       "verdict": "verificado",
       "model": "openai/gpt-oss-120b",
-      "provider": "groq",
+      "provider": "bench_openrouter",
       "error_type": null,
       "http_status": null
     }

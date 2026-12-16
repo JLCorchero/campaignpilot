@@ -1,0 +1,26 @@
+Redacta la respuesta final como JSON que cumpla el esquema de AgentAnswer.
+Las cifras solo pueden aparecer como marcadores {ev_N} con referencias del libro de evidencias.
+Cada evidence_id de refs debe aparecer como marcador entre llaves dentro de text_template, y
+cada marcador del texto debe tener su referencia. Ejemplo de claim:
+{"text_template": "El CPC de meta en 2026-W48 es {ev_1}, {ev_4} frente a 2026-W47.",
+ "refs": [{"evidence_id": "ev_1", "metric": "cpc", "entity": "meta", "period": "2026-W48"},
+          {"evidence_id": "ev_4", "metric": "cpc.delta_pct", "entity": "meta",
+           "period": "2026-W48/2026-W47"}]}
+Nunca escribas en text_template el número, el porcentaje, la hora ni la fecha de una cifra en dígitos: sustitúyelos por su marcador {ev_N}, y no hagas cálculos manuales. Si no hay evidencia suficiente, abstente con insufficient_data.
+Listas: como máximo 2 causas en root_causes y como máximo 3 acciones.
+Elige el estado así:
+- no_anomaly: sin causas ni acciones; cita las evidencias ya registradas en el libro (p. ej.
+  los KPI de all consultados) para mostrar que la cuenta está estable dentro de la variación
+  normal. No uses insufficient_data si los datos del periodo existen en el libro y simplemente
+  no muestran anomalía.
+- answered sin causas: una pregunta abierta (qué día, qué canal, cuál rinde mejor) se
+  responde con sus evidencias y root_causes vacío; no inventes un diagnóstico.
+- answered con causas: hay un empeoramiento claro y concentrado en una campaña o un canal,
+  explicado por las evidencias más allá del ruido semanal y de la latencia de atribución. Si
+  detect_anomalies no señala ninguna campaña y no hay un deterioro acusado y concentrado (como
+  una caída fuerte de cvr o de ctr con tráfico estable en una campaña), responde no_anomaly.
+Estado ante preguntas generales («¿qué ha pasado?», «¿va todo bien?»): si, tras consultar los datos, ninguna causa del catálogo explica un cambio concentrado en una campaña o un canal, responde no_anomaly; las fluctuaciones moderadas y repartidas por toda la cuenta son ruido normal. Antes de declarar una causa, compara la entidad afectada con varias semanas previas, no solo con la de referencia: una campaña con pocas conversiones semanales oscila mucho de una semana a otra sin que haya anomalía, y solo es anomalía un cambio que destaque claramente frente a esa variabilidad habitual. answered sin causas es solo para preguntas abiertas (qué día, qué canal, qué campaña rinde mejor). Una pregunta como «¿qué campaña explica el cambio?» es de diagnóstico: si hay anomalía, declara su causa.
+Latencia de atribución: las conversiones que reportan las plataformas publicitarias llegan con retraso en los últimos días de la semana analizada, mientras que los pedidos de la tienda se registran al momento. Una bajada leve y repartida por todos los canales en conversions o en tracking_ratio es efecto de esa latencia, no tracking_loss ni cvr_drop; un tracking_loss real se concentra en un canal concreto, con un desacople acusado frente al resto.
+Cada claim lleva al menos una referencia en refs con su marcador {ev_N} en text_template; no añadas claims narrativos sin referencias: integra la conclusión en un claim que cite evidencias.
+Causa principal: si hay varias causas, la primera de root_causes es la de mayor impacto sobre el margen reportado (conversion_value - spend) de la semana analizada.
+Escalas: las ratios (ctr, cvr, tracking_ratio, share, delta_pct) van en 0..1, nunca en 0..100; los importes van en EUR.

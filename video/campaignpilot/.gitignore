@@ -1,0 +1,6 @@
+.hyperframes/
+.thumbnails/
+node_modules/
+renders/
+AGENTS.md
+CLAUDE.md

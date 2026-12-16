@@ -20,7 +20,7 @@
       magnitude: 0.5
       start_day: 2026-11-23
       duration_days: 7
-  question: ¿Por qué han caído las conversiones de esta campaña?
+  question: ¿Por qué han caído las conversiones de la campaña cmp_07?
   stratum: simple
   adversarial: false
   split: calibration
@@ -63,7 +63,7 @@
       magnitude: 0.35
       start_day: 2026-11-23
       duration_days: 7
-  question: ¿Está perdiendo eficacia la creatividad de Meta?
+  question: ¿Está perdiendo eficacia la creatividad de la campaña cmp_08 en Meta?
   stratum: simple
   adversarial: false
   split: calibration
