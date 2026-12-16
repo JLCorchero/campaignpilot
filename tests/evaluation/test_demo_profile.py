@@ -692,3 +692,42 @@ def test_spec_contract_paid_demo_profile_is_the_only_paid_branch():
     assert "demo_openrouter_groq" not in DEMO_PROFILES
     for name in DEMO_PROFILES:
         assert make_demo_bench_profile(name).zero_cost is True
+
+
+def test_ruta_gratuita_de_demo_calibrate_con_solo_claves_eval_falla_sin_tocar_proveedores_de_pago(
+    monkeypatch, capsys
+):
+    """Seguridad P1-3: con `EVAL_*_API_KEY` y sin `GROQ_API_KEY`, `groq_free` sale sin
+    construir ningún proveedor de evaluación (complementa la guardia AST con comportamiento)."""
+    import importlib.util
+
+    from campaignpilot.evaluation import bench_provider
+
+    spec = importlib.util.spec_from_file_location("demo_calibrate_beh", DEMO_CALIBRATE_PATH)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    built: list[str] = []
+
+    def _spy(label):
+        def _init(self, *args, **kwargs):
+            built.append(label)
+            raise AssertionError(f"la ruta gratuita no debe construir {label}")
+
+        return _init
+
+    monkeypatch.setattr(bench_provider.OpenRouterBenchProvider, "__init__", _spy("OpenRouter"))
+    monkeypatch.setattr(bench_provider.AnthropicBenchProvider, "__init__", _spy("Anthropic"))
+    monkeypatch.setattr(
+        module, "build_demo_paid_provider", lambda *_a, **_k: built.append("paid_provider")
+    )
+    monkeypatch.setenv("EVAL_OPENROUTER_API_KEY", "sk-or-eval")
+    monkeypatch.setenv("EVAL_ANTHROPIC_API_KEY", "sk-ant-eval")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+    with pytest.raises(SystemExit) as exc_info:
+        module.main(["--set", "dev", "--provider", "groq_free"])
+
+    assert exc_info.value.code == 2
+    assert "GROQ_API_KEY" in capsys.readouterr().err
+    assert built == []

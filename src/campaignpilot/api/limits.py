@@ -38,6 +38,11 @@ def _valid_state(state: Any) -> bool:
     )
 
 
+def ip_key(salt: bytes, day: str, ip: str) -> str:
+    """Stub de T-SEC: seudónimo de la IP."""
+    return ip
+
+
 class LiveLimiter:
     """Contador diario y por IP persistido en JSON."""
 
@@ -47,7 +52,9 @@ class LiveLimiter:
         daily_limit: int = 20,
         per_ip_limit: int = 3,
         today: Callable[[], date] = date.today,
+        salt: bytes | None = None,
     ) -> None:
+        self.salt = salt if salt is not None else b""
         self.path = path
         self.daily_limit = daily_limit
         self.per_ip_limit = per_ip_limit

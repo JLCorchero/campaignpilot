@@ -1,6 +1,7 @@
 """Contrato de los límites en vivo y de la IP cliente (T4.3, Entrega 1: pruebas en rojo)."""
 
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 import pytest
 from starlette.requests import Request
 
-from campaignpilot.api.limits import LiveLimiter, client_ip
+from campaignpilot.api.limits import LiveLimiter, client_ip, ip_key
 
 _DAY = date(2026, 12, 12)
 
@@ -82,15 +83,52 @@ def test_contador_persiste_en_el_fichero_entre_instancias(tmp_path):
     assert _limiter(path, clock, daily_limit=2).try_acquire("c") is False
 
 
-def test_fichero_guarda_fecha_total_y_contador_por_ip(tmp_path):
+def test_fichero_guarda_fecha_total_y_contador_por_ip_seudonimizada(tmp_path):
+    """Seguridad P1-2: el fichero guarda la IP como HMAC con sal del proceso, nunca en claro."""
     path = tmp_path / "contador.json"
-    assert _limiter(path, _Clock()).try_acquire("1.1.1.1") is True
-    assert path.exists()
-    assert json.loads(path.read_text(encoding="utf-8")) == {
+    salt = b"s" * 32
+    limiter = LiveLimiter(path, today=_Clock(), salt=salt)
+    assert limiter.try_acquire("1.1.1.1") is True
+    raw = path.read_text(encoding="utf-8")
+    assert "1.1.1.1" not in raw
+    assert json.loads(raw) == {
         "date": "2026-12-12",
         "total": 1,
-        "per_ip": {"1.1.1.1": 1},
+        "per_ip": {ip_key(salt, "2026-12-12", "1.1.1.1"): 1},
     }
+
+
+def test_ip_key_es_hmac_corto_estable_y_depende_de_dia_sal_e_ip():
+    """Seguridad P1-2: 16 hex, determinista y distinto al cambiar día, sal o IP."""
+    salt = b"s" * 32
+    key = ip_key(salt, "2026-12-12", "1.1.1.1")
+    assert re.fullmatch(r"[0-9a-f]{16}", key)
+    assert key == ip_key(salt, "2026-12-12", "1.1.1.1")
+    assert key != ip_key(salt, "2026-12-13", "1.1.1.1")
+    assert key != ip_key(b"t" * 32, "2026-12-12", "1.1.1.1")
+    assert key != ip_key(salt, "2026-12-12", "1.1.1.2")
+
+
+def test_la_sal_por_defecto_es_aleatoria_y_comun_a_las_instancias_del_proceso(tmp_path):
+    """La sal no está en el código: dos instancias del proceso cuentan la misma IP juntas."""
+    path = tmp_path / "contador.json"
+    first = _limiter(path, _Clock(), per_ip_limit=1)
+    second = _limiter(path, _Clock(), per_ip_limit=1)
+    assert first.salt == second.salt
+    assert len(first.salt) >= 32
+    assert first.try_acquire("9.9.9.9") is True
+    assert second.try_acquire("9.9.9.9") is False
+
+
+def test_con_otra_sal_la_ip_no_se_reconoce_pero_el_total_diario_se_mantiene(tmp_path):
+    """Frontera: un reinicio (sal nueva) no vincula la IP anterior; el cupo diario sigue."""
+    path = tmp_path / "contador.json"
+    clock = _Clock()
+    before = LiveLimiter(path, daily_limit=2, per_ip_limit=1, today=clock, salt=b"a" * 32)
+    after = LiveLimiter(path, daily_limit=2, per_ip_limit=1, today=clock, salt=b"b" * 32)
+    assert before.try_acquire("1.1.1.1") is True
+    assert after.try_acquire("1.1.1.1") is True
+    assert after.try_acquire("2.2.2.2") is False
 
 
 def test_contador_se_reinicia_al_cambiar_de_dia(tmp_path):
