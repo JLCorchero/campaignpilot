@@ -74,6 +74,7 @@
 - **Herramientas de B:** `run_sql`, `record_fact` (`sql_agent.tools.build_sql_tool_specs`; `record_fact` registra de 1 a 6 celdas devueltas por `run_sql`).
 - **Perfiles del benchmark:** `haiku`, `gpt_oss`, `opus` (ADR-006; `opus` solo con el subconjunto `frontier` y los sistemas A y B).
 - **Perfil de calibración de la demo:** `demo_groq` (ADR-008; Groq gratuito `openai/gpt-oss-120b`, solo sistema A, sets `calibration_demo_dev` y `calibration_demo_holdout`).
+- **Perfil de pago puntual de la demo (cerrado):** `demo_openrouter_groq` (Enmienda 3 de ADR-008; OpenRouter hacia Groq `openai/gpt-oss-120b`, solo sistema A, clave `EVAL_OPENROUTER_API_KEY`, tope acumulativo `DEMO_PAID_CAP_USD` de 4 $; gastó 0,68 $ en T6.5c-T6.7 y no tiene más gasto aprobado).
 - **Taxonomía de fallos:** `degradado`, `rechazo_verificador`, `sintesis_invalida`, `herramienta_error`, `sql_erroneo`, `record_fact_fallido`, `error_factico`, `abstencion_indebida`, `causa_equivocada` (`evaluation.metrics.FAILURE_TAGS`).
 - **Veredictos R1:** `A compensa`, `C basta en este set`.
 - **Veredictos R2:** `A no inferior a B`, `no se demuestra la no inferioridad de A`.

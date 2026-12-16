@@ -13,6 +13,7 @@ from campaignpilot.detector import load_detector_config
 from campaignpilot.evaluation.canary import _PROFILE_SETTINGS
 from campaignpilot.evaluation.demo_profile import (
     DEMO_AGENT_CONFIG,
+    DEMO_PAID_CAP_USD,
     DEMO_PROFILES,
     build_demo_provider,
     make_demo_bench_profile,
@@ -673,3 +674,21 @@ def test_ca8_demo_calibrate_exits_zero_with_spanish_message_on_daily_quota(
     assert "Cupo diario de Groq agotado: reanuda cuando se recargue" in captured.out
     assert "864" in captured.out
     assert "el progreso está en la caché" in captured.out
+
+
+def test_spec_contract_paid_demo_profile_is_the_only_paid_branch():
+    """P2-4 (auditoría de la Fase 6): SPEC documenta el único perfil de pago de la demo."""
+    spec_text = SPEC_PATH.read_text(encoding="utf-8")
+    lines = [
+        line
+        for line in spec_text.splitlines()
+        if line.strip().startswith("- **Perfil de pago puntual de la demo (cerrado):**")
+    ]
+    assert len(lines) == 1
+    assert "`demo_openrouter_groq`" in lines[0]
+    assert "4 $" in lines[0] and DEMO_PAID_CAP_USD == 4.0
+    paid = make_demo_bench_profile("demo_openrouter_groq")
+    assert paid.zero_cost is False and paid.route == "groq"
+    assert "demo_openrouter_groq" not in DEMO_PROFILES
+    for name in DEMO_PROFILES:
+        assert make_demo_bench_profile(name).zero_cost is True
