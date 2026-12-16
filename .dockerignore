@@ -6,3 +6,4 @@ tests/
 .worker_reports/
 build/
 .git/
+src/campaignpilot/evaluation/
