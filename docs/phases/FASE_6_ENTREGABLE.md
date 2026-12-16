@@ -3,7 +3,7 @@
 - **Rama:** `fase-6-cierre`
 - **Plan y decisiones:** `docs/superpowers/plans/2026-12-15-fase-6-cierre.md` y ADR-008 (aceptado el 2026-12-15, con las Enmiendas 1-4).
 - **Pre-revisiones del auditor:** `audits/FASE_6_prerevision_plan.md`, `audits/FASE_6_prerevision_plan_r2.md`, `audits/UI_preplan_neon.md`, `audits/T6.5_cuota_rpd_neon.md` y `audits/T6.5_ronda1_hipotesis_neon.md`.
-- **Condición de terminado:** UI completa, README con RGPD y Reglamento de IA, y vídeo → **cumplida**, con la grabación de 2 minutos con voz en off pendiente del usuario (guion en `docs/video/GUION.md`).
+- **Condición de terminado:** UI completa, README con RGPD y Reglamento de IA, y vídeo → **cumplida**. El vídeo es el reel de 48 s para LinkedIn; el usuario decidió (2026-12-16) no grabar el de 2 minutos, y `docs/video/GUION.md` queda solo como referencia.
 
 ## Resultado en una línea
 La demo gratuita (Groq, `gpt-oss-120b`) pasa de abstenerse en las semanas sanas a aprobar el `holdout` ciego: **70,0 % frente a 42,5 % de la línea base** (+27,5 pp, IC95 [+12,5; +42,5]), `healthy` 9/10 y error fáctico 0 %. El benchmark `bench-v1-final` no se toca.
@@ -21,7 +21,7 @@ La demo gratuita (Groq, `gpt-oss-120b`) pasa de abstenerse en las semanas sanas 
 | T6.7 | 8 precalculados nuevos (7 con diagnóstico); en vivo, 15 preguntas al día y 429 si el proveedor agota su cupo; API desplegada en el Space | `140d489`, `7ad7389`, `c504d41`, `01fa80b` |
 | T6.8a-b | `benchmark.json` con frontera por perfil y declaraciones; pestaña Benchmark con el aviso del art. 50 | `1e0c814` → `a0d08e3`; `e6025b6` → `b7a25de`, `c80d459` |
 | T6.9 | README: demo, arquitectura, benchmark, reproducción, coste, RGPD y Reglamento de IA | `a353c72` |
-| T6.10 | Guion del vídeo de 2 minutos | `7956b8d` |
+| T6.10 | Guion del vídeo de 2 minutos (sustituido por el reel de 48 s) | `7956b8d` |
 | T6.11-T6.12 | Pulido visual de la UI: Pareto en SVG, veredictos, anillo, barras A/B/C, evidencias legibles y cifras subrayadas | `185231c` → `d055852`; `176d8d8` → `77d5cd4`, `74086ca` |
 | Vídeo | Reel de 48 s en HyperFrames y reel de 48 s en Remotion (MP4 final renderizado, fuera de git) con cifras reales | `2e5a9b8`; `39ac006` → `919cea7` |
 
@@ -35,7 +35,6 @@ La demo gratuita (Groq, `gpt-oss-120b`) pasa de abstenerse en las semanas sanas 
 - Contrato de SPEC de la Fase 6: las 7 herramientas de A (`tests/agent/test_spec_contract_tools.py`), el perfil `demo_groq` separado de los de evaluación (`tests/evaluation/test_demo_profile.py`, CA-7) y los códigos de error de la API (`tests/api/test_spec_contract.py`).
 
 ## Pendiente fuera del código
-- Grabar el vídeo de 2 minutos con voz en off siguiendo `docs/video/GUION.md`.
 - Cierre público híbrido (archivo de `AGENTS.md` y `MEMORY.md` en Obsidian y `AGENTS.md` público mínimo), cuando el usuario decida hacer público el repo.
 
 ## Deuda conocida
