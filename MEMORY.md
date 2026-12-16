@@ -6,12 +6,12 @@
 
 ## 1. Foto actual
 - **Última actualización:** 2026-12-16
-- **Fase activa:** cierre de la Fase 6 en la rama `fase-6-cierre`. Todos los tickets T6.0-T6.12 commiteados; entregable en `docs/phases/FASE_6_ENTREGABLE.md`. Fases 0-5 fusionadas en `main` (Fase 5 en `2550f25`).
+- **Fase activa:** ninguna. Fases 0-6 cerradas y fusionadas en `main` (Fase 6 en `fae611a`, 2026-12-16). Queda el cierre público del repo (AGENTS.md §5), que se consulta al usuario antes.
 - **Producción:** API en el Space de HF `JLCorchero/campaignpilot-api` (ya con el candidato de T6.6 y los límites de T6.7); web en `https://campaingpilot.vercel.app` (Vercel publica desde `main`, así que la UI de T6.8-T6.12 sale al fusionar).
-- **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; el `origin` local aún apunta a `CPilot` y GitHub redirige). `main` subida en `2550f25`, con la etiqueta `bench-v1` (`49c0e36`). La etiqueta `bench-v1-final` se sube en 5D.
+- **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; el `origin` local aún apunta a `CPilot` y GitHub redirige). `main` subida en `fae611a`, con las etiquetas `bench-v1` (`49c0e36`) y `bench-v1-final`.
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0. Registro de la auditoría de la Fase 6 (P1-2): `7ad7389`, `140d489` y `c80d459` se commitearon sin `test(...)` en rojo previo; se cubrió después (`tests/test_precompute.py`). Rojo previo también en commits de UI sin ticket.
-- **Siguiente acción:** 5D (merge y push de `main` y de la etiqueta `bench-v1-final` con visto bueno, comprobación en vivo de Vercel y del Space, notas de Obsidian). 5B hecha (`docs/phases/audits/FASE_6_auditoria.md`, aprobado con condiciones) y sus condiciones cerradas en T6.13 y 5C.
+- **Siguiente acción:** cierre público cuando el usuario lo decida. Comprobado en vivo el 2026-12-16: Vercel sirve la UI de la Fase 6 y el Space responde (`/api/health` y precalculado de `sc_007`).
 - **Demo calibrada (ADR-008, Enmienda 4):** `holdout` 70,0 % frente a 42,5 % (+27,5 pp, IC95 [+12,5; +42,5]), `healthy` 9/10, error fáctico 0 %. Gasto de OpenRouter 0,68 $ de 4 $ (0,65 $ de calibración y 0,035 $ de precalculados). La serie semanal (T6.3) quedó descartada y revertida (T6.5d); A sigue con 7 herramientas.
 - **Vídeo:** dos reels de 48 s con cifras reales: HyperFrames (`video/campaignpilot`) y Remotion (`video/campaignpilot-remotion`, transiciones de remocn MIT, sin sonido). Los MP4 viven fuera de git (`renders/` y `out/`). El reel de 48 s es el vídeo del proyecto: el usuario descartó el de 2 minutos (2026-12-16).
 - **Implementador B:** Gemini 4 Hydrogen `gemini-4-hydrogen-medium` en Antigravity (decidido por el usuario el 2026-12-13).
@@ -34,7 +34,7 @@
 |---|---|
 | 0-4 | Cerradas y fusionadas |
 | 5 | Cerrada y fusionada (2026-12-14) |
-| 6 | Cierre (5A-5C hechos; falta 5D) |
+| 6 | Cerrada y fusionada (2026-12-16) |
 
 ## 5. Hallazgos abiertos (deuda documentada)
 - **Detector (ADR-004):** τ = 3,5 congelado; es ciego ante caídas de CVR y `sc_005` queda como `xfail` estricto.
