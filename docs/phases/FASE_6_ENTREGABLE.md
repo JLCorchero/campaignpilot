@@ -1,8 +1,8 @@
 # Fase 6 — Entregable: demo calibrada, UI completa, README y vídeo
 
 - **Rama:** `fase-6-cierre`
-- **Plan y decisiones:** `docs/superpowers/plans/2026-12-15-fase-6-cierre.md` y ADR-008 (aceptado el 2026-12-15, con las Enmiendas 1-4).
-- **Pre-revisiones del auditor:** `audits/FASE_6_prerevision_plan.md`, `audits/FASE_6_prerevision_plan_r2.md`, `audits/UI_preplan_neon.md`, `audits/T6.5_cuota_rpd_neon.md` y `audits/T6.5_ronda1_hipotesis_neon.md`.
+- **Plan y decisiones:** plan de fase interno y ADR-008 (aceptado el 2026-12-15, con las Enmiendas 1-4).
+- **Pre-revisiones del auditor:** informes internos, no publicados.
 - **Condición de terminado:** UI completa, README con RGPD y Reglamento de IA, y vídeo → **cumplida**. El vídeo es el reel de 48 s para LinkedIn; el usuario decidió (2026-12-16) no grabar el de 2 minutos, y `docs/video/GUION.md` queda solo como referencia.
 
 ## Resultado en una línea
@@ -35,7 +35,7 @@ La demo gratuita (Groq, `gpt-oss-120b`) pasa de abstenerse en las semanas sanas 
 - Contrato de SPEC de la Fase 6: las 7 herramientas de A (`tests/agent/test_spec_contract_tools.py`), el perfil `demo_groq` separado de los de evaluación (`tests/evaluation/test_demo_profile.py`, CA-7) y los códigos de error de la API (`tests/api/test_spec_contract.py`).
 
 ## Pendiente fuera del código
-- Cierre público híbrido (archivo de `AGENTS.md` y `MEMORY.md` en Obsidian y `AGENTS.md` público mínimo), cuando el usuario decida hacer público el repo.
+- Cierre público híbrido (archivo de `AGENTS.md` y `MEMORY.md` en una nota privada y `AGENTS.md` público mínimo), cuando el usuario decida hacer público el repo.
 
 ## Deuda conocida
 - Detector (ADR-004): τ = 3,5 congelado, ciego ante caídas de CVR; `sc_005` sigue como `xfail` estricto.

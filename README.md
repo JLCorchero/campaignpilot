@@ -162,7 +162,8 @@ Despliegue: [`deploy/DESPLIEGUE.md`](deploy/DESPLIEGUE.md).
 
 **El único dato personal es la dirección IP** de quien usa el modo en vivo.
 - Sirve solo para el límite de 3 preguntas por IP y día.
-- Se guarda en un contador del servidor (`data/live_counter.json`), que se vacía al cambiar de día.
+- No se guarda en claro: el contador del servidor (`data/live_counter.json`) solo almacena un seudónimo, un HMAC-SHA256 de la fecha y la IP con una sal aleatoria que vive en memoria y cambia en cada arranque. Sin la sal no se puede recuperar la IP ni vincularla entre días.
+- El contador se vacía al cambiar de día.
 - No se asocia a las preguntas, que la API no guarda.
 - La base es el interés legítimo en evitar abusos de un servicio gratuito.
 

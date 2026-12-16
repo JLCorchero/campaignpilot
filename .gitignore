@@ -19,3 +19,14 @@ build/
 # Vídeo: entorno local de voz y renders
 video/.tts-venv/
 video/renders/
+
+# Cierre público: material operativo archivado en Obsidian, fuera del repo
+MEMORY.md
+.claude/
+.agents/
+opencode.json
+skills-lock.json
+video/campaignpilot/
+docs/phases/audits/
+docs/superpowers/plans/
+docs/video/

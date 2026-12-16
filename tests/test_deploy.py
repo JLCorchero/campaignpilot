@@ -142,3 +142,16 @@ def test_t48_dockerignore_excludes_secrets_data_and_development_files():
         "build/",
         ".git/",
     } <= lines
+
+
+def test_dockerignore_excluye_el_paquete_de_evaluacion_como_build_space():
+    """Seguridad P2-2: el contexto Docker no lleva `evaluation/` (claves y proveedores de pago),
+    igual que `scripts/build_space.py`, que lo borra del paquete del Space."""
+    lines = {
+        line.strip()
+        for line in (_ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+    assert "src/campaignpilot/evaluation/" in lines
+    build_space = (_ROOT / "scripts" / "build_space.py").read_text(encoding="utf-8")
+    assert '"campaignpilot" / "evaluation"' in build_space

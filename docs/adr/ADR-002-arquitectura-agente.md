@@ -1,7 +1,7 @@
 # ADR-002 — Arquitectura del agente (enfoque A) y rivales B y C
 
 - **Estado:** aceptado (2026-12-05, visto bueno del usuario)
-- **Decisores:** usuario y Opus 5.5 (pre-revisión de Gemini 4 Neon, dos rondas)
+- **Decisores:** usuario y el orquestador (pre-revisión de un auditor independiente, dos rondas)
 
 ## Contexto
 El agente debe diagnosticar el rendimiento de campañas sin inventar cifras. Muchos portfolios de «chat con tus datos» usan text-to-SQL, y ahí una cifra puede estar «respaldada» por un SQL erróneo sin que nada lo detecte. Además, el proyecto tiene que demostrar cuándo un agente aporta algo frente a un pipeline fijo.
@@ -23,7 +23,7 @@ El agente debe diagnosticar el rendimiento de campañas sin inventar cifras. Muc
    - La semana sana **no** es una `RootCause`: se expresa con `status="no_anomaly"` y `root_causes=[]`.
    - **No existe la palanca `no_action`:** «no hacer nada» es `actions=[]`.
    - `Action.requires_human` es `Literal[True]`, obligatorio y sin valor por defecto, para que aparezca en `required` del esquema estricto.
-   - Ambas decisiones se tomaron tras la pre-revisión de Neon del plan de la Fase 0.
+   - Ambas decisiones se tomaron tras la pre-revisión del auditor del plan de la Fase 0.
 5. **Renderizador determinista.** Sustituye cada marcador por el valor del libro, con su unidad y escala.
 6. **Verificador determinista.** Comprueba cuatro cosas:
    - que cada referencia exista y coincida en métrica, entidad y periodo;

@@ -1,9 +1,9 @@
 # Fase 4 — Entregable: bucle del agente A, proveedores, API y MVP desplegado
 
 - **Rama:** `fase-4-agente-mvp`
-- **Plan:** `docs/superpowers/plans/2026-12-07-fase-4-agente-mvp.md`. Neon lo pre-revisó en dos rondas, y ADR-005 también: aceptado en la ronda 2, con las Enmiendas 1 y 2 del 2026-12-12, ambas aprobadas por el usuario.
-- **Auditoría de cierre:** Neon `medium` en sesión limpia → APROBADO CON CONDICIONES (`audits/FASE_4_auditoria.md`): 0 P0, 4 P1 y 4 P2.
-  - Corregidos en T4.8 (TIPO 1, GPT-6 Luna) y T4.9a/b (TIPO 2, decididos por el usuario).
+- **Plan:** plan de fase interno. El auditor lo pre-revisó en dos rondas, y ADR-005 también: aceptado en la ronda 2, con las Enmiendas 1 y 2 del 2026-12-12, ambas aprobadas por el usuario.
+- **Auditoría de cierre:** auditor independiente en sesión limpia → APROBADO CON CONDICIONES: 0 P0, 4 P1 y 4 P2.
+  - Corregidos en T4.8 (TIPO 1, Implementador) y T4.9a/b (TIPO 2, decididos por el usuario).
   - Desplegados en el Space y comprobados en producción.
 - **Condición de terminado:** demo pública en modo precalculado y en vivo con límite → **cumplida**.
   - **Web:** `https://campaingpilot.vercel.app`.
@@ -12,21 +12,21 @@
 ## Qué se entrega
 | Ticket | Resultado | Commits (rojo → verde) | Implementador |
 |---|---|---|---|
-| D4 | ADR-005: bucle (6 turnos, 12 llamadas, síntesis estricta, un reintento), proveedores, caché, límites y despliegue | `504d899` → `ddda5bd` | Opus |
-| T4.1 | `llm/`: Groq y OpenRouter con el SDK oficial (`max_retries=0`), `ProviderError` sin mensaje crudo, caché sha256 con escritura atómica, `strict_schema` y cadena de demo o benchmark | `4912fd9` → `dfd6c41` | GPT-6 Luna |
-| T4.2 | `agent/loop.py`: turnos acotados, presupuesto de tiempo, síntesis con json_schema strict, verificación, reintento único, poda o abstención y traza JSONL | `30e03e1` → `9acb40d` | GPT-6 Luna |
-| T4.3 | `api/`: salud, escenarios de la lista cerrada, precalculado y en vivo (503 → límite → materializar), límite diario y por IP *best-effort*, XFF solo desde proxy de confianza y CORS a un único origen | `d340a1f` → `0bcc639` | GPT-6 Luna |
-| Smoke | `make smoke` recorre el bucle completo con `ScriptedProvider` | `fff5e73` | Opus |
-| T4.4a | Contexto de dominio para el modelo real: semana analizada desde los datos, ids y canales sin nombres, gramática de referencias, ejemplo de claim y tabla causa→palanca generada desde el verificador | `3dce1e5`, `5847c2a` → `b94a5d1`, `8d70b67`, `bac27c8` | Opus |
-| T4.4 | `make canary` / `make precompute` con ritmo explícito ante 429; Groq `gpt-oss-120b` por defecto (canario: 6/8 frente a 5/8 del 20b); precalculados `sc_001`–`sc_008` revisados | `df7c95b` → `8ae9695`, `ce21c9a`, `59e6a3d` | Opus |
-| T4.5a | `render_segments` y `segments` en `AskResponse` (cifras resaltables con su `evidence_id`) | `71e4a12` → `3e39279`, `b3f0004` | Opus |
-| T4.5 | UI en `web/` (Vite + React + TS + Tailwind + shadcn): escenario, modo, cifras con tooltip de evidencia, acciones con aprobación humana, traza plegable, arranque en frío y errores | `1178f70` (maquetación, sin rojo) | GPT-6 Luna |
-| T4.6a | `api/main.py` (`create_production_app` desde `Settings`), proxies de confianza por red CIDR, paquete del Space (`make space`) y `deploy/Dockerfile` (uid 1000, `--locked`, sin dev, sin cabeceras de proxy de uvicorn) | `667e870` → `80c9e21`, `589fcca` | Opus |
+| D4 | ADR-005: bucle (6 turnos, 12 llamadas, síntesis estricta, un reintento), proveedores, caché, límites y despliegue | `504d899` → `ddda5bd` | Orquestador |
+| T4.1 | `llm/`: Groq y OpenRouter con el SDK oficial (`max_retries=0`), `ProviderError` sin mensaje crudo, caché sha256 con escritura atómica, `strict_schema` y cadena de demo o benchmark | `4912fd9` → `dfd6c41` | Implementador |
+| T4.2 | `agent/loop.py`: turnos acotados, presupuesto de tiempo, síntesis con json_schema strict, verificación, reintento único, poda o abstención y traza JSONL | `30e03e1` → `9acb40d` | Implementador |
+| T4.3 | `api/`: salud, escenarios de la lista cerrada, precalculado y en vivo (503 → límite → materializar), límite diario y por IP *best-effort*, XFF solo desde proxy de confianza y CORS a un único origen | `d340a1f` → `0bcc639` | Implementador |
+| Smoke | `make smoke` recorre el bucle completo con `ScriptedProvider` | `fff5e73` | Orquestador |
+| T4.4a | Contexto de dominio para el modelo real: semana analizada desde los datos, ids y canales sin nombres, gramática de referencias, ejemplo de claim y tabla causa→palanca generada desde el verificador | `3dce1e5`, `5847c2a` → `b94a5d1`, `8d70b67`, `bac27c8` | Orquestador |
+| T4.4 | `make canary` / `make precompute` con ritmo explícito ante 429; Groq `gpt-oss-120b` por defecto (canario: 6/8 frente a 5/8 del 20b); precalculados `sc_001`–`sc_008` revisados | `df7c95b` → `8ae9695`, `ce21c9a`, `59e6a3d` | Orquestador |
+| T4.5a | `render_segments` y `segments` en `AskResponse` (cifras resaltables con su `evidence_id`) | `71e4a12` → `3e39279`, `b3f0004` | Orquestador |
+| T4.5 | UI en `web/` (Vite + React + TS + Tailwind + shadcn): escenario, modo, cifras con tooltip de evidencia, acciones con aprobación humana, traza plegable, arranque en frío y errores | `1178f70` (maquetación, sin rojo) | Implementador |
+| T4.6a | `api/main.py` (`create_production_app` desde `Settings`), proxies de confianza por red CIDR, paquete del Space (`make space`) y `deploy/Dockerfile` (uid 1000, `--locked`, sin dev, sin cabeceras de proxy de uvicorn) | `667e870` → `80c9e21`, `589fcca` | Orquestador |
 | T4.6 | Despliegue con el usuario: Space Docker de HF (CPU basic) con `GROQ_API_KEY`, `TRUSTED_PROXIES=10.0.0.0/8` y `ALLOWED_ORIGIN`; Vercel por CLI con un `.vercelignore` que solo sube `web/` | `abee55e`, `1a134b6` | Opus + usuario |
-| T4.8 | Auditoría TIPO 1: timeout HTTP de 30 s en el SDK, `CachedProvider` exige identidad de modelo, JSON válido no objeto como error-dato, tabla vacía → `insufficient_data`, `.dockerignore`, dos tests tautológicos sustituidos | `8541c17` → `76f1e66` | GPT-6 Luna |
-| T4.9a | Enmienda 3 de ADR-005: la IP es la más a la derecha no fiable de `X-Forwarded-For` (el primer valor lo controla el cliente); preguntas recortadas; SLO aprobado en SPEC | `2c330d8` → `3d7445a` | Opus |
-| T4.9b | `llm_temperature` conectada a los proveedores y validada a 0 (invariante 1); `google_api_key` retirada (YAGNI) | (rojo) → `13e378c` | Opus |
-| T4.7 | Puerta 5A: SPEC con el contrato de la API (rutas, `AskRequest`, `AskResponse`, códigos de error), `Settings`, ADR-004/005 y latencias medidas; test de contrato que lee SPEC | `e4741a6` → `abf387a` | Opus |
+| T4.8 | Auditoría TIPO 1: timeout HTTP de 30 s en el SDK, `CachedProvider` exige identidad de modelo, JSON válido no objeto como error-dato, tabla vacía → `insufficient_data`, `.dockerignore`, dos tests tautológicos sustituidos | `8541c17` → `76f1e66` | Implementador |
+| T4.9a | Enmienda 3 de ADR-005: la IP es la más a la derecha no fiable de `X-Forwarded-For` (el primer valor lo controla el cliente); preguntas recortadas; SLO aprobado en SPEC | `2c330d8` → `3d7445a` | Orquestador |
+| T4.9b | `llm_temperature` conectada a los proveedores y validada a 0 (invariante 1); `google_api_key` retirada (YAGNI) | (rojo) → `13e378c` | Orquestador |
+| T4.7 | Puerta 5A: SPEC con el contrato de la API (rutas, `AskRequest`, `AskResponse`, códigos de error), `Settings`, ADR-004/005 y latencias medidas; test de contrato que lee SPEC | `e4741a6` → `abf387a` | Orquestador |
 
 ## Verificación
 - `make check`: **587 tests en verde y 1 `xfail` estricto** (`sc_005`, de la Fase 2).
@@ -68,7 +68,7 @@
 - **Contador del modo en vivo:** *best-effort*. Se pierde al reiniciar el Space; el tope duro real es la cuota de Groq.
 - **Prosa:** el verificador sigue sin entenderla (ADR-002; la Fase 5 lo medirá).
 - **Nombre del proyecto de Vercel:** `campaingpilot`, con la errata; si se renombra, cambia `ALLOWED_ORIGIN`.
-- **Tests de la UI:** no existen ni `make check-ui`. Entran con la siguiente lógica de UI, condición de Neon en `UI_preplan_neon.md`.
+- **Tests de la UI:** no existen ni `make check-ui`. Entran con la siguiente lógica de UI, condición de la pre-revisión de la UI.
 
 ## Fuera de la fase
 - `/api/eval/summary`, el agente B, el set completo y el benchmark A/B/C (Fase 5, con ADR-006).

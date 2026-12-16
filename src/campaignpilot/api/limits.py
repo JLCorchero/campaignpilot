@@ -1,8 +1,11 @@
 """Límites del modo en vivo y resolución de la IP cliente (T4.3)."""
 
+import hashlib
+import hmac
 import ipaddress
 import json
 import os
+import secrets
 import threading
 from collections.abc import Callable
 from datetime import date
@@ -14,6 +17,10 @@ from fastapi import Request
 # Un único cerrojo por proceso: serializa la lectura-modificación-escritura del fichero
 # aunque existan varias instancias de LiveLimiter sobre la misma ruta.
 _LOCK = threading.Lock()
+
+# Sal aleatoria por proceso (nunca en el código ni en disco): el fichero solo guarda seudónimos
+# de IP que no se pueden revertir ni vincular entre días o entre reinicios del Space.
+_PROCESS_SALT = secrets.token_bytes(32)
 
 
 def _empty_state(today: str) -> dict[str, Any]:
@@ -38,8 +45,13 @@ def _valid_state(state: Any) -> bool:
     )
 
 
+def ip_key(salt: bytes, day: str, ip: str) -> str:
+    """Seudónimo de la IP para el contador: HMAC-SHA256 de `día:ip` con la sal, 16 hex."""
+    return hmac.new(salt, f"{day}:{ip}".encode(), hashlib.sha256).hexdigest()[:16]
+
+
 class LiveLimiter:
-    """Contador diario y por IP persistido en JSON."""
+    """Contador diario y por IP (seudonimizada con HMAC) persistido en JSON."""
 
     def __init__(
         self,
@@ -47,7 +59,9 @@ class LiveLimiter:
         daily_limit: int = 20,
         per_ip_limit: int = 3,
         today: Callable[[], date] = date.today,
+        salt: bytes | None = None,
     ) -> None:
+        self.salt = salt if salt is not None else _PROCESS_SALT
         self.path = path
         self.daily_limit = daily_limit
         self.per_ip_limit = per_ip_limit
@@ -77,10 +91,11 @@ class LiveLimiter:
             state = self._load(today)
             if state["total"] >= self.daily_limit:
                 return False
-            if state["per_ip"].get(ip, 0) >= self.per_ip_limit:
+            key = ip_key(self.salt, today, ip)
+            if state["per_ip"].get(key, 0) >= self.per_ip_limit:
                 return False
             state["total"] += 1
-            state["per_ip"][ip] = state["per_ip"].get(ip, 0) + 1
+            state["per_ip"][key] = state["per_ip"].get(key, 0) + 1
             self._save(state)
             return True
 

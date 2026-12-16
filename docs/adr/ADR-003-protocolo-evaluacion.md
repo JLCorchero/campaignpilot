@@ -1,10 +1,10 @@
 # ADR-003 — Protocolo de evaluación
 
 - **Estado:** parcialmente aceptado (2026-12-05, visto bueno del usuario). Las reglas de decisión numéricas siguen pendientes (ver §5).
-- **Decisores:** usuario y Opus 5.5 (pre-revisión de Gemini 4 Neon)
+- **Decisores:** usuario y el orquestador (pre-revisión de un auditor independiente)
 
 ## Contexto
-El valor del proyecto depende de un benchmark creíble. Neon señaló dos riesgos:
+El valor del proyecto depende de un benchmark creíble. El auditor señaló dos riesgos:
 - una evaluación **circular**, si el generador y el detector comparten reglas;
 - una evaluación **trivial**, si los escenarios solo contienen anomalías canónicas.
 
@@ -81,5 +81,5 @@ Cada escenario está formado por:
 
 ## Alternativas descartadas
 - **LLM como juez:** es inestable, cuesta dinero y es difícil de defender.
-- **~60 escenarios:** el IC95 sale demasiado ancho para sostener diferencias de unos 10 pp (P1-1 de Neon).
+- **~60 escenarios:** el IC95 sale demasiado ancho para sostener diferencias de unos 10 pp (P1-1 del auditor).
 - **Medir la detección como valor del agente:** sería circular, porque el agente usa el detector del baseline.
