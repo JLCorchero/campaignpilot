@@ -16,12 +16,14 @@ const SENTENCE: Seg[] = [
   {t: '.'},
 ];
 
-const STEPS = ['detect_anomalies', 'compare_periods', 'compare_periods', 'verificador'];
+const STEPS = ['detect_anomalies', 'compare_periods ×2', 'verificador'];
 
 const Chip = ({ev, v, at}: {ev: string; v: string; at: number}) => {
   const frame = useCurrentFrame();
   const flip = tw(frame, at, at + 10, 0, 1, EXPO);
   const showValue = flip >= 0.5;
+  // Micro-pop táctil al girar a ✓.
+  const pop = frame < at + 10 ? tw(frame, at + 2, at + 10, 1, 1.07, EXPO) : tw(frame, at + 10, at + 20, 1.07, 1, EXPO);
   return (
     <span
       style={{
@@ -35,6 +37,7 @@ const Chip = ({ev, v, at}: {ev: string; v: string; at: number}) => {
         background: showValue ? 'rgba(34,197,94,0.12)' : 'rgba(255,90,31,0.14)',
         borderBottom: `3px solid ${showValue ? C.ok : C.accent}`,
         rotate: `x ${showValue ? (1 - flip) * 180 : flip * 180}deg`,
+        scale: pop,
       }}
     >
       {showValue ? v : `{${ev}}`}
@@ -60,7 +63,7 @@ export const Engine = () => {
         </span>
       </div>
 
-      {/* Traza real de sc_007: 3 herramientas y el verificador */}
+      {/* Traza real de sc_007: detect_anomalies, compare_periods dos veces y el verificador */}
       <div style={{position: 'absolute', left: 120, top: 330, display: 'flex', alignItems: 'center', gap: 18}}>
         {STEPS.map((s, i) => {
           const at = 20 + i * 14;

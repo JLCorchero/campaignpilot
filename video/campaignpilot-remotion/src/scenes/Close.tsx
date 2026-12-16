@@ -21,12 +21,12 @@ export const Close = () => {
       </div>
       <div style={{position: 'absolute', top: 700, width: '100%', textAlign: 'center', overflow: 'hidden', height: 70}}>
         <span style={{display: 'inline-block', fontFamily: F.sans, fontSize: 52, color: C.text, translate: `0 ${tw(frame, 56, 80, 110, 0)}%`}}>
-          Jose Luis Corchero <span style={{color: C.accent}}>·</span> AI/ML
+          Jose Luis Corchero <span style={{color: C.accent}}>·</span> AI/ML Engineer
         </span>
       </div>
       <div style={{position: 'absolute', top: 790, width: '100%', textAlign: 'center', overflow: 'hidden', height: 60}}>
         <span style={{display: 'inline-block', fontFamily: F.mono, fontSize: 40, color: C.muted, translate: `0 ${tw(frame, 66, 90, 110, 0)}%`}}>
-          github.com/JLCorchero
+          <span style={{color: C.text}}>campaingpilot.vercel.app</span> <span style={{color: C.accent}}>·</span> github.com/JLCorchero
         </span>
       </div>
     </AbsoluteFill>

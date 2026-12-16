@@ -43,7 +43,8 @@ export const BENCH = {
   costA: '0,0076 $',
   // frontier · n = 30 · coste total de la ejecución (USD) y tarea resuelta (%)
   pareto: [
-    {id: 'gpt-oss · B', cost: 0.0278, rate: 13.3, front: true},
+    // No dominado solo porque reutilizó la caché (declaración cache_gpt_oss_b): se pinta aparte.
+    {id: 'gpt-oss · B', cost: 0.0278, rate: 13.3, front: false, cached: true},
     {id: 'gpt-oss · C', cost: 0.03, rate: 46.7, front: true},
     {id: 'Haiku · C', cost: 0.037, rate: 46.7, front: false},
     {id: 'gpt-oss · A', cost: 0.1052, rate: 43.3, front: false},

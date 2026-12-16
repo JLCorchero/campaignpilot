@@ -78,6 +78,9 @@ const Bars = () => {
       <div style={{position: 'absolute', left: BAR_X, top: 900, fontFamily: F.mono, fontSize: 38, color: C.text, opacity: tw(frame, 98, 110, 0, 1), whiteSpace: 'nowrap'}}>
         <b style={{color: C.accent}}>{BENCH.r1.diff}</b> A frente a C · {BENCH.r1.ci}
       </div>
+      <div style={{position: 'absolute', left: BAR_X, top: 956, fontFamily: F.mono, fontSize: 34, color: C.muted, opacity: tw(frame, 118, 130, 0, 1), whiteSpace: 'nowrap'}}>
+        A: <b style={{color: C.text}}>{BENCH.costA}</b> por tarea resuelta
+      </div>
     </AbsoluteFill>
   );
 };
@@ -92,6 +95,9 @@ const LMAX = Math.log10(20);
 const cx = (c: number) => PX0 + ((PX1 - PX0) * (Math.log10(c) - LMIN)) / (LMAX - LMIN);
 const cy = (r: number) => PY0 - ((PY0 - PY1) * r) / 100;
 const front = BENCH.pareto.filter((p) => p.front);
+const STORY = ['gpt-oss · C', 'Haiku · A', 'Opus · A'];
+// Coste con las cifras justas para no confundir 0,0278 $ con 0,0300 $.
+const usd = (c: number) => `${es(c, c < 0.1 ? 3 : 2)} $`;
 const frontPath = front.map((p, i) => `${i === 0 ? 'M' : 'L'} ${cx(p.cost)} ${cy(p.rate)}`).join(' ');
 
 const Pareto = () => {
@@ -129,12 +135,18 @@ const Pareto = () => {
           const at = 14 + i * 4;
           const isA = p.id.endsWith('A');
           const r = tw(frame, at, at + 14, 0, 1, EXPO);
-          const label = `${p.id} · ${es(p.rate, 1)} % · ${es(p.cost, p.cost < 1 ? 2 : 2)} $`;
+          const label = `${p.id} · ${es(p.rate, 1)} % · ${usd(p.cost)}`;
           const right = cx(p.cost) > 1300;
+          const cached = 'cached' in p && p.cached;
           return (
             <g key={p.id} opacity={p.front ? 1 : 0.5}>
-              <circle cx={cx(p.cost)} cy={cy(p.rate)} r={(p.front ? 16 : 11) * r} fill={isA ? C.accent : p.id.endsWith('B') ? C.blue : '#8A8076'} />
-              {p.front ? (
+              <circle cx={cx(p.cost)} cy={cy(p.rate)} r={(p.front ? 16 : 11) * r} fill={cached ? 'none' : isA ? C.accent : p.id.endsWith('B') ? C.blue : '#8A8076'} stroke={cached ? C.blue : 'none'} strokeWidth={3} strokeDasharray={cached ? '4 4' : undefined} />
+              {cached ? (
+                <text x={cx(p.cost) + 20} y={cy(p.rate) - 14} fill={C.warn} fontFamily={F.mono} fontWeight={700} fontSize={30} opacity={r}>
+                  *
+                </text>
+              ) : null}
+              {STORY.includes(p.id) ? (
                 <text
                   x={cx(p.cost) + (right ? -26 : 26)}
                   y={cy(p.rate) - 22}
@@ -152,6 +164,12 @@ const Pareto = () => {
           );
         })}
       </svg>
+      {/* Aviso de caché en la zona vacía del gráfico (coste alto, acierto bajo) */}
+      <div style={{position: 'absolute', right: 1920 - PX1 + 20, top: 730, textAlign: 'right', fontFamily: F.mono, fontSize: 26, lineHeight: 1.45, color: C.muted, opacity: tw(frame, 110, 124, 0, 1)}}>
+        <span style={{color: C.warn}}>*</span> gpt-oss · B ({es(BENCH.pareto[0].rate, 1)} % · {usd(BENCH.pareto[0].cost)}): coste infravalorado
+        <br />
+        por reutilizar la caché; no se traza en la frontera (ver BENCHMARK.md)
+      </div>
     </AbsoluteFill>
   );
 };
