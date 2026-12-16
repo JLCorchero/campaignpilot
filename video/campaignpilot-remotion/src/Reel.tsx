@@ -1,7 +1,6 @@
-import {Audio} from '@remotion/media';
-import {AbsoluteFill, Sequence, Track, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Sequence, Track, useCurrentFrame, useVideoConfig} from 'remotion';
 import {C} from './data';
-import {IN, tw} from './anim';
+import {EXPO, tw} from './anim';
 import {Hook} from './scenes/Hook';
 import {Cause} from './scenes/Cause';
 import {Engine} from './scenes/Engine';
@@ -9,17 +8,37 @@ import {Bench} from './scenes/Bench';
 import {Product} from './scenes/Product';
 import {Close} from './scenes/Close';
 
-// Destello bermellón en cada corte.
-const CutFlash = () => {
+// Cortinilla: barras diagonales escalonadas que tapan el corte y lo destapan.
+// Alterna la dirección en cada corte para marcar el ritmo.
+const WIPE = 14; // fotogramas; el corte cae en el centro
+const BARS = 7;
+const Wipe = ({dir}: {dir: 1 | -1}) => {
   const frame = useCurrentFrame();
   return (
-    <AbsoluteFill
-      style={{
-        background: `linear-gradient(100deg, rgba(255,90,31,0) 30%, rgba(255,90,31,0.45) 48%, rgba(244,239,230,0.6) 50%, rgba(255,90,31,0.45) 52%, rgba(255,90,31,0) 70%)`,
-        translate: `${tw(frame, 0, 14, -100, 100, IN)}% 0`,
-        mixBlendMode: 'screen',
-      }}
-    />
+    <AbsoluteFill style={{overflow: 'hidden'}}>
+      {Array.from({length: BARS}, (_, i) => {
+        const d = Math.abs(i - (BARS - 1) / 2); // el centro va primero
+        const x = frame < WIPE / 2 ? tw(frame, d * 0.8, WIPE / 2, -130, 0, EXPO) : tw(frame, WIPE / 2 + d * 0.4, WIPE, 0, 130, EXPO);
+        const mid = i === (BARS - 1) / 2;
+        return (
+          <div
+            key={i}
+            style={{
+              position: 'absolute',
+              left: -300,
+              width: 2520,
+              top: (i * 1080) / BARS - 110,
+              height: 1080 / BARS + 120,
+              background: mid ? C.accent : i % 2 ? C.raised : C.surface,
+              borderRight: mid ? undefined : `10px solid ${C.accent}`,
+              borderLeft: mid ? undefined : `10px solid ${C.accent}`,
+              rotate: '-8deg',
+              translate: `${x * dir}% 0`,
+            }}
+          />
+        );
+      })}
+    </AbsoluteFill>
   );
 };
 
@@ -49,27 +68,11 @@ export const Reel = () => {
         </Sequence>
       </Track>
       <Track name="Cortes">
-        <Sequence name="Corte 1" from={8 * fps - 7} durationInFrames={14}><CutFlash /></Sequence>
-        <Sequence name="Corte 2" from={17 * fps - 7} durationInFrames={14}><CutFlash /></Sequence>
-        <Sequence name="Corte 3" from={25 * fps - 7} durationInFrames={14}><CutFlash /></Sequence>
-        <Sequence name="Corte 4" from={28 * fps - 7} durationInFrames={14}><CutFlash /></Sequence>
-        <Sequence name="Corte 5" from={41 * fps - 7} durationInFrames={14}><CutFlash /></Sequence>
-      </Track>
-      {/* Micro-SFX sintetizados en local (scripts/sfx.py); el vídeo se entiende igual en mudo. */}
-      <Track name="Sonido">
-        {[8, 17, 25, 28, 41].map((s) => (
-          <Sequence key={`w${s}`} name={`Whoosh ${s} s`} from={s * fps - 9} durationInFrames={18}>
-            <Audio src={staticFile('sfx/whoosh.wav')} volume={0.32} />
-          </Sequence>
-        ))}
-        <Sequence name="Tick 60,24 €" from={86} durationInFrames={6}>
-          <Audio src={staticFile('sfx/tick.wav')} volume={0.5} />
-        </Sequence>
-        {[96, 108, 120, 132].map((f) => (
-          <Sequence key={`p${f}`} name={`Pop ev ${f}`} from={17 * fps + f + 1} durationInFrames={6}>
-            <Audio src={staticFile('sfx/pop.wav')} volume={0.4} />
-          </Sequence>
-        ))}
+        <Sequence name="Corte 1" from={8 * fps - WIPE / 2} durationInFrames={WIPE}><Wipe dir={1} /></Sequence>
+        <Sequence name="Corte 2" from={17 * fps - WIPE / 2} durationInFrames={WIPE}><Wipe dir={-1} /></Sequence>
+        <Sequence name="Corte 3" from={25 * fps - WIPE / 2} durationInFrames={WIPE}><Wipe dir={1} /></Sequence>
+        <Sequence name="Corte 4" from={28 * fps - WIPE / 2} durationInFrames={WIPE}><Wipe dir={-1} /></Sequence>
+        <Sequence name="Corte 5" from={41 * fps - WIPE / 2} durationInFrames={WIPE}><Wipe dir={1} /></Sequence>
       </Track>
     </AbsoluteFill>
   );
