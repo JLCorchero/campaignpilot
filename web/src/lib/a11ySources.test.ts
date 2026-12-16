@@ -17,7 +17,10 @@ function svgBlocks(src: string): string[] {
 
 for (const file of ['BenchmarkView.tsx', 'HeadlineChart.tsx']) {
   test(`CA-1 (T6.13): en ${file}, un <svg> con hijos focalizables no declara role="img"`, () => {
-    const interactive = svgBlocks(source(file)).filter((block) => block.includes('tabIndex'))
+    // Un hijo es focalizable si lleva tabIndex en el bloque o es un ParetoPointMark (tabIndex={0} dentro).
+    const interactive = svgBlocks(source(file)).filter(
+      (block) => block.includes('tabIndex') || block.includes('<ParetoPointMark'),
+    )
     assert.ok(interactive.length > 0, 'el componente debe tener un gráfico interactivo')
     for (const block of interactive) {
       const openTag = block.slice(0, block.indexOf('>'))

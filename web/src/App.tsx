@@ -320,7 +320,7 @@ function App() {
           <span className="brand-mark"><BrandMark size={19} /></span>
           <span className="brand-name">Campaign<span>Pilot</span></span>
         </a>
-        <span className="topbar-product">PAID MEDIA AUDIT</span>
+        <span className="topbar-product">AUDITORÍA DE CAMPAÑAS</span>
         <div className="view-tabs" data-active={activeView} role="tablist" aria-label="Vistas principales" onKeyDown={handleViewTabKeyDown}>
           <button
             type="button"

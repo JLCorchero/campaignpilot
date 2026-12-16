@@ -108,7 +108,7 @@ export function HeadlineChart({
       <svg
         className="headline-dumbbell-svg"
         viewBox={`0 0 ${width} ${height}`}
-        role="img"
+        role="group"
         aria-labelledby={titleId}
         aria-describedby={descId}
       >

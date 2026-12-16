@@ -21,6 +21,7 @@ import {
   buildParetoPoints,
   buildTestBars,
   declarationKindLabel,
+  detailsSummary,
   paretoFrontierPath,
   paretoLayout,
   parseBenchmark,
@@ -126,7 +127,7 @@ function ParetoPointMark({
     <g
       className={`pareto-point${point.official ? ' is-official' : ''}${point.dominated ? ' is-dominated' : ''}${isActive ? ' is-active' : ''}`}
       tabIndex={0}
-      role="button"
+      role="img"
       aria-label={`${point.label}: ${point.taskLabel} resuelta, coste ${point.costLabel}, ${point.dominated ? 'dominado' : 'en frontera'}`}
       onMouseEnter={onActivate}
       onMouseLeave={onDeactivate}
@@ -426,7 +427,7 @@ export function BenchmarkView() {
             <svg
               className="pareto-svg"
               viewBox={`0 0 ${paretoBox.width} ${paretoBox.height}`}
-              role="img"
+              role="group"
               aria-labelledby="pareto-svg-title pareto-svg-desc"
             >
               <title id="pareto-svg-title">Frontera de Pareto: coste total frente a tasa de tarea resuelta</title>
@@ -561,7 +562,7 @@ export function BenchmarkView() {
       </section>
 
       <details className="panel benchmark-details">
-        <summary>Ver tablas completas y metodología — test n = 70, frontera n = 30 y 6 declaraciones</summary>
+        <summary>Ver tablas completas y metodología — {detailsSummary(state.data)}</summary>
         <div className="benchmark-details-body">
           <div className="benchmark-table-wrap">
             <table className="benchmark-table">

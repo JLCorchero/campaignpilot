@@ -535,9 +535,25 @@ const DECLARATION_KIND_LABELS: Record<string, string> = {
 }
 
 /** Etiqueta legible en español del tipo de declaración; si es desconocido, el propio valor. */
-/** Resumen de las tablas plegadas con los tamaños de muestra y el número de declaraciones (stub de T6.13). */
-export function detailsSummary(_data: BenchmarkData): string {
-  return ''
+function firstSampleSize(block: BenchmarkData['main']): number | null {
+  for (const systems of Object.values(block)) {
+    for (const metrics of Object.values(systems)) {
+      if (metrics) return metrics.n
+    }
+  }
+  return null
+}
+
+/** Resumen de las tablas plegadas con los tamaños de muestra y el número de declaraciones del JSON. */
+export function detailsSummary(data: BenchmarkData): string {
+  const official = data.main[data.official_profile] ?? {}
+  const testN = firstSampleSize({ [data.official_profile]: official }) ?? firstSampleSize(data.main)
+  const frontierN = firstSampleSize(data.frontier)
+  const count = data.declarations.length
+  const declarations = `${count} ${count === 1 ? 'declaración' : 'declaraciones'}`
+  const parts = [`test n = ${testN ?? '—'}`]
+  if (frontierN !== null) parts.push(`frontera n = ${frontierN}`)
+  return `${parts.join(', ')} y ${declarations}`
 }
 
 export function declarationKindLabel(kind: string): string {
