@@ -1,0 +1,104 @@
+<template>
+  <style>
+    @font-face { font-family: "Instrument Serif"; src: url("assets/fonts/instrument-serif.woff2") format("woff2"); font-weight: 400; }
+    @font-face { font-family: "Geist"; src: url("assets/fonts/geist.woff2") format("woff2"); font-weight: 100 900; }
+    #root { position: absolute; inset: 0; overflow: hidden; color: #f4efe6; font-family: "Geist", sans-serif; perspective: 1600px; }
+    #a2-fly { position: absolute; left: 1122px; top: 280px; font: 700 104px/1.1 ui-monospace, Menlo, monospace; color: #ff5a1f; white-space: nowrap; transform-origin: 0 0; opacity: 0; }
+    #a2-all { position: absolute; inset: 0; transform-style: preserve-3d; }
+    #a2-ui { position: absolute; left: 160px; top: 40px; width: 1600px; height: 1000px; transform-origin: 0 0; border-radius: 16px; overflow: hidden; border: 1px solid #2e2a26; box-shadow: 0 40px 100px rgba(0,0,0,.55); background: #11100f; }
+    #a2-ui img { position: absolute; left: 0; top: 0; width: 1600px; height: 1000px; }
+    #a2-hl { position: absolute; left: 896px; top: 551px; width: 82px; height: 38px; border-radius: 3px; background: rgba(255, 90, 31, 0.22); border-bottom: 3px solid #ff5a1f; transform-origin: left center; }
+    #a2-cur { position: absolute; left: 0; top: 0; width: 54px; height: 54px; transform-origin: 6px 4px; }
+    #a2-link { position: absolute; inset: 0; width: 1920px; height: 1080px; pointer-events: none; }
+    .a2-card { position: absolute; left: 1090px; width: 770px; padding: 26px 32px; border: 1px solid #2e2a26; border-radius: 14px; background: rgba(24, 22, 20, 0.95); box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+    #a2-ev { top: 150px; height: 300px; border-color: #ff5a1f; }
+    .a2-eyebrow { font: 500 28px ui-monospace, Menlo, monospace; letter-spacing: .1em; color: #a69d91; }
+    #a2-ev h3 { margin-top: 14px; font-size: 38px; font-weight: 600; }
+    #a2-ev h3 small { font: 400 30px ui-monospace, Menlo, monospace; color: #a69d91; margin-left: 12px; }
+    #a2-evv { margin-top: 8px; font: 700 104px/1.1 ui-monospace, Menlo, monospace; color: #ff5a1f; font-variant-numeric: tabular-nums; }
+    #a2-ok { position: absolute; right: 30px; bottom: 30px; padding: 6px 14px; border: 2px solid #22c55e; border-radius: 6px; font: 600 28px ui-monospace, Menlo, monospace; color: #22c55e; }
+    #a2-db { top: 490px; height: 280px; }
+    #a2-track { position: absolute; left: 160px; top: 170px; width: 440px; height: 4px; background: #2e2a26; }
+    #a2-fill { position: absolute; left: 160px; top: 169px; width: 440px; height: 6px; background: linear-gradient(90deg, #5a4a40, #ff5a1f); transform-origin: left center; }
+    #a2-ref { position: absolute; left: 140px; top: 152px; width: 40px; height: 40px; border-radius: 50%; border: 6px solid #a69d91; background: #181614; }
+    #a2-cur-dot { position: absolute; left: 138px; top: 150px; width: 44px; height: 44px; border-radius: 50%; background: #ff5a1f; }
+    .a2-dv { position: absolute; top: 74px; font: 700 52px ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; transform: translateX(-50%); white-space: nowrap; }
+    #a2-dvr { left: 160px; color: #a69d91; }
+    #a2-dvc { left: 600px; }
+    .a2-dp { position: absolute; top: 210px; font: 400 28px ui-monospace, Menlo, monospace; color: #a69d91; transform: translateX(-50%); white-space: nowrap; }
+    #a2-dpr { left: 160px; } #a2-dpc { left: 600px; }
+    #a2-pills { position: absolute; left: 1090px; top: 810px; display: flex; gap: 18px; }
+    .a2-pill { padding: 14px 22px; border: 1px solid #2e2a26; border-radius: 8px; background: #181614; font-size: 34px; font-weight: 500; }
+    .a2-pill b { margin-left: 10px; font: 700 34px ui-monospace, Menlo, monospace; }
+    #a2-cap { position: absolute; left: 1090px; top: 920px; font: 400 54px/1.1 "Instrument Serif", serif; letter-spacing: -0.02em; overflow: hidden; height: 64px; }
+    #a2-cap > span { display: inline-block; }
+  </style>
+  <div id="root" data-composition-id="a2" data-width="1920" data-height="1080">
+    <div id="a2-all" class="clip" data-start="0" data-duration="12">
+      <div id="a2-ui" data-layout-allow-overflow>
+        <img id="a2-p0" src="assets/ui/01_portada.png" alt="CampaignPilot antes de elegir escenario" />
+        <img id="a2-p1" src="assets/ui/02_resultado.png" alt="CampaignPilot con el diagnóstico de sc_007" />
+        <div id="a2-hl"></div>
+        <svg id="a2-cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2l15 9.5-6.6 1.4L15.5 21l-3 1.4-4-8.2L3 18.6z" fill="#f4efe6" stroke="#11100f" stroke-width="1.3" stroke-linejoin="round" /></svg>
+      </div>
+      <svg id="a2-link" viewBox="0 0 1920 1080" aria-hidden="true"><path id="a2-path" d="M 632 571 C 820 571, 900 300, 1090 300" fill="none" stroke="#ff5a1f" stroke-width="3" stroke-dasharray="1" stroke-dashoffset="1" pathLength="1" opacity="0" /></svg>
+      <div id="a2-ev" class="a2-card">
+        <div class="a2-eyebrow">EVIDENCIA ev_1 · compare_periods</div>
+        <div id="a2-ok">✓ verificada</div>
+        <h3>CPA · meta<small>2026-W48</small></h3>
+        <div id="a2-evv">0,00 €</div>
+      </div>
+      <div id="a2-db" class="a2-card">
+        <div class="a2-eyebrow">CPA · META · W47 → W48</div>
+        <div id="a2-track"></div><div id="a2-fill"></div>
+        <div id="a2-ref"></div><div id="a2-cur-dot"></div>
+        <div id="a2-dvr" class="a2-dv">22,70 €</div><div id="a2-dvc" class="a2-dv">60,24 €</div>
+        <div id="a2-dpr" class="a2-dp">2026-W47 · ev_2</div><div id="a2-dpc" class="a2-dp">2026-W48 · ev_1</div>
+      </div>
+      <div id="a2-pills"><div class="a2-pill">Conversiones<b>−166</b></div><div class="a2-pill">CVR<b>−1,10 pp</b></div></div>
+      <div id="a2-fly">60,24 €</div>
+      <div id="a2-cap" data-layout-allow-overflow><span>Cada cifra, enlazada a su evidencia</span></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      const es = (v, d) => v.toFixed(d).replace(".", ",");
+      // UI real entra inclinada en 3D y se asienta en frontal
+      tl.fromTo("#a2-ui", { rotateX: 24, rotateY: -16, scale: 0.84, opacity: 0, y: 80 }, { rotateX: 0, rotateY: 0, scale: 1, opacity: 1, y: 0, duration: 1.3, ease: "expo.out" }, 0);
+      tl.fromTo("#a2-p1", { opacity: 0 }, { opacity: 0, duration: 0.01 }, 0);
+      tl.fromTo("#a2-hl", { opacity: 0, scaleX: 0 }, { opacity: 0, scaleX: 0, duration: 0.01 }, 0);
+      // Cursor: entra, clic en sc_007, va a la cifra 60,24 €
+      tl.fromTo("#a2-cur", { x: 1500, y: 1050, opacity: 0 }, { x: 210, y: 530, opacity: 1, duration: 0.9, ease: "power3.out" }, 1.1);
+      tl.fromTo("#a2-cur", { scale: 1 }, { scale: 0.8, duration: 0.08, yoyo: true, repeat: 1, ease: "power2.out" }, 2.05);
+      tl.to("#a2-p1", { opacity: 1, duration: 0.18, ease: "power2.out" }, 2.15);
+      tl.to("#a2-cur", { x: 948, y: 578, duration: 0.8, ease: "power3.inOut" }, 2.6);
+      tl.to("#a2-hl", { opacity: 1, scaleX: 1, duration: 0.35, ease: "expo.out" }, 3.4);
+      tl.to("#a2-cur", { opacity: 0, duration: 0.2 }, 4.4);
+      // La UI se aparta con profundidad y la cifra se conecta con su evidencia
+      tl.to("#a2-ui", { x: -100, y: 200, scale: 0.58, rotateY: 10, duration: 1.0, ease: "power3.inOut" }, 4.5);
+      tl.set("#a2-path", { opacity: 1 }, 5.5);
+      tl.to("#a2-path", { strokeDashoffset: 0, duration: 0.55, ease: "power2.inOut" }, 5.5);
+      tl.fromTo("#a2-ev", { opacity: 0, x: 40, clipPath: "inset(0 100% 0 0 round 14px)" }, { opacity: 1, x: 0, clipPath: "inset(0 0% 0 0 round 14px)", duration: 0.7, ease: "expo.out" }, 5.85);
+      const c1 = { v: 0 };
+      tl.fromTo(c1, { v: 0 }, { v: 60.24, duration: 1.0, ease: "power3.out", onUpdate: () => { document.querySelector("#a2-evv").textContent = es(c1.v, 2) + " €"; } }, 6.0);
+      tl.fromTo("#a2-ok", { opacity: 0, scale: 1.5 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(2)" }, 7.0);
+      // Mancuerna 22,70 € → 60,24 €
+      tl.fromTo("#a2-db", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.6, ease: "expo.out" }, 7.4);
+      tl.fromTo("#a2-cur-dot", { x: 0 }, { x: 440, duration: 1.0, ease: "expo.out" }, 7.9);
+      tl.fromTo("#a2-fill", { scaleX: 0 }, { scaleX: 1, duration: 1.0, ease: "expo.out" }, 7.9);
+      tl.fromTo(["#a2-dvc", "#a2-dpc"], { opacity: 0 }, { opacity: 1, duration: 0.25 }, 8.5);
+      tl.fromTo(".a2-pill", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.45, ease: "back.out(1.6)", stagger: 0.12 }, 8.7);
+      tl.fromTo("#a2-cap > span", { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: "expo.out" }, 9.1);
+      tl.fromTo("#a2-all", { rotationY: 0, rotationX: 0 }, { rotationY: -5, rotationX: 2, duration: 11, ease: "sine.inOut" }, 0);
+      // Match cut: la cifra verificada sale de su tarjeta y viaja al centro
+      tl.set("#a2-fly", { opacity: 1 }, 11.0);
+      tl.set("#a2-evv", { opacity: 0 }, 11.0);
+      tl.to(["#a2-ui", "#a2-link", "#a2-ev", "#a2-db", "#a2-pills", "#a2-cap"], { opacity: 0, z: -300, duration: 0.5, ease: "power2.in" }, 11.0);
+      tl.to("#a2-all", { rotationY: 0, rotationX: 0, duration: 0.6, ease: "power2.inOut" }, 11.0);
+      tl.to("#a2-fly", { x: 610 - 1122, y: 440 - 280, scale: 1.6, duration: 0.9, ease: "expo.inOut" }, 11.05);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["a2"] = tl;
+    })();
+  </script>
+</template>
