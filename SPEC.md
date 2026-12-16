@@ -4,15 +4,14 @@
 
 ## Fuentes
 - **Diseño aprobado:** `docs/superpowers/specs/2026-12-05-campaignpilot-design.md`
-- **Constitución y protocolo:** `AGENTS.md`
-- **Estado vivo:** `MEMORY.md`
+- **Guía para agentes:** `AGENTS.md`
+- **Estado del proyecto:** cerrado (fases 0-6); entregables en `docs/phases/`
 - **ADR:**
   - `docs/adr/ADR-001-stack-y-coste.md`: stack, proveedores LLM y excepción de coste de la evaluación.
   - `docs/adr/ADR-002-arquitectura-agente.md`: agente A, libro de evidencias, verificador y rivales B y C.
   - `docs/adr/ADR-003-protocolo-evaluacion.md`: escenarios, split, métricas y reproducibilidad.
   - `docs/adr/ADR-004-baseline-detector.md`: reglas del detector, τ y limitaciones del baseline.
   - `docs/adr/ADR-005-bucle-proveedores-y-demo.md`: bucle A, proveedores, caché, límites y despliegue de la demo (Enmiendas 1 y 2).
-- **Planes por fase:** `docs/superpowers/plans/`
 
 ## Contrato público (fuente de verdad: `src/campaignpilot/contracts.py`, desde T0.2)
 - **Enums:**
@@ -52,7 +51,7 @@
 - **Settings:** `groq_api_key`, `openrouter_api_key`, `llm_temperature`, `groq_model`, `openrouter_model`, `llm_max_tokens`, `data_dir`, `allowed_origin`, `trusted_proxies`, `scenarios_path`, `precomputed_dir`, `counter_path` (pydantic-settings, .env o entorno; claves opcionales como SecretStr; llm_temperature fija a 0 por el invariante 1).
 
 ## Estado por fase
-- Fuente única del estado vivo: `MEMORY.md`.
+- Proyecto cerrado: cada fase tiene su entregable en `docs/phases/FASE_N_ENTREGABLE.md`.
 
 ## Baseline y pipeline C (desde la Fase 2)
 - `detector.detect(conn, config, week) -> list[Detection]` y `pipeline.run_pipeline(conn, config, week) -> Diagnosis`; solo leen las tablas públicas de DuckDB. Reglas, τ y limitaciones en ADR-004; configuración en `eval/config/detector.yaml`.
