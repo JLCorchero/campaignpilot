@@ -1,79 +1,51 @@
-import {AbsoluteFill, Sequence, Track, useCurrentFrame, useVideoConfig} from 'remotion';
+import {linearTiming, TransitionSeries} from '@remotion/transitions';
+import {AbsoluteFill, useVideoConfig} from 'remotion';
 import {C} from './data';
-import {EXPO, tw} from './anim';
 import {Hook} from './scenes/Hook';
 import {Cause} from './scenes/Cause';
 import {Engine} from './scenes/Engine';
 import {Bench} from './scenes/Bench';
 import {Product} from './scenes/Product';
 import {Close} from './scenes/Close';
+import {pushThrough} from './transitions/remocn/push-through';
+import {whipPan} from './transitions/remocn/whip-pan';
 
-// Cortinilla: barras diagonales escalonadas que tapan el corte y lo destapan.
-// Alterna la dirección en cada corte para marcar el ritmo.
-const WIPE = 14; // fotogramas; el corte cae en el centro
-const BARS = 7;
-const Wipe = ({dir}: {dir: 1 | -1}) => {
-  const frame = useCurrentFrame();
-  return (
-    <AbsoluteFill style={{overflow: 'hidden'}}>
-      {Array.from({length: BARS}, (_, i) => {
-        const d = Math.abs(i - (BARS - 1) / 2); // el centro va primero
-        const x = frame < WIPE / 2 ? tw(frame, d * 0.8, WIPE / 2, -130, 0, EXPO) : tw(frame, WIPE / 2 + d * 0.4, WIPE, 0, 130, EXPO);
-        const mid = i === (BARS - 1) / 2;
-        return (
-          <div
-            key={i}
-            style={{
-              position: 'absolute',
-              left: -300,
-              width: 2520,
-              top: (i * 1080) / BARS - 110,
-              height: 1080 / BARS + 120,
-              background: mid ? C.accent : i % 2 ? C.raised : C.surface,
-              borderRight: mid ? undefined : `10px solid ${C.accent}`,
-              borderLeft: mid ? undefined : `10px solid ${C.accent}`,
-              rotate: '-8deg',
-              translate: `${x * dir}% 0`,
-            }}
-          />
-        );
-      })}
-    </AbsoluteFill>
-  );
-};
+// Transiciones de remocn (MIT): alternan empuje en profundidad y barrido lateral.
+// Cada corte cae a mitad de su transición, en los mismos segundos que antes
+// (8, 17, 25, 28 y 41 s), así que cada escena suma T/2 por cada lado y el total sigue en 48 s.
+const PUSH = 24;
+const WHIP = 20;
 
 export const Reel = () => {
   const {fps} = useVideoConfig();
   return (
     <AbsoluteFill style={{backgroundColor: C.bg}}>
       <AbsoluteFill style={{background: 'radial-gradient(ellipse at 30% 20%, rgba(255,90,31,0.06), rgba(255,90,31,0) 55%), radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(0,0,0,0.4) 100%)'}} />
-      <Track name="Escenas">
-        <Sequence name="Gancho · CPA" durationInFrames={8 * fps}>
+      <TransitionSeries>
+        <TransitionSeries.Sequence name="Gancho · CPA" durationInFrames={8 * fps + PUSH / 2}>
           <Hook />
-        </Sequence>
-        <Sequence name="Causa" from={8 * fps} durationInFrames={9 * fps}>
+        </TransitionSeries.Sequence>
+        <TransitionSeries.Transition timing={linearTiming({durationInFrames: PUSH})} presentation={pushThrough({zoom: 2.2, blur: 12})} />
+        <TransitionSeries.Sequence name="Causa" durationInFrames={9 * fps + PUSH / 2 + WHIP / 2}>
           <Cause />
-        </Sequence>
-        <Sequence name="Motor" from={17 * fps} durationInFrames={8 * fps}>
+        </TransitionSeries.Sequence>
+        <TransitionSeries.Transition timing={linearTiming({durationInFrames: WHIP})} presentation={whipPan({direction: 'left', blur: 22})} />
+        <TransitionSeries.Sequence name="Motor" durationInFrames={8 * fps + WHIP / 2 + PUSH / 2}>
           <Engine />
-        </Sequence>
-        <Sequence name="Producto real" from={25 * fps} durationInFrames={3 * fps}>
+        </TransitionSeries.Sequence>
+        <TransitionSeries.Transition timing={linearTiming({durationInFrames: PUSH})} presentation={pushThrough({zoom: 2.2, blur: 12})} />
+        <TransitionSeries.Sequence name="Producto real" durationInFrames={3 * fps + PUSH / 2 + WHIP / 2}>
           <Product />
-        </Sequence>
-        <Sequence name="Benchmark" from={28 * fps} durationInFrames={13 * fps}>
+        </TransitionSeries.Sequence>
+        <TransitionSeries.Transition timing={linearTiming({durationInFrames: WHIP})} presentation={whipPan({direction: 'right', blur: 22})} />
+        <TransitionSeries.Sequence name="Benchmark" durationInFrames={13 * fps + WHIP / 2 + PUSH / 2}>
           <Bench />
-        </Sequence>
-        <Sequence name="Cierre" from={41 * fps} durationInFrames={7 * fps}>
+        </TransitionSeries.Sequence>
+        <TransitionSeries.Transition timing={linearTiming({durationInFrames: PUSH})} presentation={pushThrough({zoom: 2.2, blur: 12})} />
+        <TransitionSeries.Sequence name="Cierre" durationInFrames={7 * fps + PUSH / 2}>
           <Close />
-        </Sequence>
-      </Track>
-      <Track name="Cortes">
-        <Sequence name="Corte 1" from={8 * fps - WIPE / 2} durationInFrames={WIPE}><Wipe dir={1} /></Sequence>
-        <Sequence name="Corte 2" from={17 * fps - WIPE / 2} durationInFrames={WIPE}><Wipe dir={-1} /></Sequence>
-        <Sequence name="Corte 3" from={25 * fps - WIPE / 2} durationInFrames={WIPE}><Wipe dir={1} /></Sequence>
-        <Sequence name="Corte 4" from={28 * fps - WIPE / 2} durationInFrames={WIPE}><Wipe dir={-1} /></Sequence>
-        <Sequence name="Corte 5" from={41 * fps - WIPE / 2} durationInFrames={WIPE}><Wipe dir={1} /></Sequence>
-      </Track>
+        </TransitionSeries.Sequence>
+      </TransitionSeries>
     </AbsoluteFill>
   );
 };

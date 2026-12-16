@@ -1,6 +1,6 @@
 import {AbsoluteFill, Img, staticFile, useCurrentFrame} from 'remotion';
 import {C, F} from '../data';
-import {EXPO, IN, tw} from '../anim';
+import {EXPO, tw} from '../anim';
 
 // Destello de producto (3 s): capturas reales de la app, Analista y luego Benchmark, en perspectiva suave.
 const Shot = ({src, at}: {src: string; at: number}) => {
@@ -27,11 +27,10 @@ const Shot = ({src, at}: {src: string; at: number}) => {
 
 export const Product = () => {
   const frame = useCurrentFrame();
-  const out = tw(frame, 78, 90, 1, 0, IN);
   // La primera captura retrocede cuando entra la segunda.
   const back = tw(frame, 44, 66, 0, 1, EXPO);
   return (
-    <AbsoluteFill style={{opacity: out, perspective: 2200}}>
+    <AbsoluteFill style={{perspective: 2200}}>
       <div style={{position: 'absolute', left: 120, top: 96, fontFamily: F.mono, fontSize: 30, letterSpacing: '0.12em', color: C.muted, opacity: tw(frame, 0, 10, 0, 1)}}>
         LA APP REAL · <span style={{color: C.text}}>CAMPAINGPILOT.VERCEL.APP</span>
       </div>

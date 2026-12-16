@@ -103,7 +103,7 @@ const frontPath = front.map((p, i) => `${i === 0 ? 'M' : 'L'} ${cx(p.cost)} ${cy
 const Pareto = () => {
   const frame = useCurrentFrame();
   return (
-    <AbsoluteFill style={{opacity: tw(frame, 0, 12, 0, 1) * tw(frame, 170, 190, 1, 0, IN)}}>
+    <AbsoluteFill style={{opacity: tw(frame, 0, 12, 0, 1)}}>
       <div style={{position: 'absolute', left: 120, top: 96, fontFamily: F.mono, fontSize: 30, letterSpacing: '0.12em', color: C.muted}}>
         FRONTERA COSTE-ACIERTO · 30 ESCENARIOS · 3 MODELOS
       </div>

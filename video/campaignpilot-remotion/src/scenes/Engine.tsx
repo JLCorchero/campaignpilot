@@ -1,6 +1,6 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {C, EV, F} from '../data';
-import {EXPO, IN, tw} from '../anim';
+import {EXPO, tw} from '../anim';
 
 // El LLM escribe marcadores; las herramientas ponen las cifras y el verificador las comprueba.
 type Seg = {t: string} | {ev: string; v: string};
@@ -48,12 +48,11 @@ const Chip = ({ev, v, at}: {ev: string; v: string; at: number}) => {
 
 export const Engine = () => {
   const frame = useCurrentFrame();
-  const out = tw(frame, 222, 240, 1, 0, IN);
   const chipAt = [96, 108, 120, 132];
   let chip = 0;
 
   return (
-    <AbsoluteFill style={{opacity: out, perspective: 1600}}>
+    <AbsoluteFill style={{perspective: 1600}}>
       <div style={{position: 'absolute', left: 120, top: 96, fontFamily: F.mono, fontSize: 30, letterSpacing: '0.12em', color: C.muted, opacity: tw(frame, 0, 12, 0, 1)}}>
         CÓMO RESPONDE EL AGENTE
       </div>

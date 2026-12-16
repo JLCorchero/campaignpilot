@@ -31,14 +31,13 @@ export const Hook = () => {
   const shake = frame >= 88 && frame < 100 ? Math.sin(frame * 2.7) * (100 - frame) * 0.9 : 0;
   const punch = frame < 86 ? 1 : tw(frame, 86, 110, 1.06, 1, EXPO);
   const dim = tw(frame, 120, 140, 1, 0.35, INOUT);
-  const exitZoom = tw(frame, 200, 240, 1, 5, IN);
-  const exitFade = tw(frame, 222, 240, 1, 0, IN);
+  const exitZoom = tw(frame, 196, 252, 1, 2.2, IN);
 
   const qShow = tw(frame, 122, 150, 0, 1);
   const qWords = ['¿Por', 'qué', 'subió', 'el', 'CPA', 'en', 'Meta?'];
 
   return (
-    <AbsoluteFill style={{opacity: exitFade}}>
+    <AbsoluteFill>
       <AbsoluteFill
         style={{
           scale: exitZoom * punch,
@@ -128,7 +127,7 @@ export const Hook = () => {
           fontSize: 150,
           letterSpacing: '-0.03em',
           color: C.text,
-          opacity: qShow * exitFade,
+          opacity: qShow,
           overflow: 'hidden',
           height: 190,
         }}

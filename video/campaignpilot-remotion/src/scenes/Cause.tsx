@@ -1,6 +1,6 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {C, CONV_WEEKS, CVR, EV, F, es} from '../data';
-import {EXPO, IN, INOUT, tw} from '../anim';
+import {EXPO, INOUT, tw} from '../anim';
 
 // Diagnóstico: las conversiones se hunden en W48; el CPC apenas se mueve.
 const BX = 120;
@@ -12,7 +12,6 @@ const h = (v: number) => (HMAX * v) / 320;
 
 export const Cause = () => {
   const frame = useCurrentFrame();
-  const out = tw(frame, 250, 270, 1, 0, IN);
   const lastDrop = tw(frame, 60, 84, 0, 116, EXPO);
 
   // CVR: pendiente de 1,9 % a 0,8 %.
@@ -22,7 +21,7 @@ export const Cause = () => {
   const slope = tw(frame, 110, 140, 0, 1, INOUT);
 
   return (
-    <AbsoluteFill style={{opacity: out}}>
+    <AbsoluteFill>
       <div style={{position: 'absolute', left: BX, top: 96, fontFamily: F.mono, fontSize: 30, letterSpacing: '0.12em', color: C.muted, opacity: tw(frame, 0, 12, 0, 1)}}>
         DIAGNÓSTICO DEL AGENTE · sc_007
       </div>
