@@ -26,7 +26,7 @@ La demo gratuita (Groq, `gpt-oss-120b`) pasa de abstenerse en las semanas sanas 
 | Vídeo | Reel de 48 s en HyperFrames y reel de 48 s en Remotion (MP4 final renderizado, fuera de git) con cifras reales | `2e5a9b8`; `39ac006` → `919cea7` |
 
 ## Gasto
-- Calibración de pago por OpenRouter hacia Groq: **0,65 $** de un tope de 4 $ (Enmienda 3). El producto y la demo siguen a 0 €.
+- Pago por OpenRouter hacia Groq: **0,68 $** de un tope de 4 $ (0,65 $ de calibración y 0,035 $ de los 8 precalculados de T6.7; Enmienda 3). El producto y la demo siguen a 0 €.
 
 ## Verificación (tras el último commit, `919cea7`)
 - `make check`: **1271 tests en verde y 1 `xfail` estricto** (`sc_005`).

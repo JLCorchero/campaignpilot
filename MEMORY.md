@@ -12,7 +12,7 @@
 - **Bloqueantes (P0):** ninguno.
 - **Carriles rápidos desde la última auditoría:** 0.
 - **Siguiente acción:** 5B (auditoría de cierre en `medium`, worker nuevo) → 5C → 5D (merge y push de `main` y de `bench-v1-final` con visto bueno, comprobación en vivo de Vercel y del Space, notas de Obsidian).
-- **Demo calibrada (ADR-008, Enmienda 4):** `holdout` 70,0 % frente a 42,5 % (+27,5 pp, IC95 [+12,5; +42,5]), `healthy` 9/10, error fáctico 0 %. Gasto de OpenRouter 0,65 $ de 4 $. La serie semanal (T6.3) quedó descartada y revertida (T6.5d); A sigue con 7 herramientas.
+- **Demo calibrada (ADR-008, Enmienda 4):** `holdout` 70,0 % frente a 42,5 % (+27,5 pp, IC95 [+12,5; +42,5]), `healthy` 9/10, error fáctico 0 %. Gasto de OpenRouter 0,68 $ de 4 $ (0,65 $ de calibración y 0,035 $ de precalculados). La serie semanal (T6.3) quedó descartada y revertida (T6.5d); A sigue con 7 herramientas.
 - **Vídeo:** dos reels de 48 s con cifras reales: HyperFrames (`video/campaignpilot`) y Remotion (`video/campaignpilot-remotion`, transiciones de remocn MIT, sin sonido). Los MP4 viven fuera de git (`renders/` y `out/`). El reel de 48 s es el vídeo del proyecto: el usuario descartó el de 2 minutos (2026-12-16).
 - **Implementador B:** Gemini 4 Hydrogen `gemini-4-hydrogen-medium` en Antigravity (decidido por el usuario el 2026-12-13).
 
