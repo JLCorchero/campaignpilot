@@ -117,11 +117,10 @@
 .answer-copy { color: var(--foreground); font-size: 16px; line-height: 1.75; overflow-wrap: anywhere; }
 .answer-copy p { margin: 0 0 8px; }
 .answer-copy p:last-child { margin-bottom: 0; }
-.evidence-highlight { display: inline; padding: 0 2px; border: 0; border-bottom: 1px dotted transparent; border-radius: 1px; color: inherit; background: transparent; font: inherit; text-align: inherit; cursor: pointer; }
-.evidence-highlight:hover, .evidence-highlight.is-linked { border-bottom-color: var(--accent); color: var(--foreground); }
+.evidence-highlight { display: inline; padding: 0 2px; border: 0; border-bottom: 1px dotted color-mix(in oklab, var(--text-secondary) 70%, transparent); border-radius: 1px; color: inherit; background: transparent; font: inherit; text-align: inherit; cursor: pointer; }
+.evidence-highlight:hover, .evidence-highlight.is-linked { border-bottom: 1px solid var(--accent); color: var(--foreground); background: color-mix(in oklab, var(--accent) 10%, transparent); }
 .evidence-highlight code { color: var(--text-secondary); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .evidence-highlight:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
-.evidence-reference { margin-left: 3px; color: var(--text-secondary); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; vertical-align: super; }
 .pin-hint { margin: 8px 0 0; color: var(--text-secondary); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .actions-block { margin-top: 17px; padding-top: 14px; border-top: 1px solid var(--border-subtle); }
 .actions-heading { margin-bottom: 9px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }

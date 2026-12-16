@@ -78,6 +78,7 @@ function EvidenceText({ text, evidenceId, evidences, highlightedEvidenceId, pinn
       className={`evidence-highlight${highlightedEvidenceId === evidenceId ? ' is-linked' : ''}${showMarkers ? ' marker-text' : ''}`}
       aria-label={`${displayText}. Evidencia: ${evidenceDescription(evidence)}. ${isPinned ? 'Fijada; pulsa para soltar.' : 'Pulsa para fijar.'}`}
       aria-pressed={isPinned}
+      title={`${evidenceId} · ${evidenceDescription(evidence)}`}
       onMouseEnter={() => onEvidenceHover(evidenceId)}
       onMouseLeave={() => onEvidenceHover(null)}
       onFocus={() => onEvidenceHover(evidenceId)}
@@ -86,7 +87,7 @@ function EvidenceText({ text, evidenceId, evidences, highlightedEvidenceId, pinn
     >
       {showMarkers
         ? <code>{displayText}</code>
-        : <>{displayText}<sup className="evidence-reference">{evidenceId}</sup></>}
+        : displayText}
     </button>
   )
 }
