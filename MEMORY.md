@@ -5,19 +5,15 @@
 ---
 
 ## 1. Foto actual
-- **Última actualización:** 2026-12-15
-- **Fase activa:** Fase 6 (UI completa, README, RGPD y Reglamento de IA, vídeo y cierre público) en la rama `fase-6-cierre`. Plan `docs/superpowers/plans/2026-12-15-fase-6-cierre.md` y ADR-008 aceptados (2026-12-15, umbrales incluidos). Fases 0-5 fusionadas en `main` (Fase 5 en `2550f25`).
-- **Producción:** API en el Space de HF `JLCorchero/campaignpilot-api`; web en `https://campaingpilot.vercel.app` (Vercel publica desde `main`).
-- **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; renombrado desde `CPilot` el 2026-12-13; GitHub redirige y el `origin` local aún apunta a `CPilot`). `main` subida en `2550f25`, con la rama `fase-5-benchmark` y la etiqueta `bench-v1` (commit congelado del benchmark, `49c0e36`).
+- **Última actualización:** 2026-12-16
+- **Fase activa:** cierre de la Fase 6 en la rama `fase-6-cierre`. Todos los tickets T6.0-T6.12 commiteados; entregable en `docs/phases/FASE_6_ENTREGABLE.md`. Fases 0-5 fusionadas en `main` (Fase 5 en `2550f25`).
+- **Producción:** API en el Space de HF `JLCorchero/campaignpilot-api` (ya con el candidato de T6.6 y los límites de T6.7); web en `https://campaingpilot.vercel.app` (Vercel publica desde `main`, así que la UI de T6.8-T6.12 sale al fusionar).
+- **Remoto:** `github.com/JLCorchero/campaignpilot` (privado; el `origin` local aún apunta a `CPilot` y GitHub redirige). `main` subida en `2550f25`, con la etiqueta `bench-v1` (`49c0e36`). La etiqueta `bench-v1-final` se sube en 5D.
 - **Bloqueantes (P0):** ninguno.
-- **Carriles rápidos desde la última auditoría:** 0. Registro de la auditoría (P1-2): `1666c75` (ampliación de la lista blanca en `llm/providers.py`, fichero crítico) y `f249da7` (`merge_runs`, carril rápido) se commitearon sin un `test(...)` en rojo previo; la auditoría de cierre los cubrió. Desde ahora, rojo previo también en ampliaciones de 2 líneas.
-- **Siguiente acción:** API de T6.7 ya desplegada en el Space (`3979941`, 2026-12-15); la web sale en Vercel al fusionar con `main`. Ahora: T6.9 (README), el vídeo cuando la UI esté cerrada y el cierre 5A-5D.
-- **T6.7 hecho en la rama:** 8 precalculados nuevos (`140d489`; 7 de 8 con diagnóstico; `sc_002` y `sc_005` nombran la campaña) y la API en vivo con 15 preguntas al día y 429 si Groq agota su cupo (`7ad7389`).
-- **Calibración cerrada:** `holdout` aprobado, 70,0 % frente a 42,5 % (+27,5 pp, IC95 de [+12,5; +42,5]) y `healthy` 9/10 (Enmienda 4 de ADR-008). Gasto de OpenRouter 0,65 $ de los 4 $. La serie semanal está descartada y revertida (T6.5d).
-- **Estado de la Fase 6:** commiteados T6.0-T6.4, T6.8b, T6.5 (prompts de la ronda 1 y `--variant`), T6.5a (3 etiquetas `insufficient_data` corregidas) y el retoque de UI (KPI y píldora).
-  - **Línea base de `dev`:** 50,0 % (12/24), con `healthy` en 0/6.
-  - **Cupo real de Groq:** 100 peticiones al día, unas 4 por escenario.
-  - **Pendiente para T6.7:** bajar `daily_limit` a 15 y responder con HTTP 429 cuando Groq devuelva 429 (P1-3 de Neon; ruta protegida, se consulta al usuario).
+- **Carriles rápidos desde la última auditoría:** 0.
+- **Siguiente acción:** 5B (auditoría de cierre en `medium`, worker nuevo) → 5C → 5D (merge y push de `main` y de `bench-v1-final` con visto bueno, comprobación en vivo de Vercel y del Space, notas de Obsidian).
+- **Demo calibrada (ADR-008, Enmienda 4):** `holdout` 70,0 % frente a 42,5 % (+27,5 pp, IC95 [+12,5; +42,5]), `healthy` 9/10, error fáctico 0 %. Gasto de OpenRouter 0,65 $ de 4 $. La serie semanal (T6.3) quedó descartada y revertida (T6.5d); A sigue con 7 herramientas.
+- **Vídeo:** dos reels de 48 s con cifras reales: HyperFrames (`video/campaignpilot`) y Remotion (`video/campaignpilot-remotion`, transiciones de remocn MIT, sin sonido). Los MP4 viven fuera de git (`renders/` y `out/`). Pendiente del usuario: grabar el vídeo de 2 minutos con voz en off (`docs/video/GUION.md`).
 - **Implementador B:** Gemini 4 Hydrogen `gemini-4-hydrogen-medium` en Antigravity (decidido por el usuario el 2026-12-13).
 
 > Las reglas de trabajo viven solo en `AGENTS.md` (protocolo v2.3.5); aquí no se duplican.
@@ -37,15 +33,11 @@
 |---|---|
 | 0-4 | Cerradas y fusionadas |
 | 5 | Cerrada y fusionada (2026-12-14) |
-| 6 | En curso |
+| 6 | Cierre (5A hecho; falta 5B-5D) |
 
-## 5. Hallazgos abiertos (para la Fase 6)
+## 5. Hallazgos abiertos (deuda documentada)
 - **Detector (ADR-004):** τ = 3,5 congelado; es ciego ante caídas de CVR y `sc_005` queda como `xfail` estricto.
-- **Demo con `gpt-oss-120b`:**
-  - A se queda en `detect_anomalies` vacío y da `healthy` 0/11;
-  - el verificador rechaza `2026-W48` escrito con el libro vacío (`literal_digit`).
-- **A y el historial semanal:** 26 escenarios con llamadas fallidas por rangos de semanas. Siguiente experimento: una herramienta de serie semanal.
-- **Desafío 2 de la auditoría:** `test_independence` no inspecciona `scripts/bench_*.py` ni `calibrate_detector.py`.
+- **Serie semanal:** probada en T6.3 y descartada por la ablación (T6.5d); en el benchmark congelado A tuvo 26 escenarios con rangos de semanas fallidos.
 - Limitación aceptada: el verificador no entiende la prosa (ADR-002).
 
 ## 6. Comandos
