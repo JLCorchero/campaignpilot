@@ -1,8 +1,8 @@
 # Fase 2 — Entregable: detector baseline, calibración y pipeline C
 
 - **Rama:** `fase-2-detector`
-- **Plan:** `docs/superpowers/plans/2026-12-06-fase-2-detector-pipeline.md`. Neon lo pre-revisó en dos rondas: la primera, APROBADO CON CONDICIONES con 2 P0; la segunda, APROBADO. ADR-004 tuvo una ronda más, APROBADO CON CONDICIONES.
-- **Auditoría de cierre:** Neon, APROBADO CON CONDICIONES (`audits/FASE_2_auditoria.md`). El P1 (TIPO 1) se corrige en T2.5. Los P2 (TIPO 2) se difieren a la Fase 5: garantizar al menos 2 `tracking_loss` sutiles en el set de test, alinear los tests de la Enmienda 1 con el τ calibrado y que `test_independence` inspeccione los scripts.
+- **Plan:** plan de fase interno. El auditor lo pre-revisó en dos rondas: la primera, APROBADO CON CONDICIONES con 2 P0; la segunda, APROBADO. ADR-004 tuvo una ronda más, APROBADO CON CONDICIONES.
+- **Auditoría de cierre:** auditor independiente, APROBADO CON CONDICIONES. El P1 (TIPO 1) se corrige en T2.5. Los P2 (TIPO 2) se difieren a la Fase 5: garantizar al menos 2 `tracking_loss` sutiles en el set de test, alinear los tests de la Enmienda 1 con el τ calibrado y que `test_independence` inspeccione los scripts.
 - **Decisiones del usuario:**
   - detector de z-score robusto con regla horaria;
   - τ calibrado en unos 30 escenarios generados;
@@ -12,14 +12,14 @@
 ## Qué se entrega
 | Ticket | Resultado | Commits (rojo → verde) | Implementador |
 |---|---|---|---|
-| D2 | ADR-004 y `eval/config/detector.yaml` | `fd430f6`, `7db7272` | Opus |
-| T2.1 | `scenario_builder.py` y `calibration_v1.yaml`: 30 escenarios (16 simples, de ellos 4 adversariales; 6 sanos; 8 confundidos), con semillas 1000-1029 y regenerables byte a byte | `3bd0b3c` → `c0d4f68` | Haiku 5.5 |
-| T2.2 | `detector.py`: 6 features semanales como razón de sumas, z robusto frente a 8 semanas, regla horaria de presupuesto agotado (sin email) y solo tablas públicas | `2267949` → `7625105` | Haiku 5.5 |
-| T2.2b | Enmienda 1: el denominador del z incluye el error estándar de muestreo (binomial o Poisson) | `39d28d0` → `df3c908` | Haiku 5.5 |
-| T2.3 | `evaluation/detection.py` y `make calibrate`: P/R/F1, F1 medio por escenario, falsos positivos en sanos, regla de ADR-004 y `eval/reports/DETECTION.md` | `6a1162b` → `676b49a` | GPT-6 Luna |
-| T2.4 | `pipeline.py`: tracking por canal más reglas por campaña, orden por impacto observado en DuckDB, palancas propias y `evaluate_pipeline` | `be25d88` → `dfe8602` | GPT-6 Luna |
-| Calibración | τ = 3,5 escrito por `make calibrate` | `56da374`, `d335fae` | Opus |
-| T2.5 | Corrección del P1 de la auditoría: recall por causa sin atribución cruzada y `affected_campaign_ids` pública | `a3ea1ab` → (este cierre) | Haiku 5.5 |
+| D2 | ADR-004 y `eval/config/detector.yaml` | `fd430f6`, `7db7272` | Orquestador |
+| T2.1 | `scenario_builder.py` y `calibration_v1.yaml`: 30 escenarios (16 simples, de ellos 4 adversariales; 6 sanos; 8 confundidos), con semillas 1000-1029 y regenerables byte a byte | `3bd0b3c` → `c0d4f68` | Implementador |
+| T2.2 | `detector.py`: 6 features semanales como razón de sumas, z robusto frente a 8 semanas, regla horaria de presupuesto agotado (sin email) y solo tablas públicas | `2267949` → `7625105` | Implementador |
+| T2.2b | Enmienda 1: el denominador del z incluye el error estándar de muestreo (binomial o Poisson) | `39d28d0` → `df3c908` | Implementador |
+| T2.3 | `evaluation/detection.py` y `make calibrate`: P/R/F1, F1 medio por escenario, falsos positivos en sanos, regla de ADR-004 y `eval/reports/DETECTION.md` | `6a1162b` → `676b49a` | Implementador |
+| T2.4 | `pipeline.py`: tracking por canal más reglas por campaña, orden por impacto observado en DuckDB, palancas propias y `evaluate_pipeline` | `be25d88` → `dfe8602` | Implementador |
+| Calibración | τ = 3,5 escrito por `make calibrate` | `56da374`, `d335fae` | Orquestador |
+| T2.5 | Corrección del P1 de la auditoría: recall por causa sin atribución cruzada y `affected_campaign_ids` pública | `a3ea1ab` → (este cierre) | Implementador |
 
 ## Primera tabla de detección (calibración, τ = 3,5)
 | Métrica | Valor |

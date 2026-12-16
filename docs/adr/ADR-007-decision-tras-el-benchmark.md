@@ -3,7 +3,7 @@
 - **Estado:** aceptado (2026-12-14) por el usuario tras la pre-revisión del auditor.
 - **Decisores:** usuario y Orquestador.
 - **Evidencia:** `eval/reports/BENCHMARK.md` (ejecuciones `haiku-test`, `gpt_oss-test`, `gpt_oss-test-B-r3`, `opus-frontier-B` y `opus-frontier-A`), con las reglas de ADR-006 §4 fijadas antes de abrir `test` y la congelación de `eval/config/freeze_v1.json` (commit `49c0e36`). Gasto total del benchmark: 20,62 $.
-- **Pre-revisión:** `docs/phases/audits/T5.8_prerevision_ADR007_neon.md` (APROBADO CON CONDICIONES; condiciones aplicadas en esta versión).
+- **Pre-revisión:** un informe interno (APROBADO CON CONDICIONES; condiciones aplicadas en esta versión).
 
 ## Contexto
 ADR-002 eligió para el producto un agente con herramientas semánticas tipadas (A) y ADR-003 comprometió un benchmark contra dos alternativas: un agente text-to-SQL (B) y un pipeline determinista con un LLM que solo redacta (C). La Fase 5 ejecutó ese benchmark. Este ADR registra qué se decide a la vista de los resultados.

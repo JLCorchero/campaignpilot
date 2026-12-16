@@ -1,7 +1,7 @@
 # CampaignPilot — Diseño
 
 - **Fecha:** 2026-12-05
-- **Estado:** v2 tras la pre-revisión de Neon (APROBADO CON CONDICIONES: 2 P0, 2 P1, 2 P2, todos incorporados) y el *builder check*; **aprobado por el usuario el 2026-12-05**
+- **Estado:** v2 tras la pre-revisión del auditor (APROBADO CON CONDICIONES: 2 P0, 2 P1, 2 P2, todos incorporados) y el *builder check*; **aprobado por el usuario el 2026-12-05**
 - **Proyecto 3 del portfolio** (tras DemandCast y FinRAG). Objetivo: primer empleo junior de AI Engineer en España en 2027.
 
 ---
@@ -52,8 +52,8 @@ Todas las cifras de la respuesta están respaldadas por una llamada a herramient
   - Python 3.12, uv, FastAPI, Pydantic v2 y pydantic-settings, DuckDB, pytest y ruff, con `make check` como comando de tests.
   - **Sin LangChain ni LangGraph**: el bucle de agente es propio.
 - **Idioma:** español en docs, comentarios, commits, README e informes; inglés en los identificadores.
-- **Workflow:** SDD + TDD v2.1 (plantilla en `~/Documents/Obsidian/Workflow/Workflow SDD + TDD multi-agente (plantilla).md`, de la que salen `AGENTS.md` y `MEMORY.md`).
-  - Opus orquesta, Haiku 5.5 y GPT-6 Luna implementan, y Gemini 4 Neon en medium audita.
+- **Workflow:** SDD + TDD v2.1 con una plantilla propia de flujo multi-agente.
+  - Un orquestador, implementadores y un auditor independiente que pre-revisa planes y audita cada cierre.
   - Dos commits por ticket y una rama por fase.
   - `docs/DIARIO_TECNICO.md` se queda en local y va en `.gitignore`.
 - **Cuotas de la capa gratuita:** las ejecuciones largas de evaluación van en segundo plano, son reanudables y usan caché.
@@ -66,11 +66,11 @@ Todas las cifras de la respuesta están respaldadas por una llamada a herramient
 | B | Agente **text-to-SQL** (`run_sql` de solo lectura) | Flexible | Patrón muy visto; cifras «respaldadas» por un SQL erróneo; riesgo de inyección | **Rival en el benchmark** |
 | C | **Pipeline determinista** (detector → descomposición → tracking) con un LLM que solo redacta | Muy fiable y barato | No hay agente ni decisión; falla en preguntas abiertas o compuestas | **Rival en el benchmark** |
 
-El usuario eligió A el 2026-12-05, tras la pre-revisión de Neon (APROBADO CON CONDICIONES, dos P0 incorporados en §6 y §7).
+El usuario eligió A el 2026-12-05, tras la pre-revisión del auditor (APROBADO CON CONDICIONES, dos P0 incorporados en §6 y §7).
 
 ## 5. Datos sintéticos
 
-**Negocio simulado:** una tienda online española (moda/hogar) con 4 canales (`google_search`, `meta`, `tiktok` y `email`), unas 12-20 campañas y 2 dispositivos. Cubre 26 semanas y la última semana es la «semana analizada». **Granularidad horaria solo en las últimas 4 semanas** y diaria en las 22 anteriores (P2-1 de Neon). Los mundos se regeneran bajo demanda por semilla, no se guardan todos.
+**Negocio simulado:** una tienda online española (moda/hogar) con 4 canales (`google_search`, `meta`, `tiktok` y `email`), unas 12-20 campañas y 2 dispositivos. Cubre 26 semanas y la última semana es la «semana analizada». **Granularidad horaria solo en las últimas 4 semanas** y diaria en las 22 anteriores (P2-1 del auditor). Los mundos se regeneran bajo demanda por semilla, no se guardan todos.
 
 **Tablas (DuckDB):**
 - `campaigns`: campaña, canal, objetivo, presupuesto diario y fechas.
@@ -123,7 +123,7 @@ pregunta ──► Bucle de agente (propio) ──► turno de herramientas (≤
 
 **Libro de evidencias:** cada número que devuelve una herramienta se registra como `(evidence_id, metric, entity, period, value, unit)`. Por ejemplo: `ev_12, cpa, cmp_07, 2026-W48, 23.4, EUR` (entidad plana: `campaign_id` o canal; ver el plan de la Fase 1).
 
-**Prohibida la aritmética al LLM** (P0-2 de Neon): las herramientas devuelven ya calculados todos los derivados que puede necesitar una respuesta (deltas absolutos y porcentuales, ratios y contribuciones por factor). Así cualquier cifra válida existe tal cual en el libro de evidencias.
+**Prohibida la aritmética al LLM** (P0-2 del auditor): las herramientas devuelven ya calculados todos los derivados que puede necesitar una respuesta (deltas absolutos y porcentuales, ratios y contribuciones por factor). Así cualquier cifra válida existe tal cual en el libro de evidencias.
 
 **Contrato de salida del LLM:**
 ```
@@ -135,23 +135,23 @@ actions[]: {lever: enum, target_entity, evidence_ids[], requires_human: true}
 `text_template` no lleva cifras literales, sino marcadores `{ev_12}`. El **renderizador determinista** sustituye cada marcador por el valor formateado (unidad y escala) desde el libro de evidencias.
 `lever` ∈ {`raise_budget`, `shift_budget`, `adjust_bid`, `fix_tracking`, `refresh_creative`, `review_landing`}. «No hacer nada» se expresa con `actions=[]`.
 
-**Verificador determinista** (respuesta al P0-2 de Neon):
+**Verificador determinista** (respuesta al P0-2 del auditor):
 1. Cada referencia apunta a una evidencia existente cuya **métrica, entidad y periodo** coinciden con lo declarado. El valor y la unidad salen del libro, así que el LLM no puede equivocarse de cifra, escala o signo.
 2. Un `text_template` con **dígitos literales** fuera de los marcadores se rechaza. Hay una lista de excepciones cerrada y testeada: los identificadores de entidad del esquema (`camp_07`) y las etiquetas de periodo (`2026-W48`). Esto sustituye al escaneo frágil por regex del texto libre.
 3. Cada acción cita al menos una evidencia, y su `lever` es coherente con la `root_cause`, según una tabla fija.
 4. Si algo falla, hay un reintento con el error explicado. Si vuelve a fallar, se eliminan los claims no verificados o el agente se abstiene. La respuesta final se renderiza **de forma determinista** a partir de lo verificado.
 
-**Robustez** (P1 de Neon): `max_steps`, presupuesto de tokens y de tiempo por pregunta, y separación entre el turno de herramientas y el turno de síntesis. También hay *fallback* de proveedor, caché y una política de degradación explícita. Las salidas de herramientas se tratan como datos y nunca como instrucciones; el caso de los nombres de campaña con *injection* está cubierto por los escenarios.
+**Robustez** (P1 del auditor): `max_steps`, presupuesto de tokens y de tiempo por pregunta, y separación entre el turno de herramientas y el turno de síntesis. También hay *fallback* de proveedor, caché y una política de degradación explícita. Las salidas de herramientas se tratan como datos y nunca como instrucciones; el caso de los nombres de campaña con *injection* está cubierto por los escenarios.
 
-**Trazas estructuradas:** cada ejecución exporta JSONL con, por cada paso: herramienta, argumentos, latencia, tokens, veredicto del verificador y modelo/proveedor (P2-2 de Neon).
+**Trazas estructuradas:** cada ejecución exporta JSONL con, por cada paso: herramienta, argumentos, latencia, tokens, veredicto del verificador y modelo/proveedor (P2-2 del auditor).
 
 **Rivales del benchmark:**
 - **B:** el mismo bucle y el mismo contrato, pero con una única herramienta `run_sql` (DuckDB de solo lectura, con tiempo límite). La evidencia es la fila resultante, así que verifica que la cifra existe, pero no que el SQL sea correcto.
 - **C:** una secuencia fija `detect_anomalies → decompose_metric → check_tracking → budget_pacing`, unas reglas que eligen la `root_cause` y un LLM que solo redacta.
 
-## 7. Evaluación (respuesta al P0-1 de Neon)
+## 7. Evaluación (respuesta al P0-1 del auditor)
 
-- **Escenarios:** cada uno es un mundo generado (semilla y anomalías inyectadas) más una pregunta y su verdad etiquetada: `root_causes`, palancas aceptables, entidades afectadas y hechos esperados. Las preguntas abiertas («¿qué día convierte mejor Meta?») se puntúan **solo** con sus hechos esperados. Objetivo: **~100 escenarios** (≈ 30 de `calibration` y ≈ 70 de `test`, con ≥ 8 adversariales y un mínimo por estrato en `test`; P1-1 de Neon). El tamaño final depende del presupuesto de LLM de la evaluación (§12). Mezcla aproximada:
+- **Escenarios:** cada uno es un mundo generado (semilla y anomalías inyectadas) más una pregunta y su verdad etiquetada: `root_causes`, palancas aceptables, entidades afectadas y hechos esperados. Las preguntas abiertas («¿qué día convierte mejor Meta?») se puntúan **solo** con sus hechos esperados. Objetivo: **~100 escenarios** (≈ 30 de `calibration` y ≈ 70 de `test`, con ≥ 8 adversariales y un mínimo por estrato en `test`; P1-1 del auditor). El tamaño final depende del presupuesto de LLM de la evaluación (§12). Mezcla aproximada:
 
 | Tipo de escenario | Proporción |
 |---|---|
@@ -171,7 +171,7 @@ actions[]: {lever: enum, target_entity, evidence_ids[], requires_human: true}
   - detección (P/R) del baseline frente a A, B y C;
   - pasos, tokens, latencia p50/p95 y coste estimado.
 - **Separación de papeles:** el baseline se mide en **detección**; A, B y C se miden en **diagnóstico** (causa raíz, palancas y abstención).
-- **Honestidad frente a C** (P1-2 de Neon): **se espera que C empate o gane** en los casos canónicos (`tracking_loss` o `budget_cap` simples), y con menos coste y latencia. El ADR lo deja escrito. El valor de A se mide en los estratos donde C no tiene una ruta prevista: preguntas *ad hoc*, filtros por dispositivo o franja horaria, cruces no previstos y dos causas. El resultado esperado del proyecto no es «el agente siempre gana», sino **un mapa de cuándo compensa un agente y cuándo no**.
+- **Honestidad frente a C** (P1-2 del auditor): **se espera que C empate o gane** en los casos canónicos (`tracking_loss` o `budget_cap` simples), y con menos coste y latencia. El ADR lo deja escrito. El valor de A se mide en los estratos donde C no tiene una ruta prevista: preguntas *ad hoc*, filtros por dispositivo o franja horaria, cruces no previstos y dos causas. El resultado esperado del proyecto no es «el agente siempre gana», sino **un mapa de cuándo compensa un agente y cuándo no**.
 - **Taxonomía de fallos** en `BENCHMARK.md` para A, B y C (herramienta equivocada, SQL erróneo, rechazo del verificador, error silencioso, abstención indebida), junto con la tasa de recuperación tras el reintento del verificador.
 - **Reproducibilidad del benchmark:** en modo `bench`, un **único modelo fijado** por ejecución y el *fallback* de proveedor **desactivado**. Si se agota la cuota, la ejecución **se pausa y se reanuda** desde la caché, sin cambiar de modelo. El modelo, el proveedor y la versión van en el manifiesto y en cada traza.
 - **Reglas de decisión fijadas antes de ver los números.** Por ejemplo: «A es mejor que C si mejora en ≥ 10 pp el acierto de causa raíz en confundidos y abiertos sin empeorar las semanas sanas». Quedan en un ADR antes de la primera ejecución de `test`.
@@ -199,7 +199,7 @@ actions[]: {lever: enum, target_entity, evidence_ids[], requires_human: true}
 | 5 | Agente B, set de escenarios completo, evaluación y benchmark A/B/C | `BENCHMARK.md` y ADR de decisión |
 | 6 | UI completa (traza, benchmark), README, RGPD y Reglamento de IA, vídeo | Proyecto cerrado |
 
-Cada fase se cierra con una auditoría de Neon y una ficha de entrevista por bloque en el diario técnico.
+Cada fase se cierra con una auditoría independiente y una ficha de entrevista por bloque en el diario técnico.
 
 ## 10. RGPD y Reglamento de IA (resumen para el README)
 

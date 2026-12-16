@@ -1,8 +1,8 @@
 # ADR-004 — Detector baseline, calibración de τ y reglas del pipeline C
 
-- **Estado:** aceptado (2026-12-06). El usuario eligió el detector y la política de calibración; Neon pre-revisó el plan en dos rondas y este ADR en una. **El valor final de τ** (ahora 3,0 provisional) lo fija `make calibrate` con la regla de §2 y **requiere el visto bueno del usuario** al cerrar la Fase 2.
+- **Estado:** aceptado (2026-12-06). El usuario eligió el detector y la política de calibración; el auditor pre-revisó el plan en dos rondas y este ADR en una. **El valor final de τ** (ahora 3,0 provisional) lo fija `make calibrate` con la regla de §2 y **requiere el visto bueno del usuario** al cerrar la Fase 2.
 - **Configuración:** `eval/config/detector.yaml` (ruta protegida).
-- **Decisores:** usuario y Opus 5.5.
+- **Decisores:** usuario y el orquestador.
 
 ## Contexto
 El baseline sin LLM mide la **detección** (campaña × semana analizada) y alimenta el pipeline C. ADR-003 exige que generador y detector sean independientes, que los umbrales se ajusten solo en `calibration` y que las reglas se fijen antes de ver los números.

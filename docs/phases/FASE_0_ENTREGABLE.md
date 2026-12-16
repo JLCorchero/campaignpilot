@@ -1,16 +1,16 @@
 # Fase 0 — Entregable: esqueleto, gobierno y contratos
 
 - **Rama:** `fase-0-esqueleto` (8 commits sobre `main`)
-- **Plan:** `docs/superpowers/plans/2026-12-05-fase-0-esqueleto.md`
-- **Estado:** cerrada tras la auditoría de Neon (APROBADO CON CONDICIONES: 0 P0, 2 P1, 2 P2; informe en `audits/FASE_0_auditoria.md`). Pendiente del merge con el visto bueno del usuario.
+- **Plan:** plan de fase interno
+- **Estado:** cerrada tras la auditoría independiente (APROBADO CON CONDICIONES: 0 P0, 2 P1, 2 P2). Pendiente del merge con el visto bueno del usuario.
 
 ## Qué se entrega
 | Tarea | Resultado | Commits |
 |---|---|---|
 | D0 | `AGENTS.md`, `MEMORY.md`, `SPEC.md`, ADR-001 (stack y coste), ADR-002 (arquitectura del agente), ADR-003 (protocolo de evaluación) | `1150e5b` |
-| T0.1 | Paquete `campaignpilot` (layout src, uv, hatchling), `Settings` (pydantic-settings, claves `SecretStr` opcionales, `llm_temperature=0.0`) con `get_settings()` cacheado, Makefile (`install`, `lint`, `test`, `check`, `smoke`), `.env.example` | `da9d473` (rojo) → `52e0566` (verde) |
+| T0.1 | Paquete `campaignpilot` (layout src, uv, hatchling), `Settings` (pydantic-settings, claves `SecretStr` opcionales, `llm_temperature=0.0`) con `get_settings` cacheado, Makefile (`install`, `lint`, `test`, `check`, `smoke`), `.env.example` | `da9d473` (rojo) → `52e0566` (verde) |
 | T0.2 | `contracts.py`: enums `Channel`, `RootCause`, `Lever`, `AnswerStatus`; modelos `Evidence`, `EvidenceRef`, `Claim`, `Action`, `AgentAnswer` inmutables, `extra="forbid"`, sin cadenas vacías; reglas de coherencia estado ↔ causas/acciones/claims | `0755cda` (rojo) → `370ed36` (verde) |
-| Otros | El diario técnico pasa a Obsidian; se eliminan los mini-retos; las skills `pydantic` y `python-testing-patterns` se cargan en los workers | `8c0ff44`, `dcfc2fd`, `c4a6210` |
+| Otros | El diario técnico pasa a una nota privada; se eliminan los mini-retos; las skills `pydantic` y `python-testing-patterns` se cargan en los implementadores | `8c0ff44`, `dcfc2fd`, `c4a6210` |
 
 ## Verificación
 - `make check`: ruff check y ruff format sin avisos; **23 tests en verde** (3 de configuración y 20 de contratos).

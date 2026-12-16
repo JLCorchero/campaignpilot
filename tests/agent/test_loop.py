@@ -783,7 +783,7 @@ def test_t50a1_synthesis_prompt_distinguishes_healthy_open_and_cvr():
 
 
 def test_t50a1_loop_has_no_deterministic_healthy_shortcut():
-    """P0-3 de Neon: el bucle no convierte un detect_anomalies vacío en `no_anomaly`."""
+    """P0-3 del auditor: el bucle no convierte un detect_anomalies vacío en `no_anomaly`."""
     source = (Path(__file__).resolve().parents[2] / "src/campaignpilot/agent/loop.py").read_text(
         encoding="utf-8"
     )

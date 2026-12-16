@@ -35,7 +35,7 @@
 - **Lectura:** reproduce el patrón medido en `test`, donde A con `gpt-oss-120b` daba 47,1 %. Las semanas sanas acaban en `insufficient_data` (0/6), y la mitad de los fallos van con un rechazo del verificador.
 - **Tokens:** no se registran, porque el perfil no lleva medidor de coste.
 
-## Diagnóstico de la línea base (trazas de `dev`, corregido tras la pre-revisión de Neon)
+## Diagnóstico de la línea base (trazas de `dev`, corregido tras la pre-revisión del auditor)
 - **Fallos de diagnóstico y de semana sana:** son 12 (6 `healthy`, 3 `simple` y 3 `confounded`).
   - 11 de ellos llaman **una sola vez** a `detect_anomalies` y pasan a la síntesis con el libro vacío: los z no son evidencia citable.
   - En 10 de esos 11, el modelo eligió `insufficient_data` en el primer intento. El verificador lo rechazó por `literal_digit` al escribir `2026-W48` y el reintento siguió en `insufficient_data`.
@@ -52,7 +52,7 @@
 - **13.º fallo, `sc_423`:** es un **defecto de etiqueta**. El dato diario del 25 de junio sí existe y A contestó bien (ver «Defecto de etiquetado»).
 
 ## Defecto de etiquetado corregido (2026-12-15, antes de ejecutar la ronda 1 y el `holdout`)
-- **Defecto (P1-4 de Neon):** tres preguntas `insufficient_data` del banco de la demo pedían fechas que sí tienen datos publicados.
+- **Defecto (P1-4 del auditor):** tres preguntas `insufficient_data` del banco de la demo pedían fechas que sí tienen datos publicados.
   - En `dev`: el gasto de TikTok el 25 de junio.
   - En `holdout`: la hora de Email del 3 de noviembre y las conversiones de Meta del 7 de octubre.
   - Ventanas de datos: los diarios van del 2026-06-01 al 2026-11-29 y los horarios desde el 2026-11-02.
@@ -65,10 +65,10 @@
   - La latencia que vale es la de la ejecución original (p50 de 23,5 s).
 - **`holdout`:** no se había ejecutado, así que la corrección no se apoya en ningún resultado suyo.
 
-## Ronda 1: hipótesis (antes de ejecutar, con las condiciones de Neon aplicadas)
+## Ronda 1: hipótesis (antes de ejecutar, con las condiciones del auditor aplicadas)
 - **H1 (`SYSTEM_PROMPT` y `DETECTOR_NOTE` de A):** solo en preguntas de diagnóstico o de estado de la cuenta, después de `detect_anomalies` hay que registrar evidencias.
   - Si señala campañas, se comprueban **todas las señaladas**.
-  - Si no señala ninguna, basta **solo `all`** (`cpa`, `roas` y `conversions` frente a la referencia), y se baja a canal o campaña únicamente si la pregunta apunta a una entidad concreta o si `all` muestra un deterioro acusado. Neon descartó, como P0-1, consultar cada canal: agotaba los pasos y generaba falsos positivos con un ruido de entre +14 % y +20 % por canal.
+  - Si no señala ninguna, basta **solo `all`** (`cpa`, `roas` y `conversions` frente a la referencia), y se baja a canal o campaña únicamente si la pregunta apunta a una entidad concreta o si `all` muestra un deterioro acusado. El auditor descartó, como P0-1, consultar cada canal: agotaba los pasos y generaba falsos positivos con un ruido de entre +14 % y +20 % por canal.
   - Las preguntas abiertas van directas a `aggregate` o `get_metrics`, y las de fuera de alcance no usan herramientas.
 - **H2 (`SYNTHESIS_PROMPT` de A):** `no_anomaly` cita las evidencias **ya registradas**, y no se usa `insufficient_data` si los datos del periodo existen y no muestran anomalía. La síntesis no recibe métricas fijas.
 - **Ablación:**

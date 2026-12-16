@@ -1,7 +1,7 @@
 # ADR-001 — Stack y coste
 
 - **Estado:** aceptado (2026-12-05, visto bueno del usuario)
-- **Decisores:** usuario y Opus 5.5 (pre-revisión de Gemini 4 Neon)
+- **Decisores:** usuario y el orquestador (pre-revisión de un auditor independiente)
 
 ## Contexto
 CampaignPilot es un proyecto de portfolio: tiene que costar 0 € de forma sostenida y poder enseñarse públicamente. La evaluación, en cambio, exige unos 5 millones de tokens por ejecución completa del benchmark (~100 escenarios × sistemas A, B y C). Con la capa gratuita de Groq visto en FinRAG (200.000 tokens al día por modelo), una sola ejecución tardaría semanas.

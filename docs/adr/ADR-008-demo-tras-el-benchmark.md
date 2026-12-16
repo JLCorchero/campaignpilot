@@ -1,8 +1,8 @@
 # ADR-008 — Ajustes de la demo tras el benchmark: serie semanal, semanas sanas y periodos literales
 
-- **Estado:** aceptado (2026-12-15) por el usuario, umbrales de §5 incluidos, tras dos rondas de pre-revisión: ronda 1 BLOQUEADO y ronda 2 APROBADO CON CONDICIONES, con las condiciones aplicadas (`docs/phases/audits/FASE_6_prerevision_plan*.md`).
+- **Estado:** aceptado (2026-12-15) por el usuario, umbrales de §5 incluidos, tras dos rondas de pre-revisión: ronda 1 BLOQUEADO y ronda 2 APROBADO CON CONDICIONES, con las condiciones aplicadas (informe interno).
 - **Decisores:** usuario y Orquestador.
-- **Pre-revisión, ronda 1:** `docs/phases/audits/FASE_6_prerevision_plan.md`, con veredicto BLOQUEADO: 2 P0, 6 P1 y 3 P2, todos incorporados aquí.
+- **Pre-revisión, ronda 1:** un informe interno, con veredicto BLOQUEADO: 2 P0, 6 P1 y 3 P2, todos incorporados aquí.
 - **Decisiones del usuario (2026-12-15):**
   - **Deuda de la demo:** se corrige y se valida en un set de calibración nuevo.
   - **Herramienta de serie semanal:** se añade a A en esta fase y entra solo si la ablación en `dev` lo justifica.
@@ -123,7 +123,7 @@ La Enmienda 4 de ADR-006 exige validar cualquier mejora del agente en un set de 
 - **OpenRouter de pago para la calibración de la demo:** la demo es de 0 € y corre en Groq.
 
 ## Enmienda 1 (2026-12-15): cupo de 100 peticiones al día de Groq
-- **Hecho medido:** el límite que manda para `openai/gpt-oss-120b` en Groq gratuito es de **100 peticiones al día** (ventana deslizante de 24 h), no de tokens. Al agotarse, Groq devuelve 429 con `retry-after: 864`. Consulta de Neon (high) en `docs/phases/audits/T6.5_cuota_rpd_neon.md`.
+- **Hecho medido:** el límite que manda para `openai/gpt-oss-120b` en Groq gratuito es de **100 peticiones al día** (ventana deslizante de 24 h), no de tokens. Al agotarse, Groq devuelve 429 con `retry-after: 864`. Consulta del auditor (high) en un informe interno.
 - **Decisiones del usuario:**
   - **Opción 4:**
     - mismo modelo y proveedor (0 €);

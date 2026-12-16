@@ -2,7 +2,7 @@
 
 - **Rama:** `fase-5-benchmark`
 - **Decisiones:** ADR-006 (modelos, presupuesto y reglas, con las Enmiendas 1-5, todas aprobadas por el usuario) y ADR-007 (decisión de arquitectura tras el benchmark, aceptado).
-- **Pre-revisiones del auditor:** `audits/T5.5_cumplimiento_sin_exposicion_neon.md`, `audits/T5.6_calibracion_r1_neon.md`, `audits/T5.6_calibracion_r2_neon.md`, `audits/T5.7_gptoss_400_neon.md` y `audits/T5.8_prerevision_ADR007_neon.md`.
+- **Pre-revisiones del auditor:** informes internos, no publicados.
 - **Condición de terminado:** `BENCHMARK.md` reproducible y ADR de decisión → **cumplida** (`eval/reports/BENCHMARK.md`, `BENCHMARK_ANEXO.md`, `benchmark.json` y ADR-007).
 
 ## Resultado en una línea

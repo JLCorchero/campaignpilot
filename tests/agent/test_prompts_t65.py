@@ -132,7 +132,7 @@ def test_ca4_method_scope_open_questions_out_of_scope_and_no_each_channel():
     assert "solo en preguntas de diagnóstico o estado de la cuenta" in normalized.lower()
     assert "en preguntas abiertas de ranking ve directo a aggregate o get_metrics" in normalized
     assert "en preguntas fuera de alcance no llames a herramientas" in normalized
-    # Frontera negativa: la condición P0-1 de Neon prohíbe exigir consultar cada canal.
+    # Frontera negativa: la condición P0-1 del auditor prohíbe exigir consultar cada canal.
     assert "cada canal" not in normalized.lower()
 
 

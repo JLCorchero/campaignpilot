@@ -1,7 +1,7 @@
 # ADR-005 — Bucle del agente A, proveedores LLM, caché y demo pública
 
-- **Estado:** aceptado (2026-12-07). Neon lo pre-revisó en dos rondas (`docs/phases/audits/FASE_4_prerevision_ADR005*.md`; ronda 2 APROBADO). El plan de la Fase 4 (`docs/superpowers/plans/2026-12-07-fase-4-agente-mvp.md`) fue aprobado por Neon (ronda 2) y por el usuario.
-- **Decisores:** usuario y Opus 5.5.
+- **Estado:** aceptado (2026-12-07). El auditor lo pre-revisó en dos rondas (informe interno; ronda 2 APROBADO). El plan de la Fase 4 (plan de fase interno) fue aprobado por el auditor (ronda 2) y por el usuario.
+- **Decisores:** usuario y el orquestador.
 - **Decisiones del usuario (2026-12-07):** Groq `openai/gpt-oss-20b` como proveedor principal; demo precalculada más modo en vivo limitado; respaldo de la demo solo con OpenRouter `nvidia/nemotron-3.5-super-vl:free` (Gemini queda fuera).
 
 ## Contexto
