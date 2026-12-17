@@ -136,7 +136,7 @@ def test_provider_maps_tools_schema_usage_and_tool_calls(provider_type, name, re
             make_openrouter,
             "openrouter_api_key",
             "openrouter_model",
-            "nvidia/nemotron-3.5-super-vl:free",
+            "openai/gpt-oss-120b",
         ),
     ],
 )
@@ -685,3 +685,44 @@ def test_t57a_ca3_sanitizes_groq_word_urls_keys_and_truncates():
     assert "gsk_" not in err.safe_detail
     assert "SECRET42" not in str(err)
     assert "https://" not in str(err)
+
+
+# --- Respaldo de la demo: gpt-oss-120b por OpenRouter prepago con ruta fija a Groq ---
+
+
+def _openrouter_with_fake_client(origin):
+    settings = Settings(_env_file=None, openrouter_api_key=SecretStr("sk-or-falsa"))
+    provider = make_openrouter(settings)
+    assert provider is not None
+    response = SimpleNamespace(
+        model="openai/gpt-oss-120b",
+        provider=origin,
+        choices=[SimpleNamespace(message=SimpleNamespace(content="{}", tool_calls=None))],
+        usage=SimpleNamespace(prompt_tokens=10, completion_tokens=2),
+    )
+    provider.client = FakeClient(response=response)
+    return provider
+
+
+def test_respaldo_de_openrouter_fija_ruta_groq_sin_fallbacks_y_razonamiento_bajo():
+    provider = _openrouter_with_fake_client("Groq")
+    result = provider.chat(make_request())
+    sent = provider.client.completions.kwargs
+    assert sent["model"] == "openai/gpt-oss-120b"
+    assert sent["temperature"] == 0
+    assert sent["extra_body"]["provider"] == {"order": ["groq"], "allow_fallbacks": False}
+    assert sent["extra_body"]["reasoning"] == {"effort": "low"}
+    assert "reasoning_effort" not in sent
+    assert result.provider == "openrouter"
+
+
+@pytest.mark.parametrize(
+    ("origin", "error_type"),
+    [("DeepInfra", "origen_distinto"), (None, "origen_desconocido"), ("", "origen_desconocido")],
+)
+def test_respaldo_de_openrouter_rechaza_respuestas_de_otro_origen(origin, error_type):
+    provider = _openrouter_with_fake_client(origin)
+    with pytest.raises(ProviderError) as info:
+        provider.chat(make_request())
+    assert info.value.provider == "openrouter"
+    assert info.value.error_type == error_type

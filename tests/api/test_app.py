@@ -11,7 +11,13 @@ from campaignpilot.agent.evidence import EvidenceLedger
 from campaignpilot.agent.tools import ComparePeriodsArgs, compare_periods
 from campaignpilot.api.app import ApiConfig, create_app
 from campaignpilot.contracts import AgentAnswer, AnswerStatus, Claim, EvidenceRef, RootCause
-from campaignpilot.llm.providers import ChatResponse, ProviderError, ScriptedProvider, ToolCall
+from campaignpilot.llm.providers import (
+    ChatResponse,
+    FallbackProvider,
+    ProviderError,
+    ScriptedProvider,
+    ToolCall,
+)
 from campaignpilot.scenarios import load_scenarios, materialize
 from campaignpilot.store import load_world
 
@@ -22,8 +28,13 @@ _ORIGIN = "http://localhost:5173"
 _LIMIT_MESSAGE = (
     "Se ha alcanzado el límite de preguntas en vivo de hoy. Prueba el modo precalculado."
 )
-_PROVIDER_LIMIT_MESSAGE = (
-    "El modelo gratuito ha agotado su cupo por ahora. Prueba el modo precalculado."
+_DAILY_QUOTA_MESSAGE = (
+    "El modelo gratuito ha agotado su cupo de hoy y el respaldo no está disponible. "
+    "Prueba el modo precalculado."
+)
+_BUSY_MESSAGE = (
+    "El modelo está saturado en este momento. Vuelve a intentarlo en un minuto "
+    "o prueba el modo precalculado."
 )
 _FAKE_KEY = "sk-falsa-ca3-0123456789abcdef"
 _FORBIDDEN_KEYS = {
@@ -481,13 +492,51 @@ def test_limite_diario_por_defecto_es_15(tmp_path):
     assert config.daily_limit == 15
 
 
-@pytest.mark.parametrize("error_type", ["cuota_diaria", "RateLimitError"])
-def test_429_del_proveedor_en_vivo_da_429_con_sugerencia(tmp_path, error_type):
+@pytest.mark.parametrize(
+    ("error_type", "message"),
+    [("cuota_diaria", _DAILY_QUOTA_MESSAGE), ("RateLimitError", _BUSY_MESSAGE)],
+)
+def test_429_del_proveedor_en_vivo_da_429_con_sugerencia(tmp_path, error_type, message):
     client = _client(_config(tmp_path), lambda: _FailingProvider(error_type, 429))
     response = _ask(client, mode="live")
     assert response.status_code == 429
-    assert response.json() == {"detail": _PROVIDER_LIMIT_MESSAGE}
+    assert response.json() == {"detail": message}
     assert response.json()["detail"] != _LIMIT_MESSAGE
+
+
+class _NamedFailingProvider(_FailingProvider):
+    """`_FailingProvider` con nombre de proveedor configurable."""
+
+    def __init__(self, name: str, error_type: str, http_status: int | None) -> None:
+        super().__init__(error_type, http_status)
+        self.name = name
+
+
+@pytest.mark.parametrize(
+    ("groq_error", "openrouter_error", "message"),
+    [
+        (("RateLimitError", 429), ("APIStatusError", 402), _BUSY_MESSAGE),
+        (("RateLimitError", 429), ("NotFoundError", 404), _BUSY_MESSAGE),
+        (("RateLimitError", 429), ("RateLimitError", 429), _BUSY_MESSAGE),
+        (("cuota_diaria", 429), ("APIStatusError", 402), _DAILY_QUOTA_MESSAGE),
+        (("cuota_diaria", 429), ("RateLimitError", 429), _DAILY_QUOTA_MESSAGE),
+    ],
+)
+def test_fallo_del_respaldo_tras_429_de_groq_distingue_cupo_diario_de_saturacion(
+    tmp_path, groq_error, openrouter_error, message
+):
+    def factory():
+        return FallbackProvider(
+            chain=[
+                _NamedFailingProvider("groq", *groq_error),
+                _NamedFailingProvider("openrouter", *openrouter_error),
+            ],
+            trace=[],
+        )
+
+    response = _ask(_client(_config(tmp_path), factory), mode="live")
+    assert response.status_code == 429
+    assert response.json() == {"detail": message}
 
 
 @pytest.mark.parametrize("http_status", [500, 503, None])

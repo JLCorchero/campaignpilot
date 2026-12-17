@@ -235,3 +235,36 @@ def test_llamadas_sin_429_no_esperan(tmp_path, monkeypatch):
     for _ in range(3):
         assert provider.chat(object()) == "respuesta"
     assert esperas == []
+
+
+class _OpenRouterFalso:
+    name = "openrouter"
+    model = "openai/gpt-oss-120b"
+
+    def __init__(self) -> None:
+        self.llamadas = 0
+
+    def chat(self, req):
+        self.llamadas += 1
+        return "respuesta del respaldo"
+
+
+def test_con_respaldo_configurado_un_429_de_groq_salta_al_respaldo_sin_esperar(
+    tmp_path, monkeypatch
+):
+    groq = _GroqFalso([_limite_por_minuto(40.0)])
+    openrouter = _OpenRouterFalso()
+    monkeypatch.setattr(providers_module, "make_groq", lambda settings: groq)
+    monkeypatch.setattr(providers_module, "make_openrouter", lambda settings: openrouter)
+    esperas: list[float] = []
+    factory = live_provider_factory(
+        _settings(tmp_path, groq_api_key=_FAKE_KEY, openrouter_api_key=_FAKE_KEY),
+        sleep=esperas.append,
+    )
+    assert factory is not None
+    provider = factory()
+    assert [p.name for p in provider.chain] == ["groq", "openrouter"]
+    assert provider.chat(object()) == "respuesta del respaldo"
+    assert esperas == []
+    assert groq.llamadas == 1
+    assert openrouter.llamadas == 1
