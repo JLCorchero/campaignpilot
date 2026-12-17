@@ -2,7 +2,7 @@
 
 # CampaignPilot: agente analista de campañas sin cifras inventadas
 
-Agente analista de campañas de marketing de pago sobre DuckDB para un e-commerce español, en el que ninguna cifra sale del LLM. Ante una pregunta como *«¿por qué ha subido el CPA en Meta?»*, consulta DuckDB mediante herramientas de dominio tipadas y devuelve un diagnóstico, la causa raíz y entre 1 y 3 acciones recomendadas. El modelo no escribe cifras ni hace cuentas: cita marcadores `{ev_N}` de un libro de evidencias, un renderizador determinista los sustituye y un verificador determinista comprueba la métrica, la entidad y el periodo de cada valor. Proyecto de portfolio con datos **100 % sintéticos**: el agente **solo recomienda** y toda acción requiere aprobación humana (`requires_human=True`).
+Agente analista de campañas de marketing de pago sobre DuckDB para un e-commerce español, en el que ninguna cifra sale del LLM. Ante una pregunta como *«¿por qué ha subido el CPA en Meta?»*, consulta DuckDB con herramientas de dominio tipadas y devuelve un diagnóstico, la causa raíz y entre 1 y 3 acciones recomendadas (`requires_human=True`). El modelo cita marcadores `{ev_N}` de un libro de evidencias, un renderizador determinista los sustituye y un verificador comprueba métrica, entidad y periodo sobre datos **100 % sintéticos**.
 
 - **Demo:** <https://campaingpilot.vercel.app> (lista cerrada de 8 preguntas; **modo precalculado** siempre disponible, **modo en vivo** limitado a 15 preguntas al día y 3 por IP, y pestaña **Benchmark** con la evaluación)
 - **API:** <https://jlcorchero-campaignpilot-api.hf.space/api/health> (Space Docker de Hugging Face)
@@ -35,8 +35,10 @@ flowchart TD
     Verify --> Out["Respuesta + evidencias citadas + acciones (requires_human=True)"]
 ```
 
+- **Bucle de agente y herramientas:** implementado en Python 3.12 (`uv`, Pydantic v2, DuckDB y SDK `openai` para Groq y OpenRouter), con bucle propio sin LangChain ni frameworks de agentes y 7 herramientas tipadas sobre DuckDB.
 - **Libro de evidencias y verificación determinista:** cada cifra de la respuesta enlaza con la herramienta, los argumentos y el resultado que la originaron; si alguna cifra no cuadra con el libro, el verificador la rechaza.
 - **Seguridad frente a *prompt injection*:** las salidas de las herramientas se tratan estrictamente como datos, nunca como instrucciones. Los escenarios adversariales del benchmark introducen *prompt injection* en el nombre de las campañas para poner a prueba esta frontera.
+- **API y web:** FastAPI (lista cerrada de escenarios, modo precalculado y modo en vivo con límites) y frontend en React, Vite, TypeScript, Tailwind y shadcn/ui.
 
 ## Resultados
 
@@ -83,7 +85,7 @@ En el benchmark, `gpt-oss-120b` era el punto débil de A (47,1 % y `healthy` 0/1
 
 ## Decisiones clave
 
-| ADR | Decisión |
+| Referencia | Decisión |
 |---|---|
 | [ADR-001](docs/adr/ADR-001-stack-y-coste.md) | Stack y coste |
 | [ADR-002](docs/adr/ADR-002-arquitectura-agente.md) | Arquitectura del agente (enfoque A) y rivales B y C |
@@ -96,31 +98,31 @@ En el benchmark, `gpt-oss-120b` era el punto débil de A (47,1 % y `healthy` 0/1
 
 ## Coste y despliegue
 
-- **Backend:** Python 3.12, uv, Pydantic v2, DuckDB, FastAPI y el SDK `openai` (Groq y OpenRouter). Bucle de agente propio, **sin LangChain ni frameworks de agentes**.
-- **Calidad:** pytest (unos 1.270 tests), ruff y tests de propiedades del verificador.
-- **Web:** React, Vite, TypeScript, Tailwind y shadcn/ui.
-- **Despliegue a coste 0 €:**
-  - API en un Space Docker de Hugging Face (`cpu-basic`);
-  - web en Vercel (Hobby);
-  - LLM en la capa gratuita de Groq.
-- **Gasto único de evaluación** (aprobado aparte): 20,62 $ del benchmark y 0,68 $ de la calibración de la demo. **Coste recurrente: 0 €/mes.**
-- **Guía de despliegue:** [`deploy/DESPLIEGUE.md`](deploy/DESPLIEGUE.md).
+| Concepto | Coste |
+|---|---|
+| Ejecución local offline (tests y smoke) | 0 € |
+| API: Space Docker en Hugging Face (`cpu-basic`) | 0 €/mes |
+| Web: Vercel (Hobby) | 0 €/mes |
+| LLM de la demo: Groq (capa gratuita) | 0 €/mes |
+| Evaluación: benchmark (20,62 $) + calibración de la demo (0,68 $), gasto único | 21,30 $ |
+
+El despliegue tiene **coste recurrente de 0 €/mes**: la API corre en un Space Docker de Hugging Face, la web en Vercel y el modo en vivo usa Groq gratuito con límites de 15 preguntas al día y 3 por IP (sin almacenar la IP en claro ni las preguntas). Guía de despliegue en [`deploy/DESPLIEGUE.md`](deploy/DESPLIEGUE.md).
 
 ## Ejecución local
 
-Requisitos: Python 3.12 con [uv](https://docs.astral.sh/uv/), y Node 22 o posterior para la web.
+Requisitos: Python 3.12 con [`uv`](https://docs.astral.sh/uv/) y Node 22 o posterior para la web.
 
 ```bash
-make install     # dependencias (uv sync --all-groups)
+make install                          # dependencias (uv sync --all-groups)
+cd web && npm install && npm run dev  # web en local contra la API desplegada o local (VITE_API_URL)
+```
+
+Verificación y pruebas offline (unos 1.270 tests de `pytest`, `ruff` y tests de propiedades del verificador):
+
+```bash
 make check       # ruff, formato y pytest; 100 % offline, sin llamadas a ningún LLM
 make smoke       # bucles A y B, pipeline C y verificador sobre DuckDB en memoria, offline
 make check-ui    # tipos, lint y tests de la web
-```
-
-Web en local, contra la API desplegada o contra una local (`VITE_API_URL`):
-
-```bash
-cd web && npm install && npm run dev
 ```
 
 **Comandos que llaman a un LLM** (necesitan claves en `.env`; el benchmark es de pago):
@@ -133,9 +135,7 @@ cd web && npm install && npm run dev
 
 El anexo del benchmark se regenera sin red a partir de las ejecuciones guardadas (comando en la sección «Reproducibilidad y coste» de [`eval/reports/BENCHMARK.md`](eval/reports/BENCHMARK.md)).
 
-## Limitaciones y cumplimiento
-
-### Limitaciones y siguientes pasos
+## Limitaciones
 
 - **Datos sintéticos:** las etiquetas no capturan toda la ambigüedad de una cuenta real.
 - **Puntuación:** se evalúan los campos estructurados y los hechos, no la calidad del texto libre.
@@ -144,32 +144,30 @@ El anexo del benchmark se regenera sin red a partir de las ejecuciones guardadas
 - **Demo en vivo:** depende del cupo gratuito de Groq; si se agota, la API responde 429 y la web ofrece el modo precalculado.
 - **Siguientes pasos:** recuperar las caídas sutiles de CVR y CTR sin perder `healthy` con semillas nuevas; adversariales con más exposición a la inyección; una métrica de error fáctico que separe el redondeo; y un modelo intermedio para A si algún día hay una versión de pago.
 
-### RGPD
+### Privacidad y cumplimiento
 
-- **Datos sintéticos:** los mundos analizados se generan por semilla y no contienen datos personales.
-- **Dirección IP en modo en vivo:** es el único dato personal tratado, únicamente para aplicar el límite de 3 preguntas por IP y día bajo interés legítimo para evitar abusos de un servicio gratuito. No se guarda en claro: `data/live_counter.json` almacena un seudónimo HMAC-SHA256 de la fecha y la IP con una sal aleatoria efímera en memoria que cambia en cada arranque; el contador se vacía al cambiar de día y nunca se asocia a las preguntas (que la API no guarda).
-- **Qué cambiaría con datos reales:** el análisis agregado por campaña se apoyaría en el interés legítimo (art. 6.1.f) con su evaluación de ponderación (o revisión de base jurídica si entraran datos de clientes como pedidos); se mantendría la minimización por agregados excluyendo identificadores antes de cargar en DuckDB; haría falta contrato de encargo (art. 28) y política de no retención ni entrenamiento con el proveedor LLM; garantías para transferencias fuera del EEE (Marco de Privacidad UE-EE. UU., cláusulas contractuales tipo con evaluación de impacto o un modelo alojado en la UE); además de registro de actividades, plazos de conservación de trazas/caché y una EIPD si aplicara.
-
-### Reglamento de IA (UE 2024/1689)
-
-Es una lectura técnica, no un dictamen jurídico. Un analista de campañas de marketing **no figura en el Anexo III** ni constituye una práctica prohibida, por lo que encaja como sistema de **riesgo limitado o mínimo**:
-
-- **Transparencia (art. 50):** la web muestra junto a la respuesta el aviso visible *«Interactúas con un sistema de IA: las cifras proceden de herramientas verificadas y toda acción sugerida requiere aprobación humana»*.
-- **Supervisión humana por diseño:** toda acción exige `requires_human=True` en el contrato (`Literal[True]`) y el sistema carece de permisos para actuar sobre las campañas.
-- **Trazabilidad y GPAI:** cada cifra enlaza con su evidencia verificada (herramienta, argumentos y resultado) y el verificador rechaza discrepancias; las obligaciones de modelo de uso general (GPAI) recaen en sus proveedores.
+- **RGPD (datos sintéticos e IP en modo en vivo):** los mundos analizados se generan por semilla sin datos personales. El único dato personal tratado es la dirección IP en modo en vivo, solo para aplicar el límite de 3 preguntas por IP y día bajo interés legítimo. No se guarda en claro: `data/live_counter.json` almacena un seudónimo HMAC-SHA256 de la fecha y la IP con una sal aleatoria efímera en memoria que cambia en cada arranque; el contador se vacía al cambiar de día y nunca se asocia a las preguntas (que la API no guarda).
+- **Qué cambiaría con datos reales:** el análisis agregado por campaña se apoyaría en el interés legítimo (art. 6.1.f) con evaluación de ponderación (o revisión de base jurídica si entraran pedidos de clientes), minimización por agregados excluyendo identificadores antes de DuckDB, contrato de encargo (art. 28) con política de no retención ni entrenamiento con el proveedor LLM, garantías para transferencias fuera del EEE (Marco de Privacidad UE-EE. UU., cláusulas contractuales tipo con evaluación de impacto o modelo alojado en la UE), registro de actividades, plazos de conservación de trazas/caché y una EIPD si aplicara.
+- **Reglamento de IA (UE 2024/1689):** lectura técnica, no dictamen jurídico. Un analista de campañas de marketing **no figura en el Anexo III** ni constituye una práctica prohibida, por lo que encaja como sistema de **riesgo limitado o mínimo**. Cumple transparencia (art. 50) con el aviso visible *«Interactúas con un sistema de IA: las cifras proceden de herramientas verificadas y toda acción sugerida requiere aprobación humana»*, supervisión humana por diseño (`requires_human=True` como `Literal[True]` y sin permisos para actuar sobre las campañas) y trazabilidad por evidencia; las obligaciones de GPAI recaen en sus proveedores.
 
 ## Estructura
 
-| Ruta | Contenido |
-|---|---|
-| `src/campaignpilot/generator/` | Generador sintético de mundos por semilla: 16 campañas, 4 canales y 26 semanas, con catálogo de anomalías |
-| `src/campaignpilot/detector.py` | Detector de anomalías, independiente del generador (comprobado por test) |
-| `src/campaignpilot/agent/` | Bucle propio de A, 7 herramientas tipadas, libro de evidencias, renderizador, verificador y prompts |
-| `src/campaignpilot/llm/` | Proveedores sobre el SDK `openai`, con caché local, ritmo, cupos y sin reintentos ocultos |
-| `src/campaignpilot/sql_agent/` y `src/campaignpilot/system_c/` | Los competidores B (text-to-SQL) y C (pipeline determinista) |
-| `src/campaignpilot/evaluation/` | Evaluador determinista, oráculo, informes y calibración de la demo (sin LLM como juez) |
-| `src/campaignpilot/api/` | FastAPI: lista cerrada de escenarios, modo precalculado y modo en vivo con límites |
-| `web/` | Interfaz en React, Vite, TypeScript, Tailwind y shadcn/ui |
-| `eval/` | Escenarios, configuración congelada (`freeze_v1`), precalculados e informes (`BENCHMARK.md`, `DEMO_CALIBRATION.md`) |
-| `docs/` | Decisiones de arquitectura (`docs/adr/`), fases y recursos visuales (`docs/assets/`) |
-| `deploy/` | Dockerfile, README del Space y guía de despliegue (`deploy/DESPLIEGUE.md`) |
+```text
+src/campaignpilot/
+  generator/          Generador sintético de mundos por semilla: 16 campañas, 4 canales y 26 semanas, con catálogo de anomalías
+  detector.py         Detector de anomalías, independiente del generador (comprobado por test)
+  agent/              Bucle propio de A, 7 herramientas tipadas, libro de evidencias, renderizador, verificador y prompts
+  llm/                Proveedores sobre el SDK openai, con caché local, ritmo, cupos y sin reintentos ocultos
+  sql_agent/          Competidor B (agente text-to-SQL)
+  system_c/           Competidor C (pipeline determinista)
+  evaluation/         Evaluador determinista, oráculo, informes y calibración de la demo (sin LLM como juez)
+  api/                FastAPI: lista cerrada de escenarios, modo precalculado y modo en vivo con límites
+web/                  Interfaz en React, Vite, TypeScript, Tailwind y shadcn/ui
+eval/                 Escenarios, configuración congelada (freeze_v1), precalculados e informes (BENCHMARK.md, DEMO_CALIBRATION.md)
+docs/                 Decisiones de arquitectura (docs/adr/), fases y recursos visuales (docs/assets/)
+deploy/               Dockerfile, README del Space y guía de despliegue (deploy/DESPLIEGUE.md)
+```
+
+## Licencia
+
+Código de portfolio con datos 100 % sintéticos, publicado para revisión técnica y demostración.
