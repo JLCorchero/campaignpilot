@@ -12,7 +12,8 @@ from campaignpilot.api.main import (
     parse_trusted_proxies,
 )
 from campaignpilot.config import Settings
-from campaignpilot.llm.providers import FallbackProvider
+from campaignpilot.llm import providers as providers_module
+from campaignpilot.llm.providers import FallbackProvider, ProviderError
 
 _ROOT = Path(__file__).resolve().parents[2]
 _FAKE_KEY = "gsk_falsa_t46a_0123456789abcdef"
@@ -142,3 +143,95 @@ def test_ca4_cors_solo_para_el_origen_configurado(tmp_path):
 def test_ca4_proxies_invalidos_impiden_arrancar(tmp_path):
     with pytest.raises(ValueError, match="TRUSTED_PROXIES"):
         create_production_app(_settings(tmp_path, trusted_proxies="no-es-ip"))
+
+
+# --- Espera ante 429 transitorio de Groq en el modo en vivo ---
+
+
+class _GroqFalso:
+    """Proveedor falso con el nombre de Groq que lanza los errores indicados y luego responde."""
+
+    name = "groq"
+    model = "falso"
+
+    def __init__(self, errores: list[ProviderError]) -> None:
+        self.errores = list(errores)
+        self.llamadas = 0
+
+    def chat(self, req):
+        self.llamadas += 1
+        if self.errores:
+            raise self.errores.pop(0)
+        return "respuesta"
+
+
+def _fabrica_con_groq_falso(tmp_path, monkeypatch, errores):
+    groq = _GroqFalso(errores)
+    monkeypatch.setattr(providers_module, "make_groq", lambda settings: groq)
+    esperas: list[float] = []
+    factory = live_provider_factory(
+        _settings(tmp_path, groq_api_key=_FAKE_KEY), sleep=esperas.append
+    )
+    assert factory is not None
+    return factory(), groq, esperas
+
+
+def _limite_por_minuto(retry_after_s: float | None = 40.0) -> ProviderError:
+    return ProviderError("groq", "RateLimitError", 429, retry_after_s=retry_after_s)
+
+
+def test_429_transitorio_de_groq_espera_y_reintenta_sin_saltar_al_respaldo(tmp_path, monkeypatch):
+    provider, groq, esperas = _fabrica_con_groq_falso(
+        tmp_path, monkeypatch, [_limite_por_minuto(40.0)]
+    )
+    assert provider.chat(object()) == "respuesta"
+    assert groq.llamadas == 2
+    assert len(esperas) == 1
+    assert 40.0 <= esperas[0] <= 60.0
+    assert provider.trace == []
+
+
+def test_429_sin_retry_after_espera_como_maximo_un_minuto(tmp_path, monkeypatch):
+    provider, _groq, esperas = _fabrica_con_groq_falso(
+        tmp_path, monkeypatch, [_limite_por_minuto(None)]
+    )
+    assert provider.chat(object()) == "respuesta"
+    assert len(esperas) == 1
+    assert 0.0 < esperas[0] <= 60.0
+
+
+def test_cuota_diaria_de_groq_no_espera(tmp_path, monkeypatch):
+    error = ProviderError("groq", "cuota_diaria", 429, retry_after_s=5000.0)
+    provider, groq, esperas = _fabrica_con_groq_falso(tmp_path, monkeypatch, [error])
+    with pytest.raises(ProviderError) as info:
+        provider.chat(object())
+    assert info.value.error_type == "cuota_diaria"
+    assert groq.llamadas == 1
+    assert esperas == []
+
+
+def test_retry_after_de_mas_de_un_minuto_no_espera(tmp_path, monkeypatch):
+    provider, groq, esperas = _fabrica_con_groq_falso(
+        tmp_path, monkeypatch, [_limite_por_minuto(90.0)]
+    )
+    with pytest.raises(ProviderError):
+        provider.chat(object())
+    assert groq.llamadas == 1
+    assert esperas == []
+
+
+def test_429_persistentes_tienen_esperas_acotadas(tmp_path, monkeypatch):
+    provider, groq, esperas = _fabrica_con_groq_falso(
+        tmp_path, monkeypatch, [_limite_por_minuto(40.0) for _ in range(20)]
+    )
+    with pytest.raises(ProviderError):
+        provider.chat(object())
+    assert 1 <= len(esperas) <= 4
+    assert groq.llamadas == len(esperas) + 1
+
+
+def test_llamadas_sin_429_no_esperan(tmp_path, monkeypatch):
+    provider, _groq, esperas = _fabrica_con_groq_falso(tmp_path, monkeypatch, [])
+    for _ in range(3):
+        assert provider.chat(object()) == "respuesta"
+    assert esperas == []
