@@ -57,10 +57,10 @@ jobs:
       - name: Checkout del repositorio
         uses: actions/checkout@v4
 
-      - name: Instalar Node.js 22
+      - name: Instalar Node.js 26
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "26"
           cache: "npm"
           cache-dependency-path: web/package-lock.json
 

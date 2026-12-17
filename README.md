@@ -112,7 +112,7 @@ El despliegue tiene **coste recurrente de 0 €/mes**: la API corre en un Space 
 
 ## Ejecución local
 
-Requisitos: Python 3.12 con [`uv`](https://docs.astral.sh/uv/) y Node 22 o posterior para la web.
+Requisitos: Python 3.12 con [`uv`](https://docs.astral.sh/uv/) y Node 26 para la web.
 
 ```bash
 make install                          # dependencias (uv sync --all-groups)
