@@ -6,13 +6,22 @@ clave de Groq, y su cadena de proveedores es la de la demo (`build_provider_chai
 """
 
 import ipaddress
+import time
 from collections.abc import Callable
 
 from fastapi import FastAPI
 
 from campaignpilot.api.app import ApiConfig, create_app
 from campaignpilot.config import Settings, get_settings
+from campaignpilot.llm.pacing import PacedProvider
 from campaignpilot.llm.providers import Provider, build_provider_chain
+
+# Groq gratuito limita los tokens por minuto (8000 en gpt-oss-120b) y una sola pregunta los
+# supera en su tercera llamada; ese 429 se libera en menos de un minuto, así que se espera
+# en vez de saltar al respaldo. La cuota diaria o un retry-after mayor no se esperan.
+_LIVE_MAX_RETRY_AFTER_S = 60.0
+_LIVE_COOLDOWN_S = 60.0
+_LIVE_MAX_WAITS = 4
 
 
 def parse_trusted_proxies(raw: str) -> frozenset[str]:
@@ -49,11 +58,35 @@ def api_config_from_settings(settings: Settings) -> ApiConfig:
     )
 
 
-def live_provider_factory(settings: Settings) -> Callable[[], Provider] | None:
-    """Fábrica de la cadena de la demo, o `None` si no hay clave de Groq (sin modo en vivo)."""
+def live_provider_factory(
+    settings: Settings, sleep: Callable[[float], None] = time.sleep
+) -> Callable[[], Provider] | None:
+    """Fábrica de la cadena de la demo, o `None` si no hay clave de Groq (sin modo en vivo).
+
+    Groq va envuelto en `PacedProvider`: ante un 429 por minuto espera y reintenta (con
+    esperas acotadas) antes de que la cadena pase al siguiente proveedor.
+    """
     if settings.groq_api_key is None:
         return None
-    return lambda: build_provider_chain(settings, "demo")
+
+    def factory() -> Provider:
+        chain = build_provider_chain(settings, "demo")
+        chain.chain = [
+            PacedProvider(
+                provider,
+                min_interval_s=0.0,
+                cooldown_s=_LIVE_COOLDOWN_S,
+                max_waits=_LIVE_MAX_WAITS,
+                max_retry_after_s=_LIVE_MAX_RETRY_AFTER_S,
+                sleep=sleep,
+            )
+            if provider.name == "groq"
+            else provider
+            for provider in chain.chain
+        ]
+        return chain
+
+    return factory
 
 
 def create_production_app(settings: Settings | None = None) -> FastAPI:
