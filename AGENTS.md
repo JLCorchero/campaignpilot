@@ -15,7 +15,7 @@ CampaignPilot es un agente analista de campañas de marketing de pago sobre Duck
 - `docs/adr/`: decisiones de arquitectura. `SPEC.md`: contratos públicos.
 
 ## Invariantes
-1. Coste 0 € en el producto y la demo; el pago solo se usa en la evaluación y con tope.
+1. Coste 0 € en local, tests y CI. En la demo, la opción más barata con buena UX y siempre con tope duro prepago (respaldo de pago por OpenRouter, ADR-005); la evaluación de pago, solo con tope.
 2. Bucle de agente propio, sin frameworks de agentes.
 3. Ninguna cifra sin herramienta: el LLM escribe marcadores `{ev_N}` y un verificador determinista valida cada cifra.
 4. Evaluación determinista, sin LLM como juez; el benchmark está congelado en la etiqueta `bench-v1-final`.

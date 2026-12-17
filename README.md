@@ -106,9 +106,10 @@ En el benchmark, `gpt-oss-120b` era el punto débil de A (47,1 % y `healthy` 0/1
 | API: Space Docker en Hugging Face (`cpu-basic`) | 0 €/mes |
 | Web: Vercel (Hobby) | 0 €/mes |
 | LLM de la demo: Groq (capa gratuita) | 0 €/mes |
+| Respaldo de la demo: `gpt-oss-120b` por OpenRouter prepago (tope duro), solo cuando Groq se satura | ≤ 0,07 $/día |
 | Evaluación: benchmark (20,62 $) + calibración de la demo (0,68 $), gasto único | 21,30 $ |
 
-El despliegue tiene **coste recurrente de 0 €/mes**: la API corre en un Space Docker de Hugging Face, la web en Vercel y el modo en vivo usa Groq gratuito con límites de 15 preguntas al día y 3 por IP (sin almacenar la IP en claro ni las preguntas). Guía de despliegue en [`deploy/DESPLIEGUE.md`](deploy/DESPLIEGUE.md).
+El despliegue tiene un **coste recurrente de céntimos al mes como mucho**: la API corre en un Space Docker de Hugging Face, la web en Vercel y el modo en vivo usa Groq gratuito, con respaldo de pago por uso en OpenRouter prepago cuando Groq se satura, y límites de 15 preguntas al día y 3 por IP (sin almacenar la IP en claro ni las preguntas). Guía de despliegue en [`deploy/DESPLIEGUE.md`](deploy/DESPLIEGUE.md).
 
 ## Ejecución local
 
