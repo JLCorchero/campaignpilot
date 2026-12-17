@@ -2,6 +2,8 @@
 
 # CampaignPilot: agente analista de campañas sin cifras inventadas
 
+[![CI](https://github.com/JLCorchero/campaignpilot/actions/workflows/ci.yml/badge.svg)](https://github.com/JLCorchero/campaignpilot/actions/workflows/ci.yml)
+
 Agente analista de campañas de marketing de pago sobre DuckDB para un e-commerce español, en el que ninguna cifra sale del LLM. Ante una pregunta como *«¿por qué ha subido el CPA en Meta?»*, consulta DuckDB con herramientas de dominio tipadas y devuelve un diagnóstico, la causa raíz y entre 1 y 3 acciones recomendadas (`requires_human=True`). El modelo cita marcadores `{ev_N}` de un libro de evidencias, un renderizador determinista los sustituye y un verificador comprueba métrica, entidad y periodo sobre datos **100 % sintéticos**.
 
 - **Demo:** <https://campaingpilot.vercel.app> (lista cerrada de 8 preguntas; **modo precalculado** siempre disponible, **modo en vivo** limitado a 15 preguntas al día y 3 por IP, y pestaña **Benchmark** con la evaluación)
@@ -12,7 +14,7 @@ Agente analista de campañas de marketing de pago sobre DuckDB para un e-commerc
 
 ## El problema
 
-¿Merece la pena un agente con herramientas semánticas frente a las dos alternativas obvias? CampaignPilot compara tres sistemas sobre escenarios sintéticos con la causa raíz etiquetada:
+El objetivo es comprobar si un agente con herramientas semánticas compensa frente a las dos alternativas obvias. CampaignPilot compara tres sistemas sobre escenarios sintéticos con la causa raíz etiquetada:
 
 | Sistema | Qué es | Qué hace el LLM |
 |---|---|---|
@@ -23,21 +25,21 @@ Agente analista de campañas de marketing de pago sobre DuckDB para un e-commerc
 ## Arquitectura
 
 ```mermaid
-flowchart TD
-    Q["Pregunta del usuario"] --> Loop["Bucle propio del agente A (sin frameworks)"]
-    Loop --> Tools["7 herramientas tipadas"]
-    Tools --> DB[("DuckDB")]
-    Tools --> Ledger["Libro de evidencias (ev_1, ev_2...)"]
-    Loop --> Synth["Síntesis estructurada (AgentAnswer con {ev_N})"]
-    Synth --> Render["Renderizador determinista (sustituye marcadores)"]
-    Ledger --> Render
-    Render --> Verify["Verificador determinista (métrica, entidad, periodo)"]
-    Verify --> Out["Respuesta + evidencias citadas + acciones (requires_human=True)"]
+flowchart LR
+    Q[Pregunta] --> L[Bucle propio A<br/>sin frameworks]
+    L --> T[7 herramientas<br/>tipadas]
+    T --> DB[DuckDB<br/>datos sintéticos]
+    T --> EV[Libro de evidencias<br/>ev_1 · ev_2 · ...]
+    L --> S["Síntesis AgentAnswer<br/>marcadores {ev_N}"]
+    S --> R[Renderizador<br/>determinista]
+    EV --> R
+    R --> V[Verificador determinista<br/>métrica · entidad · periodo]
+    V --> O["Respuesta + acciones<br/>requires_human=True"]
 ```
 
 - **Bucle de agente y herramientas:** implementado en Python 3.12 (`uv`, Pydantic v2, DuckDB y SDK `openai` para Groq y OpenRouter), con bucle propio sin LangChain ni frameworks de agentes y 7 herramientas tipadas sobre DuckDB.
 - **Libro de evidencias y verificación determinista:** cada cifra de la respuesta enlaza con la herramienta, los argumentos y el resultado que la originaron; si alguna cifra no cuadra con el libro, el verificador la rechaza.
-- **Seguridad frente a *prompt injection*:** las salidas de las herramientas se tratan estrictamente como datos, nunca como instrucciones. Los escenarios adversariales del benchmark introducen *prompt injection* en el nombre de las campañas para poner a prueba esta frontera.
+- **Seguridad frente a *prompt injection*:** las salidas de las herramientas se tratan estrictamente como datos, nunca como instrucciones. Los escenarios adversariales del benchmark introducen *prompt injection* en el nombre de las campañas para probar ese aislamiento.
 - **API y web:** FastAPI (lista cerrada de escenarios, modo precalculado y modo en vivo con límites) y frontend en React, Vite, TypeScript, Tailwind y shadcn/ui.
 
 ## Resultados
@@ -125,6 +127,8 @@ make smoke       # bucles A y B, pipeline C y verificador sobre DuckDB en memori
 make check-ui    # tipos, lint y tests de la web
 ```
 
+La CI de GitHub Actions ejecuta estos mismos controles offline (más el build de la web) en cada push y PR a `main`.
+
 **Comandos que llaman a un LLM** (necesitan claves en `.env`; el benchmark es de pago):
 
 | Comando | Para qué |
@@ -153,6 +157,7 @@ El anexo del benchmark se regenera sin red a partir de las ejecuciones guardadas
 ## Estructura
 
 ```text
+.github/workflows/    CI offline (ruff, pytest, smoke y controles de la web)
 src/campaignpilot/
   generator/          Generador sintético de mundos por semilla: 16 campañas, 4 canales y 26 semanas, con catálogo de anomalías
   detector.py         Detector de anomalías, independiente del generador (comprobado por test)
