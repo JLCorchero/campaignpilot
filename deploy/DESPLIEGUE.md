@@ -1,12 +1,13 @@
 # Despliegue de la demo (Fase 4, coste 0 €)
 
 Backend en un Space Docker de Hugging Face (`cpu-basic`, gratis) y frontend en Vercel (Hobby).
-Sin respaldo de OpenRouter de momento (Enmienda 2 de ADR-005).
+Respaldo opcional: `openai/gpt-oss-120b` por la bolsa prepago de OpenRouter (Enmienda 4 de ADR-005).
 
 ## 1. Backend (Hugging Face Spaces)
 1. Crear el Space: SDK **Docker**, plantilla en blanco, hardware **CPU basic** (gratis), público.
 2. *Settings → Variables and secrets* del Space:
    - Secret `GROQ_API_KEY` (activa el modo en vivo; sin ella solo hay modo precalculado).
+   - Secret `OPENROUTER_API_KEY` (opcional, de la bolsa prepago con límite de crédito propio: activa el respaldo inmediato ante 429 de Groq; sin ella, Groq espera a que se libere el minuto).
    - Variable `ALLOWED_ORIGIN` = URL de producción de Vercel (un único origen, sin `/` final).
    - Variable `TRUSTED_PROXIES` = redes del proxy de HF (ver paso 4).
 3. Subir el paquete: `make space` y después

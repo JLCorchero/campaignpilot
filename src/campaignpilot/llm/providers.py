@@ -13,6 +13,7 @@ from campaignpilot.config import Settings
 
 LLM_HTTP_TIMEOUT_S = 30.0
 DAILY_QUOTA_THRESHOLD_S = 120.0
+OPENROUTER_DEMO_ROUTE = "groq"
 
 
 class _Model(BaseModel):
@@ -177,18 +178,53 @@ class GroqProvider:
 
 
 class OpenRouterProvider:
-    """Adaptador OpenRouter sobre el cliente compatible con OpenAI."""
+    """Adaptador OpenRouter sobre el cliente compatible con OpenAI.
+
+    Con `route`, fija el servidor de origen sin *fallbacks* de OpenRouter y rechaza las
+    respuestas que lleguen de otro (ADR-005, Enmienda 4).
+    """
 
     name = "openrouter"
 
-    def __init__(self, client: OpenAI, model: str, temperature: float = 0.0) -> None:
+    def __init__(
+        self,
+        client: OpenAI,
+        model: str,
+        temperature: float = 0.0,
+        *,
+        route: str | None = None,
+        reasoning: dict[str, Any] | None = None,
+    ) -> None:
         self.client = client
         self.model = model
         self.temperature = temperature
+        self.route = route
+        self.reasoning = reasoning
+
+    def _extra_body(self) -> dict[str, Any] | None:
+        extra: dict[str, Any] = {}
+        if self.route is not None:
+            extra["provider"] = {"order": [self.route], "allow_fallbacks": False}
+        if self.reasoning is not None:
+            extra["reasoning"] = self.reasoning
+        return extra or None
+
+    def _inspect_completion(self, completion: Any) -> None:
+        origin = getattr(completion, "provider", None)
+        if not isinstance(origin, str) or not origin.strip():
+            raise ProviderError(self.name, "origen_desconocido")
+        if self.route is not None and origin.casefold() != self.route.casefold():
+            raise ProviderError(self.name, "origen_distinto")
 
     def chat(self, req: ChatRequest) -> ChatResponse:
         """Envía una solicitud normalizada a OpenRouter y sanea errores del SDK."""
-        return _chat(self, req, reasoning_effort=False)
+        return _chat(
+            self,
+            req,
+            reasoning_effort=False,
+            extra_body=self._extra_body(),
+            inspect_completion=self._inspect_completion if self.route is not None else None,
+        )
 
 
 def _chat(
@@ -333,8 +369,14 @@ def make_openrouter(settings: Settings) -> OpenRouterProvider | None:
         timeout=LLM_HTTP_TIMEOUT_S,
         max_retries=0,
     )
+    # Respaldo de la demo: el mismo `gpt-oss-120b` calibrado (ADR-008), servido por Groq a
+    # través de la bolsa prepago de OpenRouter, con el mismo razonamiento bajo.
     return OpenRouterProvider(
-        client=client, model=settings.openrouter_model, temperature=settings.llm_temperature
+        client=client,
+        model=settings.openrouter_model,
+        temperature=settings.llm_temperature,
+        route=OPENROUTER_DEMO_ROUTE,
+        reasoning={"effort": "low"},
     )
 
 

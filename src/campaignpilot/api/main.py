@@ -16,9 +16,10 @@ from campaignpilot.config import Settings, get_settings
 from campaignpilot.llm.pacing import PacedProvider
 from campaignpilot.llm.providers import Provider, build_provider_chain
 
-# Groq gratuito limita los tokens por minuto (8000 en gpt-oss-120b) y una sola pregunta los
-# supera en su tercera llamada; ese 429 se libera en menos de un minuto, así que se espera
-# en vez de saltar al respaldo. La cuota diaria o un retry-after mayor no se esperan.
+# Groq gratuito limita los tokens por minuto (8000 en gpt-oss-120b) y una pregunta casi los
+# agota. Con respaldo de OpenRouter configurado, un 429 salta a él al momento; sin respaldo
+# (reproducción local a 0 €) se espera a que se libere el minuto. La cuota diaria o un
+# retry-after mayor de un minuto nunca se esperan.
 _LIVE_MAX_RETRY_AFTER_S = 60.0
 _LIVE_COOLDOWN_S = 60.0
 _LIVE_MAX_WAITS = 4
@@ -63,14 +64,17 @@ def live_provider_factory(
 ) -> Callable[[], Provider] | None:
     """Fábrica de la cadena de la demo, o `None` si no hay clave de Groq (sin modo en vivo).
 
-    Groq va envuelto en `PacedProvider`: ante un 429 por minuto espera y reintenta (con
-    esperas acotadas) antes de que la cadena pase al siguiente proveedor.
+    Con respaldo, un 429 de Groq pasa al momento al siguiente proveedor. Sin respaldo, Groq
+    va envuelto en `PacedProvider`: ante un 429 por minuto espera y reintenta (con esperas
+    acotadas).
     """
     if settings.groq_api_key is None:
         return None
 
     def factory() -> Provider:
         chain = build_provider_chain(settings, "demo")
+        if len(chain.chain) > 1:
+            return chain
         chain.chain = [
             PacedProvider(
                 provider,

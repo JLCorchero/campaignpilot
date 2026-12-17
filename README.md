@@ -145,7 +145,7 @@ El anexo del benchmark se regenera sin red a partir de las ejecuciones guardadas
 - **Puntuación:** se evalúan los campos estructurados y los hechos, no la calidad del texto libre.
 - **Potencia estadística:** el `holdout` de la demo (n = 40) y el subconjunto de frontera (n = 30) tienen intervalos amplios; 1 o 2 escenarios mueven varios puntos.
 - **Error fáctico:** la métrica preregistrada no separa el redondeo del error semántico; el desglose se documenta a mano en [`eval/reports/BENCHMARK.md`](eval/reports/BENCHMARK.md).
-- **Demo en vivo:** depende del cupo gratuito de Groq; si se agota, la API responde 429 y la web ofrece el modo precalculado.
+- **Demo en vivo:** usa el cupo gratuito de Groq y, si se satura, el mismo `gpt-oss-120b` por la bolsa prepago de OpenRouter (tope duro). Si ambos fallan, la API responde 429 y la web ofrece el modo precalculado.
 - **Siguientes pasos:** recuperar las caídas sutiles de CVR y CTR sin perder `healthy` con semillas nuevas; adversariales con más exposición a la inyección; una métrica de error fáctico que separe el redondeo; y un modelo intermedio para A si algún día hay una versión de pago.
 
 ### Privacidad y cumplimiento

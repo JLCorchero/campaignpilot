@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     # Invariante 1 de AGENTS.md: temperature=0 siempre (producto, demo y benchmark).
     llm_temperature: float = 0.0
     groq_model: str = "openai/gpt-oss-120b"
-    openrouter_model: str = "nvidia/nemotron-3.5-super-vl:free"
+    openrouter_model: str = "openai/gpt-oss-120b"
     llm_max_tokens: int = 4096
     data_dir: Path = Path("data")
     # Despliegue de la demo (ADR-005): sin secretos; se sobrescriben con variables de entorno.

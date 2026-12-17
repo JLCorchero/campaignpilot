@@ -34,7 +34,7 @@
 - **Rutas:** `GET /api/health`, `GET /api/scenarios`, `POST /api/ask`. (la ruta /api/eval/summary se aplaza a la Fase 5/6).
 - **AskRequest:** `scenario_id`, `question`, `mode` (question de 1 a 500 caracteres; mode = precomputed | live; scenario_id de la lista cerrada).
 - **AskResponse:** `scenario_id`, `mode`, `status`, `text_lines`, `segments`, `actions`, `evidences`, `trace`, `degraded_reason` (evidences = solo las citadas; segments = texto troceado con el evidence_id de cada cifra).
-- **Códigos de error:** `404`, `422`, `429`, `503` (escenario fuera de lista o sin precalculado; validación; límite diario o por IP, o cupo del proveedor agotado; modo en vivo sin clave de Groq). Cuerpo: un JSON con detail y el mensaje en español.
+- **Códigos de error:** `404`, `422`, `429`, `503` (escenario fuera de lista o sin precalculado; validación; límite diario o por IP, o proveedor sin cupo, con mensaje distinto para cuota diaria agotada y saturación temporal; modo en vivo sin clave de Groq). Cuerpo: un JSON con detail y el mensaje en español.
 - **Arranque:** `uvicorn --factory campaignpilot.api.main:create_production_app`; paquete del Space con `make space` (ver `deploy/DESPLIEGUE.md`).
 
 ## Contrato de datos y evidencias (desde la Fase 1)

@@ -21,8 +21,13 @@ from campaignpilot.store import load_world
 _LIMIT_MESSAGE = (
     "Se ha alcanzado el límite de preguntas en vivo de hoy. Prueba el modo precalculado."
 )
-_PROVIDER_LIMIT_MESSAGE = (
-    "El modelo gratuito ha agotado su cupo por ahora. Prueba el modo precalculado."
+_DAILY_QUOTA_MESSAGE = (
+    "El modelo gratuito ha agotado su cupo de hoy y el respaldo no está disponible. "
+    "Prueba el modo precalculado."
+)
+_BUSY_MESSAGE = (
+    "El modelo está saturado en este momento. Vuelve a intentarlo en un minuto "
+    "o prueba el modo precalculado."
 )
 _CLOSED_LIST_MESSAGE = "El escenario solicitado no existe."
 _MISSING_PRECOMPUTED_MESSAGE = "No hay respuesta precalculada para este escenario."
@@ -101,9 +106,24 @@ def response_from_run(scenario_id: str, mode: str, run: Any) -> AskResponse:
     )
 
 
-def _provider_rate_limited(run: AgentRun) -> bool:
-    """Indica si la ejecución se degradó por un 429 del proveedor (cupo agotado)."""
-    return any(step.kind == "degrade" and step.http_status == 429 for step in run.trace)
+def _provider_limit_message(run: AgentRun) -> str | None:
+    """Mensaje 429 si la ejecución se degradó tras un 429 de algún proveedor de la cadena.
+
+    Distingue la cuota diaria agotada de la saturación temporal (límite por minuto), aunque
+    el último error sea del respaldo (p. ej. 402 o 404 de OpenRouter). Sin 429, `None`.
+    """
+    if not any(step.kind == "degrade" for step in run.trace):
+        return None
+    limited = [
+        step
+        for step in run.trace
+        if step.kind in ("degrade", "fallback") and step.http_status == 429
+    ]
+    if not limited:
+        return None
+    if any(step.error_type == "cuota_diaria" for step in limited):
+        return _DAILY_QUOTA_MESSAGE
+    return _BUSY_MESSAGE
 
 
 def create_app(
@@ -171,8 +191,9 @@ def create_app(
             run = run_agent(body.question, conn, channels, provider_factory())
         finally:
             conn.close()
-        if _provider_rate_limited(run):
-            raise HTTPException(status_code=429, detail=_PROVIDER_LIMIT_MESSAGE)
+        limit_message = _provider_limit_message(run)
+        if limit_message is not None:
+            raise HTTPException(status_code=429, detail=limit_message)
         return response_from_run(body.scenario_id, "live", run)
 
     return app
