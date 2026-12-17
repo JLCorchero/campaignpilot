@@ -1,3 +1,5 @@
+<img src="docs/assets/campaignpilot-icon.svg" alt="Logo de CampaignPilot" width="72" />
+
 # CampaignPilot
 
 **Agente analista de campañas de marketing de pago para un e-commerce español, en el que ninguna cifra sale del LLM.**
