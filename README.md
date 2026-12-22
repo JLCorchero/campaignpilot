@@ -71,7 +71,7 @@ Son **dos cosas distintas** y no conviene mezclar sus cifras:
 | | `bench-v1-final` | Demo desplegada |
 |---|---|---|
 | Qué es | La evaluación A/B/C congelada (etiqueta git `bench-v1-final`, commit `2550f25`) | El agente A en producción |
-| Modelo | Haiku 5.5 (oficial), `gpt-oss-120b` y Opus 5.5 (descriptivos) | `openai/gpt-oss-120b` en **Groq gratuito** (0 €/mes) |
+| Modelo | Haiku 5.5 (oficial), `gpt-oss-120b` y Opus 5.5 (descriptivos) | `openai/gpt-oss-120b` en **Groq gratuito**, con respaldo del mismo modelo por OpenRouter prepago (tope duro, ≤ 0,07 $/día) |
 | Prompts | Calibrados con Haiku y congelados (`freeze_v1`) | Calibrados para `gpt-oss-120b` en la Fase 6 |
 | Cifras de referencia | Las de la sección anterior | `holdout` de la demo: **70,0 %** frente al 42,5 % de los prompts del benchmark |
 
@@ -109,7 +109,7 @@ En el benchmark, `gpt-oss-120b` era el punto débil de A (47,1 % y `healthy` 0/1
 | Respaldo de la demo: `gpt-oss-120b` por OpenRouter prepago (tope duro), solo cuando Groq se satura | ≤ 0,07 $/día |
 | Evaluación: benchmark (20,62 $) + calibración de la demo (0,68 $), gasto único | 21,30 $ |
 
-El despliegue tiene un **coste recurrente de céntimos al mes como mucho**: la API corre en un Space Docker de Hugging Face, la web en Vercel y el modo en vivo usa Groq gratuito, con respaldo de pago por uso en OpenRouter prepago cuando Groq se satura, y límites de 15 preguntas al día y 3 por IP (sin almacenar la IP en claro ni las preguntas). Guía de despliegue en [`deploy/DESPLIEGUE.md`](deploy/DESPLIEGUE.md).
+El despliegue tiene un **coste recurrente de unos 2 $ al mes como mucho**: la API corre en un Space Docker de Hugging Face, la web en Vercel y el modo en vivo usa Groq gratuito, con respaldo de pago por uso en OpenRouter prepago cuando Groq se satura, y límites de 15 preguntas al día y 3 por IP (sin almacenar la IP en claro ni las preguntas). Guía de despliegue en [`deploy/DESPLIEGUE.md`](deploy/DESPLIEGUE.md).
 
 ## Ejecución local
 
