@@ -441,7 +441,7 @@ function App() {
                 </Button>
                 <span className="shortcut-hint" aria-label="Atajo de teclado: Command o Control más Enter">⌘/Ctrl + Enter</span>
               </div>
-              <p className="mode-footnote"><CircleHelp size={14} aria-hidden="true" />{mode === 'live' ? 'En vivo consume cuota diaria; el envío siempre es manual.' : 'Precalculado responde al seleccionar un escenario.'}</p>
+              <p className="mode-footnote"><CircleHelp size={14} aria-hidden="true" />{mode === 'live' ? 'En vivo consume cuota diaria; el envío siempre es manual.' : 'Precalculado muestra la respuesta guardada del escenario. Para usar tu propia pregunta, cambia a En vivo.'}</p>
             </form>
           </section>
         </aside>

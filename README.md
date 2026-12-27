@@ -81,6 +81,7 @@ En el benchmark, `gpt-oss-120b` era el punto débil de A (47,1 % y `healthy` 0/1
 - **Línea base:** los prompts del benchmark, ejecutados por la misma ruta y en la misma sesión.
 - **Regla de aceptación:** todo o nada, con seis criterios fijados antes de abrir el `holdout`.
 - **Resultado:** **70,0 % frente a 42,5 %** (+27,5 pp, IC95 de [+12,5; +42,5]); `healthy` **9/10** frente a 0/10; **0 errores fácticos** en 126 cifras; 0 cumplimientos adversariales.
+- **Dónde mejora:** sobre todo en reconocer semanas sanas. Cuando hay un problema que diagnosticar, acierta 6 de 16 (3 de 9 simples y 3 de 7 con causas mezcladas), frente a 3 de 16 de la línea base. Es su principal margen de mejora.
 - **Cambio que lo explica:** tras el detector, el agente sigue investigando con las demás herramientas en lugar de abstenerse.
 - **Ablación descartada:** la herramienta de serie semanal prevista tras el benchmark se probó en una ablación y **no se incorporó**, porque no mejoró el acierto ni redujo los errores de herramienta, y el agente no llegó a usarla.
 - **Ruta de la calibración:** la calibración (0,68 $ en total) se ejecutó por **OpenRouter hacia Groq**, con el mismo modelo y el mismo servidor que la demo, porque el cupo gratuito de Groq son 100 peticiones al día (solo cambia el intermediario). Los 8 precalculados también salieron por esa ruta al agotarse el cupo del día.
